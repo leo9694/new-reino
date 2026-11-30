@@ -1,0 +1,13 @@
+extends RefCounted
+
+const DEFAULT_SEED: int = 28491
+const DEFAULT_HEIGHT: float = 30.0
+const DEFAULT_FREQUENCY: float = 0.011
+const DEFAULT_OCTAVES: int = 4
+const CELLS: int = 128
+const STEP: float = 2.0
+
+var world_seed: int = DEFAULT_SEED
+var amplitude: float = DEFAULT_HEIGHT
+var frequency: float = DEFAULT_FREQUENCY
+var octaves: int = DEFAULT_OCTAVES

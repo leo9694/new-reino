@@ -1,0 +1,11 @@
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'tools/Godot.ps1')
+Assert-Godot
+
+foreach ($test in Get-ChildItem -LiteralPath (Join-Path $ProjectPath 'tests') -Filter 'test_*.gd' | Sort-Object Name) {
+    $output = & $GodotConsole --headless --path $ProjectPath --script "res://tests/$($test.Name)" 2>&1
+    $code = $LASTEXITCODE
+    $output | ForEach-Object { Write-Host $_ }
+    if ($code -ne 0) { exit $code }
+    if ($output -match '(^|\s)(ERROR|SCRIPT ERROR):') { exit 1 }
+}
