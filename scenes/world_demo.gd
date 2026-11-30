@@ -6,7 +6,8 @@ const Style = preload("res://rendering/world_palette.gd")
 const Explorer = preload("res://controllers/explorer.gd")
 const Manager = preload("res://world/chunk_manager.gd")
 const Job = preload("res://world/chunk_job.gd")
-const Laboratory = preload("res://debug/laboratory.gd")
+const Laboratory = preload("res://debug/world_laboratory.gd")
+const Climate = preload("res://procedural/biomes/climate.gd")
 
 const REBASE_METERS: float = 1024.0
 
@@ -22,20 +23,27 @@ func _ready() -> void:
 	Explorer.register_controls()
 	Style.atmosphere($Environment.environment, $Sun)
 	laboratory = Laboratory.new()
+	laboratory.stream = stream
 	add_child(laboratory)
 	laboratory.apply_requested.connect(request_generation)
 	laboratory.flight_requested.connect(toggle_flight)
+	laboratory.graphics_requested.connect(apply_graphics)
+	laboratory.region_requested.connect(locate_region)
+	laboratory.edges_requested.connect(stream.set_edges)
 	laboratory.sync_fields(settings)
 	explorer.ground_available = stream.ready_to_walk
 	if DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--benchmark"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	apply_graphics(OS.get_cmdline_user_args().has("--native-resolution"))
 	request_generation(settings)
 
 
 func request_generation(next: Settings) -> void:
 	settings = next
+	laboratory.sync_fields(next)
 	stream.configure(next)
-	travel_to(Vector2i.ZERO)
+	travel_to(stream.field.climate.locate(Climate.Region.FOREST, Vector2i.ZERO))
+	laboratory.world_changed(global_flat())
 
 
 func travel_to(key: Vector2i, offset: Vector2 = Vector2(32, 32), altitude_offset: float = 0.0) -> void:
@@ -66,8 +74,7 @@ func _process(_delta: float) -> void:
 		waiting = false
 		explorer.set_physics_process(true)
 		laboratory.set_generating(false)
-	laboratory.update_metrics(settings.world_seed, Seed.STREAM_VERSION, stream.last_build_ms,
-			stream.chunks.size() * Job.CELLS * Job.CELLS * 2, explorer.flying)
+	laboratory.update_world(settings, global_flat(), explorer.position.y, Seed.STREAM_VERSION, explorer.flying)
 
 
 func toggle_flight() -> void:
@@ -95,3 +102,29 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		laboratory.hide_panel()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func global_flat() -> Vector2:
+	return Vector2(stream.anchor) * Job.SIZE + Vector2(explorer.position.x, explorer.position.z)
+
+
+func locate_region(region: Climate.Region) -> void:
+	travel_to(stream.field.climate.locate(region, stream.center))
+
+
+func apply_graphics(use_current_resolution: bool = false) -> void:
+	stream.graphics_changed()
+	var sun: DirectionalLight3D = $Sun
+	var environment: Environment = $Environment.environment
+	var distance_m: float = float(stream.radius * Job.SIZE)
+	environment.fog_depth_begin = distance_m * 0.23
+	environment.fog_depth_end = distance_m * 0.91
+	explorer.camera.far = distance_m * 1.7 + 40.0
+	sun.shadow_enabled = stream.options.shadows
+	sun.directional_shadow_max_distance = 58.0 if stream.options.radius <= 2 else 82.0
+	if DisplayServer.get_name() != "headless":
+		var window: Window = get_window()
+		window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+		var render_height: int = window.size.y if use_current_resolution else stream.options.height
+		var render_width: int = window.size.x if use_current_resolution else roundi(render_height * 16.0 / 9.0)
+		window.content_scale_size = Vector2i(render_width, render_height)

@@ -10,6 +10,7 @@ var pending: Array[int]
 var terrain: MeshInstance3D
 var heights: PackedFloat32Array
 var ground: StaticBody3D
+var _edge: MeshInstance3D
 
 
 func publish(job: Job, material: Material) -> void:
@@ -60,3 +61,31 @@ func grow(bank: Library) -> void:
 	var kind: int = pending.pop_front()
 	nature.create(self, bank, kind, groups[kind])
 	groups.erase(kind)
+
+
+func show_edge(enabled: bool, line_material: Material) -> void:
+	if _edge != null:
+		_edge.visible = enabled
+		return
+	if not enabled:
+		return
+	var border := ImmediateMesh.new()
+	border.surface_begin(Mesh.PRIMITIVE_LINE_STRIP, line_material)
+	for row: int in range(4):
+		for i: int in range(Job.CELLS):
+			match row:
+				0: _edge_point(border, i, 0)
+				1: _edge_point(border, Job.CELLS, i)
+				2: _edge_point(border, Job.CELLS - i, Job.CELLS)
+				3: _edge_point(border, 0, Job.CELLS - i)
+	_edge_point(border, 0, 0)
+	border.surface_end()
+	_edge = MeshInstance3D.new()
+	_edge.mesh = border
+	_edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_edge)
+
+
+func _edge_point(border: ImmediateMesh, x: int, z: int) -> void:
+	var y: float = float(heights[z * (Job.CELLS + 1) + x]) * Job.STEP
+	border.surface_add_vertex(Vector3(x * Job.STEP, y + 0.08, z * Job.STEP))

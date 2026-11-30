@@ -17,6 +17,7 @@ func _run() -> void:
 	root.add_child(_demo)
 	var world: Manager = _demo.stream
 	world.radius = 1
+	_demo.travel_to(Vector2i.ZERO)
 	await _settle()
 	check(world.chunks.size() == 9 and world.ready_to_walk(_demo.explorer.position), "janela inicial e colisão")
 	check(world.logical_key(Vector3(-0.01, 0, -64.01)) == Vector2i(-1, -2), "floor em coordenadas negativas")

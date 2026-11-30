@@ -4,6 +4,7 @@ const GroundMaterial = preload("res://rendering/ground_material.gd")
 const Scatter = preload("res://procedural/biomes/scatter.gd")
 const NatureLibrary = preload("res://rendering/nature_library.gd")
 const Settings = preload("res://core/configuration/terrain_settings.gd")
+const Options = preload("res://core/configuration/visual_settings.gd")
 const Field = preload("res://procedural/terrain/world_field.gd")
 const Grid = preload("res://procedural/geometry/height_grid.gd")
 const Job = preload("res://world/chunk_job.gd")
@@ -20,7 +21,14 @@ var chunks: Dictionary[Vector2i, Chunk] = {}
 var queue: Array[Vector2i] = []
 var last_build_ms: float
 var max_slice_ms: float
+var max_stream_ms: float
 var completed: int
+var options := Options.new()
+var edges: bool = false
+var _line_material: StandardMaterial3D
+var _last_view := Vector3(INF, 0, INF)
+var _view: Vector3
+var _visuals_dirty: bool = true
 var build_total_ms: float
 var radius: int = 2:
 	set(value):
@@ -41,6 +49,9 @@ var _dirty: bool = true
 func _ready() -> void:
 	_topology = Grid.create_indices(Job.CELLS)
 	_material = GroundMaterial.create()
+	_line_material = StandardMaterial3D.new()
+	_line_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_line_material.albedo_color = Color("#fff290")
 
 
 func configure(settings: Settings) -> void:
@@ -57,6 +68,7 @@ func configure(settings: Settings) -> void:
 	last_build_ms = 0.0
 	build_total_ms = 0.0
 	max_slice_ms = 0.0
+	max_stream_ms = 0.0
 	_dirty = true
 
 
@@ -70,6 +82,7 @@ func origin_of(key: Vector2i) -> Vector2:
 
 func set_anchor(next: Vector2i) -> void:
 	anchor = next
+	_visuals_dirty = true
 	for key: Vector2i in chunks:
 		_place(chunks[key], key)
 
@@ -80,6 +93,8 @@ func ready_to_walk(local: Vector3) -> bool:
 
 
 func stream(local: Vector3, direction: Vector3) -> void:
+	var frame_start: int = Time.get_ticks_usec()
+	_view = local
 	var current: Vector2i = logical_key(local)
 	var heading := Vector2i(roundi(direction.x), roundi(direction.z))
 	if _dirty or current != center or heading != _heading:
@@ -91,6 +106,9 @@ func stream(local: Vector3, direction: Vector3) -> void:
 	_build_slice()
 	if Time.get_ticks_usec() - started < BUDGET_USEC:
 		_grow_one()
+	if _visuals_dirty or _view.distance_squared_to(_last_view) > 64.0:
+		_refresh_visuals()
+	max_stream_ms = maxf(max_stream_ms, (Time.get_ticks_usec() - frame_start) / 1000.0)
 
 
 static func distance(a: Vector2i, b: Vector2i) -> int:
@@ -108,6 +126,7 @@ func _replan() -> void:
 			chunk.queue_free()
 		else:
 			chunk.visible = steps <= radius
+			chunk.show_edge(edges and chunk.visible, _line_material)
 			chunk.set_collision(steps <= COLLISION_RADIUS)
 	if _job != null and distance(_job_key, center) > radius:
 		_job = null
@@ -140,6 +159,8 @@ func _build_slice() -> void:
 		var chunk := Chunk.new()
 		_place(chunk, _job_key)
 		chunk.publish(_job, _material)
+		chunk.show_edge(edges, _line_material)
+		chunk.terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if options.shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		chunk.set_collision(distance(_job_key, center) <= COLLISION_RADIUS)
 		chunks[_job_key] = chunk
 		add_child(chunk)
@@ -170,3 +191,59 @@ func _grow_one() -> void:
 				best_priority = priority
 	if best != null:
 		best.grow(_nature)
+		_apply_chunk_options(best)
+
+
+func graphics_changed() -> void:
+	radius = options.radius
+	_visuals_dirty = true
+
+
+func busy() -> bool:
+	if _job != null or not queue.is_empty():
+		return true
+	for chunk: Chunk in chunks.values():
+		if chunk.visible and not chunk.pending.is_empty():
+			return true
+	return false
+
+
+func pending_count() -> int:
+	return queue.size() + int(_job != null)
+
+
+func active_keys() -> Array[Vector2i]:
+	var keys: Array[Vector2i] = []
+	for key: Vector2i in chunks:
+		if chunks[key].visible:
+			keys.append(key)
+	return keys
+
+
+func active_instances() -> int:
+	var count: int = 0
+	for chunk: Chunk in chunks.values():
+		if chunk.visible:
+			count += chunk.nature.count_active()
+	return count
+
+
+func set_edges(visible: bool) -> void:
+	edges = visible
+	for chunk: Chunk in chunks.values():
+		chunk.show_edge(edges and chunk.visible, _line_material)
+
+
+func _refresh_visuals() -> void:
+	_last_view = _view
+	_visuals_dirty = false
+	for chunk: Chunk in chunks.values():
+		if chunk.visible:
+			_apply_chunk_options(chunk)
+			chunk.terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if options.shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _apply_chunk_options(chunk: Chunk) -> void:
+	var relative: Vector3 = chunk.position + Vector3(Job.SIZE * 0.5, 0, Job.SIZE * 0.5) - _view
+	var gap: float = Vector2(relative.x, relative.z).length()
+	chunk.nature.apply(_nature, options, gap)

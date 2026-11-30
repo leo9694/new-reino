@@ -145,12 +145,16 @@ func _commit_editor_values() -> void:
 
 
 func _submit() -> void:
+	apply_requested.emit(_settings_from_fields())
+
+
+func _settings_from_fields() -> Settings:
 	var next := Settings.new()
 	next.world_seed = int(_seed.value)
 	next.amplitude = _amplitude.value
 	next.frequency = _frequency.value
 	next.octaves = int(_octaves.value)
-	apply_requested.emit(next)
+	return next
 
 
 func _random_seed() -> void:

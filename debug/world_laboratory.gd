@@ -1,0 +1,241 @@
+extends "res://debug/laboratory.gd"
+
+signal graphics_requested
+signal region_requested(region: Climate.Region)
+signal edges_requested(enabled: bool)
+
+const Options = preload("res://core/configuration/visual_settings.gd")
+const Climate = preload("res://procedural/biomes/climate.gd")
+const Manager = preload("res://world/chunk_manager.gd")
+const Palette = preload("res://rendering/world_palette.gd")
+const InspectionMap = preload("res://debug/inspection_map.gd")
+const Job = preload("res://world/chunk_job.gd")
+
+var stream: Manager
+var _options: Options
+var _geography: SpinBox
+var _biomes: SpinBox
+var _transition: SpinBox
+var _trees: SpinBox
+var _grass: SpinBox
+var _rocks: SpinBox
+var _radius: SpinBox
+var _near: SpinBox
+var _far: SpinBox
+var _shadows: CheckBox
+var _plants: CheckBox
+var _lod: CheckBox
+var _resolution: OptionButton
+var _map_modes: OptionButton
+var _map: InspectionMap
+var _player: Vector2
+var _settings: Settings
+
+
+func _ready() -> void:
+	super()
+	_options = stream.options
+	_panel.custom_minimum_size.x = 432.0
+	var base: VBoxContainer = _body
+	var tabs := TabContainer.new()
+	tabs.custom_minimum_size = Vector2(396, 457)
+	_panel.remove_child(base)
+	_panel.add_child(tabs)
+	_build_world(_tab(tabs, "Mundo"), base)
+	_build_graphics(_tab(tabs, "Gráficos"))
+	_build_data(_tab(tabs, "Dados"))
+	_build_map(_tab(tabs, "Mapa"))
+	_body = base
+	tabs.tab_changed.connect(func(index: int) -> void:
+		if index == 3:
+			_refresh_map())
+	_sync_graphics()
+
+
+func _tab(tabs: TabContainer, title: String) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = title
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var margins := MarginContainer.new()
+	margins.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side: String in ["top", "right", "bottom", "left"]:
+		margins.add_theme_constant_override("margin_" + side, 10)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 9)
+	tabs.add_child(scroll)
+	scroll.add_child(margins)
+	margins.add_child(content)
+	return content
+
+
+func _build_world(container: VBoxContainer, base: VBoxContainer) -> void:
+	container.add_child(base)
+	var heading: Label = base.get_child(0)
+	heading.text = "Geografia e clima"
+	var start: int = base.get_child_count()
+	_geography = _field("Escala geográfica", 0.45, 2.5, 0.05)
+	_biomes = _field("Escala dos biomas", 0.55, 3.0, 0.05)
+	_transition = _field("Largura da transição", 0.05, 0.40, 0.01)
+	for i: int in range(3):
+		base.move_child(base.get_child(start + i), 5 + i)
+
+
+func _build_graphics(content: VBoxContainer) -> void:
+	_body = content
+	var presets: OptionButton = _select("Perfil", Options.PROFILE_NAMES)
+	presets.select(_options.profile)
+	presets.item_selected.connect(_choose_profile)
+	_resolution = _select("Resolução interna", ["720p", "900p", "1080p"])
+	_radius = _field("Raio de renderização", 1, Manager.MAX_RADIUS, 1)
+	_trees = _field("Densidade de árvores e arbustos", 0, 1, 0.05)
+	_grass = _field("Densidade de grama", 0, 1, 0.05)
+	_rocks = _field("Densidade de rochas", 0, 1, 0.05)
+	_near = _field("LOD próximo (m)", 8, 60, 1)
+	_far = _field("LOD intermediário (m)", 62, 170, 1)
+	var flags := HBoxContainer.new()
+	content.add_child(flags)
+	_shadows = _check("Sombras", flags)
+	_plants = _check("Vegetação", flags)
+	_lod = _check("LOD", flags)
+	for toggle: CheckBox in [_shadows, _plants, _lod]:
+		toggle.toggled.connect(func(_enabled: bool) -> void: _apply_graphics())
+	_button("Aplicar ajustes gráficos", _apply_graphics)
+
+
+func _build_data(content: VBoxContainer) -> void:
+	_body = content
+	_state.reparent(content)
+	_metrics.reparent(content)
+	content.add_child(HSeparator.new())
+	var heading := Label.new()
+	heading.text = "Localizar no mundo"
+	content.add_child(heading)
+	var destinations := HBoxContainer.new()
+	content.add_child(destinations)
+	_button("Floresta", func() -> void: region_requested.emit(Climate.Region.FOREST), destinations)
+	_button("Deserto", func() -> void: region_requested.emit(Climate.Region.DESERT), destinations)
+	_button("Transição", func() -> void: region_requested.emit(Climate.Region.TRANSITION), destinations)
+	var edge_toggle: CheckBox = _check("Bordas dos chunks", content)
+	edge_toggle.toggled.connect(func(enabled: bool) -> void: edges_requested.emit(enabled))
+	_button("Alternar câmera livre", func() -> void: flight_requested.emit())
+
+
+func _build_map(content: VBoxContainer) -> void:
+	_body = content
+	_map_modes = _select("Máscara", ["Biomas", "Altitude", "Temperatura", "Umidade", "Vegetação potencial", "Exposição rochosa"])
+	_map_modes.item_selected.connect(func(_item: int) -> void: _refresh_map())
+	_map = InspectionMap.new()
+	content.add_child(_map)
+	var legend := Label.new()
+	legend.text = "512 × 512 m  •  Ponto: jogador\nContorno claro: chunk ativo"
+	content.add_child(legend)
+	_button("Centralizar e atualizar", _refresh_map)
+
+
+func sync_fields(settings: Settings) -> void:
+	super(settings)
+	_settings = settings
+	_geography.value = settings.geography_scale
+	_biomes.value = settings.biome_scale
+	_transition.value = settings.transition_width
+
+
+func _commit_editor_values() -> void:
+	super()
+	for input: SpinBox in [_geography, _biomes, _transition]:
+		input.apply()
+
+
+func _settings_from_fields() -> Settings:
+	var next: Settings = super()
+	next.geography_scale = _geography.value
+	next.biome_scale = _biomes.value
+	next.transition_width = _transition.value
+	return next
+
+
+func _select(title: String, items: Array[String]) -> OptionButton:
+	var row := HBoxContainer.new()
+	var name_label := Label.new()
+	name_label.text = title
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var list := OptionButton.new()
+	list.custom_minimum_size.x = 145
+	for item: String in items:
+		list.add_item(item)
+	row.add_child(name_label)
+	row.add_child(list)
+	_body.add_child(row)
+	return list
+
+
+func _check(title: String, parent: Control) -> CheckBox:
+	var box := CheckBox.new()
+	box.text = title
+	parent.add_child(box)
+	return box
+
+
+func _choose_profile(id: int) -> void:
+	_options.apply_profile(id as Options.Profile)
+	_sync_graphics()
+	graphics_requested.emit()
+
+
+func _sync_graphics() -> void:
+	_resolution.select(2 if _options.height == 1080 else (1 if _options.height == 900 else 0))
+	_radius.value = _options.radius
+	_trees.value = _options.trees
+	_grass.value = _options.grass
+	_rocks.value = _options.rocks
+	_near.value = _options.near_detail
+	_far.value = _options.far_detail
+	_shadows.set_pressed_no_signal(_options.shadows)
+	_plants.set_pressed_no_signal(_options.vegetation)
+	_lod.set_pressed_no_signal(_options.lod)
+
+
+func _apply_graphics() -> void:
+	for input: SpinBox in [_radius, _trees, _grass, _rocks, _near, _far]:
+		input.apply()
+	_options.radius = int(_radius.value)
+	_options.height = 720 + 180 * _resolution.selected
+	_options.trees = _trees.value
+	_options.grass = _grass.value
+	_options.rocks = _rocks.value
+	_options.near_detail = _near.value
+	_options.far_detail = _far.value
+	_options.shadows = _shadows.button_pressed
+	_options.vegetation = _plants.button_pressed
+	_options.lod = _lod.button_pressed
+	graphics_requested.emit()
+
+
+func update_world(settings: Settings, absolute: Vector2, altitude: float, version: int, flying: bool) -> void:
+	if Time.get_ticks_msec() < _next_update:
+		return
+	_player = absolute
+	var active: Array[Vector2i] = stream.active_keys()
+	update_metrics(settings.world_seed, version, stream.last_build_ms,
+			active.size() * Job.CELLS * Job.CELLS * 2, flying)
+	var climate := stream.field.climate.sample(absolute.x, absolute.y,
+			stream.field.height(absolute.x, absolute.y), 1.0)
+	_state.text = "Preparando região…" if _generating else "%s  •  %s" % [
+		Climate.label(climate.desert), Options.PROFILE_NAMES[_options.profile]]
+	_metrics.text += "\nMundo: %.1f, %.1f, %.1f m  •  Chunk %s\nTemperatura: %.0f%%  •  Umidade: %.0f%%\nFloresta / deserto: %.0f%% / %.0f%%\nChunks ativos / em fila: %d / %d\nInstâncias ativas: %d" % [
+		absolute.x, altitude, absolute.y, str(stream.center), climate.temperature * 100.0,
+		climate.humidity * 100.0, (1.0 - climate.desert) * 100.0, climate.desert * 100.0,
+		active.size(), stream.pending_count(), stream.active_instances()]
+	_metrics.text = _metrics.text.replace("Perfil Leve", Options.PROFILE_NAMES[_options.profile])
+	_map.track(absolute, active)
+
+
+func _refresh_map() -> void:
+	if stream.field != null:
+		_map.request(stream.field, _player, (_map_modes.selected + 1) as Palette.Overlay, _settings.amplitude)
+
+
+func world_changed(absolute: Vector2) -> void:
+	_player = absolute
+	if _map.is_visible_in_tree():
+		_refresh_map()
