@@ -10,6 +10,7 @@ const MOUSE_SENSITIVITY: float = 0.0024
 
 var flying: bool = false
 var spawn: Vector3
+var ground_available: Callable
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -47,6 +48,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var direction: Vector3 = global_basis * Vector3(movement.x, 0.0, movement.y)
 	var speed: float = RUN_SPEED if running else WALK_SPEED
+	if ground_available.is_valid() and not ground_available.call(position + direction * (speed * delta + 0.48)):
+		direction = Vector3.ZERO
 	velocity.x = direction.x * speed
 	velocity.z = direction.z * speed
 	if not is_on_floor():
@@ -56,3 +59,16 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if position.y < -120.0:
 		reset_at(spawn)
+
+
+static func register_controls() -> void:
+	var bindings: Dictionary[StringName, Key] = {
+		"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D,
+		"jump": KEY_SPACE, "run": KEY_SHIFT, "descend": KEY_CTRL,
+	}
+	for action: StringName in bindings:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+			var key := InputEventKey.new()
+			key.physical_keycode = bindings[action]
+			InputMap.action_add_event(action, key)

@@ -33,7 +33,7 @@ var _colors := PackedColorArray()
 
 
 func _ready() -> void:
-	_register_controls()
+	Explorer.register_controls()
 	Style.configure($Environment.environment, $Sun)
 	_lab = Laboratory.new()
 	add_child(_lab)
@@ -135,16 +135,3 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_lab.hide_panel()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-
-
-func _register_controls() -> void:
-	var bindings: Dictionary[StringName, Key] = {
-		"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D,
-		"jump": KEY_SPACE, "run": KEY_SHIFT, "descend": KEY_CTRL,
-	}
-	for action: StringName in bindings:
-		if not InputMap.has_action(action):
-			InputMap.add_action(action)
-			var key := InputEventKey.new()
-			key.physical_keycode = bindings[action]
-			InputMap.action_add_event(action, key)

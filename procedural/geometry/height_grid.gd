@@ -15,11 +15,13 @@ var _field: Field
 var _cells: int
 var _step: float
 var _row: int = 0
+var _local_vertices: bool
 
 
-func _init(field: Field, origin: Vector2, cells: int, step: float, topology: PackedInt32Array) -> void:
+func _init(field: Field, origin: Vector2, cells: int, step: float, topology: PackedInt32Array, local_vertices: bool = false) -> void:
 	_field = field
 	_origin = origin
+	_local_vertices = local_vertices
 	_cells = cells
 	_step = step
 	indices = topology
@@ -76,7 +78,7 @@ func _build_row(row: int, stride: int) -> void:
 		var x: float = _origin.x + column * _step
 		var at: int = (row + 1) * stride + column + 1
 		var vertex: int = row * (_cells + 1) + column
-		vertices[vertex] = Vector3(x, _samples[at], z)
+		vertices[vertex] = Vector3(column * _step if _local_vertices else x, _samples[at], row * _step if _local_vertices else z)
 		normals[vertex] = Math.surface_normal(_samples[at - 1], _samples[at + 1],
 				_samples[at - stride], _samples[at + stride], _step)
 		tint[vertex] = _field.tint(x, z)
