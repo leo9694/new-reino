@@ -1,0 +1,94 @@
+extends RefCounted
+
+const Settings = preload("res://core/configuration/terrain_settings.gd")
+const NoiseFactory = preload("res://procedural/noise/natural_noise.gd")
+const Seed = preload("res://core/seeds/world_seed.gd")
+const Math = preload("res://core/mathematics/world_math.gd")
+
+enum Region { FOREST, DESERT, TRANSITION }
+
+class Sample:
+	var temperature: float
+	var humidity: float
+	var desert: float
+	var altitude: float
+	var slope: float
+	var growth: float
+	var exposure: float
+
+var _heat: FastNoiseLite
+var _rain: FastNoiseLite
+var _cover: FastNoiseLite
+var _width: float
+
+
+func _init(settings: Settings) -> void:
+	var scale: float = settings.biome_scale
+	_width = settings.transition_width
+	_heat = NoiseFactory.create(settings.world_seed, "climate_heat", 0.0015 / scale, 2,
+			FastNoiseLite.TYPE_SIMPLEX_SMOOTH, FastNoiseLite.FRACTAL_FBM, Seed.STREAM_VERSION)
+	_rain = NoiseFactory.create(settings.world_seed, "climate_rain", 0.0021 / scale, 2,
+			FastNoiseLite.TYPE_SIMPLEX_SMOOTH, FastNoiseLite.FRACTAL_FBM, Seed.STREAM_VERSION)
+	_cover = NoiseFactory.create(settings.world_seed, "climate_cover", 0.032, 2,
+			FastNoiseLite.TYPE_SIMPLEX, FastNoiseLite.FRACTAL_FBM, Seed.STREAM_VERSION)
+	# Offsets remove the common zero-crossing at the world origin.
+	_heat.offset = Vector3(1227, -424, 0)
+	_rain.offset = Vector3(-921, 1917, 0)
+
+
+func humidity(x: float, z: float) -> float:
+	return clampf(0.5 + _rain.get_noise_2d(x, z) * 0.83, 0.0, 1.0)
+
+
+func baseline_heat(x: float, z: float) -> float:
+	return clampf(0.5 + _heat.get_noise_2d(x, z) * 0.74, 0.0, 1.0)
+
+
+func desert_weight(x: float, z: float) -> float:
+	return _weight(humidity(x, z), baseline_heat(x, z))
+
+
+func _weight(wet: float, heat: float) -> float:
+	var aridity: float = lerpf(1.0 - wet, heat, 0.35)
+	return Math.smooth_range(aridity, 0.5 - _width * 0.5, 0.5 + _width * 0.5)
+
+
+func sample(x: float, z: float, elevation: float, up: float) -> Sample:
+	var result := Sample.new()
+	result.altitude = elevation
+	result.slope = 1.0 - up
+	result.humidity = humidity(x, z)
+	var heat: float = baseline_heat(x, z)
+	result.temperature = clampf(heat - maxf(elevation, 0.0) * 0.0022, 0.0, 1.0)
+	result.desert = _weight(result.humidity, heat)
+	var cover: float = Math.smooth_range(_cover.get_noise_2d(x, z), -0.5, 0.45)
+	result.growth = cover * lerpf(0.5, 1.0, result.humidity) * (1.0 - Math.smooth_range(result.slope, 0.035, 0.29))
+	result.exposure = Math.smooth_range(result.slope + (1.0 - cover) * 0.15 + maxf(elevation, 0.0) * 0.0016, 0.08, 0.37)
+	return result
+
+
+static func label(desert: float) -> String:
+	if desert < 0.2:
+		return "Floresta baixa"
+	if desert > 0.8:
+		return "Deserto"
+	return "Transição"
+
+
+func locate(region: Region, around: Vector2i) -> Vector2i:
+	var closest: Vector2i = around
+	var best: float = INF
+	for ring: int in range(0, 23):
+		for z: int in range(-ring, ring + 1):
+			for x: int in range(-ring, ring + 1):
+				if maxi(absi(x), absi(z)) != ring:
+					continue
+				var cell: Vector2i = around + Vector2i(x, z) * (2 if ring < 20 else 4)
+				var weight: float = desert_weight(float(cell.x) * 64.0 + 32.0, float(cell.y) * 64.0 + 32.0)
+				var error: float = absf(weight - ([0.0, 1.0, 0.5][region] as float))
+				if error < best:
+					closest = cell
+					best = error
+				if error < (0.07 if region == Region.TRANSITION else 0.02):
+					return cell
+	return closest

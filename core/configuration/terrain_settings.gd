@@ -11,3 +11,7 @@ var world_seed: int = DEFAULT_SEED
 var amplitude: float = DEFAULT_HEIGHT
 var frequency: float = DEFAULT_FREQUENCY
 var octaves: int = DEFAULT_OCTAVES
+
+var geography_scale: float = 1.0
+var biome_scale: float = 1.0
+var transition_width: float = 0.17

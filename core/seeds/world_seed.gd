@@ -2,10 +2,11 @@ extends RefCounted
 ## Version applies to both the hash and generated world. Bump it for layout changes.
 
 const VERSION: int = 1
+const STREAM_VERSION: int = 2
 const MASK: int = 0xffffffff
 
-static func derive(world_seed: int, category: String, cell: Vector2i = Vector2i.ZERO) -> int:
-	var result: int = _mix(VERSION)
+static func derive(world_seed: int, category: String, cell: Vector2i = Vector2i.ZERO, version: int = VERSION) -> int:
+	var result: int = _mix(version)
 	result = _mix(result ^ (world_seed & MASK))
 	result = _mix(result ^ ((world_seed >> 32) & MASK))
 	for byte: int in category.to_utf8_buffer():
@@ -14,9 +15,9 @@ static func derive(world_seed: int, category: String, cell: Vector2i = Vector2i.
 	return _mix(result ^ (cell.y & MASK))
 
 
-static func generator(world_seed: int, category: String, cell: Vector2i = Vector2i.ZERO) -> RandomNumberGenerator:
+static func generator(world_seed: int, category: String, cell: Vector2i = Vector2i.ZERO, version: int = VERSION) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = derive(world_seed, category, cell)
+	rng.seed = derive(world_seed, category, cell, version)
 	return rng
 
 

@@ -1,7 +1,7 @@
 extends Node3D
 
 const Settings = preload("res://core/configuration/terrain_settings.gd")
-const Field = preload("res://procedural/terrain/height_field.gd")
+const Field = preload("res://procedural/terrain/world_field.gd")
 const Grid = preload("res://procedural/geometry/height_grid.gd")
 const Job = preload("res://world/chunk_job.gd")
 const Chunk = preload("res://world/terrain_chunk.gd")

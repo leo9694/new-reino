@@ -66,7 +66,7 @@ func _process(_delta: float) -> void:
 		waiting = false
 		explorer.set_physics_process(true)
 		laboratory.set_generating(false)
-	laboratory.update_metrics(settings.world_seed, Seed.VERSION, stream.last_build_ms,
+	laboratory.update_metrics(settings.world_seed, Seed.STREAM_VERSION, stream.last_build_ms,
 			stream.chunks.size() * Job.CELLS * Job.CELLS * 2, explorer.flying)
 
 
