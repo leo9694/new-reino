@@ -125,6 +125,8 @@ func _replan() -> void:
 			remove_child(chunk)
 			chunk.queue_free()
 		else:
+			if chunk.visible != (steps <= radius):
+				_visuals_dirty = true
 			chunk.visible = steps <= radius
 			chunk.show_edge(edges and chunk.visible, _line_material)
 			chunk.set_collision(steps <= COLLISION_RADIUS)

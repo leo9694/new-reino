@@ -1,10 +1,10 @@
 # Procedural World Engine
 
-Primeira demonstração da Fase 01. Explore um terreno de 256 × 256 m com colinas, depressões, colisão, céu procedural e iluminação direcional. A cena roda offline com Godot 4.7.2 Standard e o renderizador Compatibility.
+Explore um mundo procedural contínuo de fantasia natural com floresta baixa, deserto, transições climáticas, vegetação e rochas geradas em tempo real. Projeto para Godot 4.7.2 Standard, renderizador Compatibility e execução offline.
 
-## Iniciar no Windows
+## Jogar no Windows
 
-Abra **Iniciar.cmd** com dois cliques. O arquivo executa `Iniciar.ps1` e abre a demonstração na Godot portátil. Em outro computador, execute `tools\Preparar.ps1` uma vez para baixar a versão oficial da Godot. O Git é usado no desenvolvimento.
+Abra **Iniciar.cmd** com dois cliques. Em outro computador, execute `tools\Preparar.ps1` uma vez para obter a Godot portátil oficial.
 
 | Controle | Ação |
 | --- | --- |
@@ -15,16 +15,22 @@ Abra **Iniciar.cmd** com dois cliques. O arquivo executa `Iniciar.ps1` e abre a 
 | F2 | Alternar a câmera livre |
 | Espaço e Ctrl em voo | Subir e descer |
 
-No laboratório, ajuste seed, altura, frequência e oitavas e clique em **Regenerar ambiente**. **Seed aleatória** e **Restaurar** aplicam a alteração diretamente. A regeneração e o retorno do voo à caminhada reposicionam o explorador no ponto inicial. Ao cair pela borda, ele retorna ao ponto inicial após descer abaixo do mapa.
+No laboratório, **Mundo** altera seed e geração, **Gráficos** troca perfis e detalhes, **Dados** exibe métricas e localiza biomas, e **Mapa** amostra as máscaras ambientais. Para testar os dois biomas na mesma seed, abra **F1 → Dados** e escolha **Floresta**, **Deserto** ou **Transição**. Ao regenerar, o explorador retorna a um ponto de floresta determinado pela seed.
 
 ## Desenvolvimento
 
 | Comando PowerShell | Uso |
 | --- | --- |
 | `.\Iniciar.ps1 -Editor` | Abrir o editor Godot |
-| `.\Iniciar.ps1 -Resolucao 960x540` | Rodar em outra resolução |
-| `.\tools\Verificar.ps1` | Conferir hardware e ferramentas |
+| `.\Iniciar.ps1 -Resolucao 960x540` | Abrir com resolução interna e de janela explícitas |
+| `.\Iniciar.ps1 -Finito` | Abrir a demonstração da Fase 01 |
+| `.\tools\Verificar.ps1` | Conferir ambiente e ferramentas |
 | `.\Testar.ps1` | Rodar os testes automatizados |
-| `.\Medir.ps1` | Medir a cena com renderização gráfica |
+| `.\Testar.ps1 -Grafico` | Incluir teste de navegação, laboratório e mapa em janela |
+| `.\Medir.ps1` | Medir o mundo no perfil Leve a 720p |
+| `.\Medir.ps1 -Perfil Ultra` | Medir o perfil Ultra Leve a 720p |
+| `.\Medir.ps1 -Perfil Equilibrado` | Medir o perfil Equilibrado a 720p |
+| `.\Medir.ps1 -Capturar` | Medir e salvar três capturas reais |
+| `.\Medir.ps1 -Referencia` | Repetir o benchmark da cena finita |
 
-Consulte [arquitetura](docs/ARCHITECTURE.md), [algoritmos](docs/ALGORITHMS.md), [direção artística](docs/ART_DIRECTION.md), [medições](docs/PERFORMANCE.md) e [próximas etapas](docs/ROADMAP.md).
+[Arquitetura](docs/ARCHITECTURE.md) · [Algoritmos](docs/ALGORITHMS.md) · [Direção artística](docs/ART_DIRECTION.md) · [Desempenho](docs/PERFORMANCE.md) · [Roadmap](docs/ROADMAP.md)

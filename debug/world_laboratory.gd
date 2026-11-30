@@ -117,7 +117,6 @@ func _build_data(content: VBoxContainer) -> void:
 	_button("Transição", func() -> void: region_requested.emit(Climate.Region.TRANSITION), destinations)
 	var edge_toggle: CheckBox = _check("Bordas dos chunks", content)
 	edge_toggle.toggled.connect(func(enabled: bool) -> void: edges_requested.emit(enabled))
-	_button("Alternar câmera livre", func() -> void: flight_requested.emit())
 
 
 func _build_map(content: VBoxContainer) -> void:

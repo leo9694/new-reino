@@ -1,10 +1,10 @@
 # Procedural World Engine
 
-- Preserve as funcionalidades existentes e mantenha o projeto executável ao concluir cada marco.
-- Use Godot 4 Standard, GDScript tipado, Compatibility e operações offline. Gere malhas, cores e demais recursos visuais por código ou shaders nativos. Recursos artísticos importados, modelos de ML e serviços externos ficam fora do motor.
-- Hardware de referência de 10 núcleos e 12 threads, Intel Core i5-1235U, Intel UHD integrada, 16 GB de RAM e SSD NVMe em Windows 11.
-- Use 1280×720 como referência. Meça tempo de frame, geração e memória no hardware alvo antes de alterar padrões. As metas são 30 FPS estáveis, 60 FPS desejáveis e menos de 1 GB de RAM no cenário inicial.
-- Separe funções matemáticas e dados de malha de nós, iluminação e materiais. Reutilize recursos em memória. Evite abstrações para marcos futuros.
-- Use coordenadas globais para amostrar o mundo. Derive fluxos por seed, categoria e coordenadas. Mudanças incompatíveis na geração exigem revisão da versão em `world_seed.gd`. Fixe a versão da Godot para comparar resultados.
-- Use nomes descritivos, snake_case, tipos explícitos para valores variantes e blocos curtos. Registre mudanças por funcionalidade em Git.
-- Execute `Testar.ps1` antes de entregar mudanças e use `Medir.ps1` para alterações de desempenho. Registre versão da engine, configuração e condições da medição.
+- Preserve funcionalidades existentes e mantenha a cena finita utilizável como referência. Registre cada marco em Git.
+- Use Godot 4.7.2 Standard, GDScript tipado, Compatibility e execução offline. Gere geometria, cores e texturas em código. Imagens em `docs/screenshots/` são evidência e ficam fora da importação Godot.
+- Hardware de referência de 10 núcleos e 12 threads, Intel Core i5-1235U, Intel UHD integrada, 16 GB e SSD NVMe no Windows 11. Compare perfis a 1280 × 720 antes de alterar padrões. Meça p95, p99, geração e RAM. As metas são 30 FPS estáveis, 60 FPS desejáveis e menos de 1 GB no perfil mais leve.
+- Separe matemática, geração de dados, renderização e árvore de cena. Limite filas e caches e publique recursos e nós na thread principal.
+- Use chaves inteiras de chunk, coordenadas globais para altura e clima e substreams de coordenada e categoria para objetos locais. A origem visual pode mudar sem alterar o mundo lógico.
+- Versione mudanças incompatíveis em `core/seeds/world_seed.gd`. Preserve a v1 para a cena finita. Perfis e LOD mudam somente a representação e a distância.
+- Use nomes descritivos, snake_case, tipos explícitos para valores variantes e blocos curtos.
+- Execute `Testar.ps1` antes da entrega e `Medir.ps1` para mudanças de desempenho. Registre build, hardware, resolução, perfil, trajeto e condições da medição.

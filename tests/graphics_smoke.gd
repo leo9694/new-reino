@@ -1,0 +1,98 @@
+extends SceneTree
+
+const Demo = preload("res://scenes/world_demo.gd")
+const SCENE = preload("res://scenes/world_demo.tscn")
+const Options = preload("res://core/configuration/visual_settings.gd")
+
+var _demo: Demo
+var _failures: int
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_demo = SCENE.instantiate()
+	root.add_child(_demo)
+	var start: Vector2i = _demo.stream.anchor
+	_demo.travel_to(start, Vector2(32, 3.0))
+	if not await _settle():
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	await create_timer(0.4).timeout
+	var initial: Vector2 = _demo.global_flat()
+	check(_demo.explorer.is_on_floor(), "explorador assentado")
+	Input.action_press("forward")
+	Input.action_press("run")
+	await create_timer(1.3).timeout
+	Input.action_release("run")
+	Input.action_release("forward")
+	check(_demo.global_flat().y < initial.y - 3.3 and _demo.stream.center != start, "corrida cruza a borda")
+	check(_demo.stream.ready_to_walk(_demo.explorer.position), "colisão durante travessia")
+	await create_timer(0.22).timeout
+	var y: float = _demo.explorer.position.y
+	Input.action_press("jump")
+	await create_timer(0.14).timeout
+	Input.action_release("jump")
+	check(_demo.explorer.position.y > y + 0.27, "salto com entrada real do controlador")
+	var key := InputEventKey.new()
+	key.keycode = KEY_F1
+	key.pressed = true
+	Input.parse_input_event(key)
+	await process_frame
+	check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "F1 abre laboratório")
+	var tabs: TabContainer = _demo.laboratory.find_children("*", "TabContainer", true, false).front()
+	tabs.current_tab = 2
+	_press("Deserto")
+	if not await _settle():
+		return
+	var absolute: Vector2 = _demo.global_flat()
+	check(_demo.stream.field.climate.desert_weight(absolute.x, absolute.y) > 0.8, "teleporte para deserto")
+	tabs.current_tab = 3
+	_press("Centralizar e atualizar")
+	await create_timer(0.5).timeout
+	var map: Control = _demo.laboratory.find_children("*", "Control", true, false).filter(
+			func(node: Node) -> bool: return node.get_script() == preload("res://debug/inspection_map.gd")).front()
+	check(map.is_visible_in_tree() and not map.is_processing() and map.get("_texture") != null, "mapa sob demanda")
+	tabs.current_tab = 1
+	var profile: OptionButton = _demo.laboratory.find_children("*", "OptionButton", true, false).front()
+	profile.select(Options.Profile.ULTRA)
+	profile.item_selected.emit(Options.Profile.ULTRA)
+	await process_frame
+	check(_demo.stream.radius == 1 and _demo.stream.options.profile == Options.Profile.ULTRA, "troca de perfil")
+	profile.select(Options.Profile.BALANCED)
+	profile.item_selected.emit(Options.Profile.BALANCED)
+	var resolution: OptionButton = _demo.laboratory.find_children("*", "OptionButton", true, false)[1]
+	resolution.select(2)
+	_press("Aplicar ajustes gráficos")
+	await RenderingServer.frame_post_draw
+	check(root.content_scale_size == Vector2i(1920, 1080) and _demo.stream.options.shadows, "1080p e sombras do perfil")
+	print("Teste gráfico: %d falhas." % _failures)
+	quit(1 if _failures > 0 else 0)
+
+
+func _press(label: String) -> void:
+	for node: Node in _demo.laboratory.find_children("*", "Button", true, false):
+		var button := node as Button
+		if button.text == label:
+			button.pressed.emit()
+			return
+	check(false, "botão " + label)
+
+
+func _settle() -> bool:
+	var deadline: int = Time.get_ticks_msec() + 12000
+	while _demo.waiting or _demo.stream.busy():
+		await process_frame
+		if Time.get_ticks_msec() > deadline:
+			printerr("Tempo limite na preparação da região.")
+			quit(1)
+			return false
+	return true
+
+
+func check(condition: bool, description: String) -> void:
+	if not condition:
+		_failures += 1
+		printerr(description)

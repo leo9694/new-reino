@@ -1,13 +1,24 @@
+param(
+    [ValidateSet('Ultra', 'Leve', 'Equilibrado')]
+    [string]$Perfil = 'Leve',
+    [switch]$Referencia,
+    [switch]$Capturar
+)
+
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'tools/Godot.ps1')
 Assert-Godot
 $log = Join-Path $env:TEMP "ProceduralWorld-benchmark-$PID.log"
+$script = if ($Referencia) { 'res://benchmarks/measure.gd' } else { 'res://benchmarks/measure_world.gd' }
 $arguments = @('--path', '.', '--resolution', '1280x720', '--log-file', ('"{0}"' -f $log),
-    '--script', 'res://benchmarks/measure.gd', '--', '--benchmark')
+    '--script', $script, '--', '--benchmark')
+if ($Perfil -eq 'Ultra') { $arguments += '--ultra' }
+if ($Perfil -eq 'Equilibrado') { $arguments += '--balanced' }
+if ($Capturar -and -not $Referencia) { $arguments += '--capture' }
 $process = Start-Process -FilePath $GodotGui -WorkingDirectory $ProjectPath -ArgumentList $arguments -PassThru
 $peakWorkingSet = 0L
 try {
-    $deadline = [DateTime]::UtcNow.AddSeconds(75)
+    $deadline = [DateTime]::UtcNow.AddSeconds(110)
     while (-not $process.HasExited -and [DateTime]::UtcNow -lt $deadline) {
         $process.Refresh()
         if (-not $process.HasExited) {
@@ -18,7 +29,7 @@ try {
     }
     if (-not $process.HasExited) {
         Stop-Process -InputObject $process
-        throw 'Benchmark excedeu 75 segundos.'
+        throw 'Benchmark excedeu 110 segundos.'
     }
     $process.WaitForExit()
     $output = Get-Content -LiteralPath $log -Encoding UTF8
@@ -28,3 +39,4 @@ try {
 } finally {
     if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log }
 }
+exit 0

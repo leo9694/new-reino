@@ -1,27 +1,47 @@
 # Desempenho medido
 
-Medição local de 30/11/2026 por `Medir.ps1` na Godot Standard 4.7.2 (ed1daf0bf). Windows 11 Pro, build 26300, Intel Core i5-1235U (10 núcleos, 12 threads), Intel UHD Graphics (driver 32.0.101.7088), 15,69 GiB de RAM visível e cerca de 49 GiB livres no volume C. A cena iniciou com OpenGL 3.3, Compatibility, 1280 × 720 e perfil Leve. O Git disponível era 2.54.0.windows.1.
+## Condições
 
-O benchmark mede o intervalo entre notificações de renderização consecutivas com o relógio monotônico. Após regenerar cinco seeds e aquecer por dois segundos, mede quatro segundos parado e oito segundos em voo automatizado. O pico de RAM residente é o `PeakWorkingSet64` do processo Godot amostrado pelo PowerShell durante a execução.
+Medição de 30/11/2026 no Windows 11 Pro, Intel Core i5-1235U, Intel UHD 32.0.101.7088 e 16 GB de RAM. As cenas rodaram com Godot Standard 4.7.2 (ed1daf0bf), OpenGL 3.3, Compatibility e 1.280 × 720 internos. Os números descrevem a máquina e as rotas testadas.
 
-| Cenário | Frames registrados | FPS médio | Frame p95 | Frame p99 | Maior frame | Objetos no frame final | Draw calls | Primitivas informadas |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Parado | 455 | 113,51 | 12,25 ms | 18,15 ms | 21,91 ms | 121 | 5 | 33.008 |
-| Voo | 929 | 116,08 | 11,24 ms | 15,35 ms | 19,15 ms | 137 | 5 | 33.040 |
+`Medir.ps1` aguarda o streaming de cada vista, mede quatro segundos em cada região e percorre 128 m em 15 segundos, da floresta ao deserto, sem mudar de mapa. O relógio monotônico registra intervalos entre frames renderizados. FPS do pior frame é 1.000 dividido pelo maior intervalo em ms. Instâncias são as selecionadas para renderização na janela ativa, antes do descarte por câmera e distância. Objetos, draw calls e primitivas vêm dos monitores da Godot e incluem o HUD. O pico residente vem do `PeakWorkingSet64` da Godot amostrado pelo PowerShell.
 
-Os objetos e as primitivas são os contadores do renderizador, incluindo o HUD. O terreno contém 16.641 vértices e 32.768 triângulos. O processo atingiu **262,0 MiB** de pico de RAM residente durante o benchmark. Memória gráfica compartilhada fica fora desta medição.
+## Perfil Leve
 
-| Seed | Geração ativa | Tempo até publicar | Maior bloco de geração |
-| ---: | ---: | ---: | ---: |
-| 28491 (inicial) | 50,43 ms | 225,91 ms | 4,80 ms |
-| 0 | 52,16 ms | 201,80 ms | 3,03 ms |
-| 1 | 86,83 ms | 368,00 ms | 5,03 ms |
-| −42 | 61,42 ms | 244,33 ms | 2,16 ms |
-| 28491 | 47,03 ms | 184,14 ms | 2,33 ms |
-| 2147483647 | 51,35 ms | 199,63 ms | 2,57 ms |
+| Cena | FPS médio | FPS do pior frame | Frame médio | p95 | p99 | Maior frame | Draw calls | Primitivas | Objetos | Instâncias |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Floresta | 120,23 | 104,56 | 8,32 ms | 9,01 ms | 9,35 ms | 9,56 ms | 56,0 | 56.133 | 187,4 | 4.656 |
+| Deserto | 120,24 | 90,63 | 8,32 ms | 9,05 ms | 9,59 ms | 11,03 ms | 48,0 | 37.397 | 180,0 | 4.629 |
+| Transição | 120,28 | 101,91 | 8,31 ms | 9,06 ms | 9,44 ms | 9,81 ms | 49,0 | 39.710 | 181,0 | 4.444 |
+| Travessia | 120,22 | 91,82 | 8,32 ms | 8,97 ms | 9,28 ms | 10,89 ms | 53,5 | 43.637 | 185,5 | 4.561 |
 
-Geração ativa soma os intervalos de trabalho na thread principal, incluindo pintura, malha e colisão. O tempo até publicar inclui a espera entre frames. A primeira implementação usava colisão de malha e pintava os vértices em uma etapa. O maior bloco daquela execução foi 89,98 ms. Com pintura incremental e colisão por mapa de alturas, o maior bloco da medição final foi 5,03 ms. A publicação dos recursos ainda é síncrona na thread principal.
+A seed 28491 produziu pesos de deserto de 0,000, 1,000 e 0,537 nos pontos registrados. A travessia amostrou as três faixas e encontrou colisão disponível em 76 de 76 amostras. O máximo nessa rota foi de 35 chunks retidos e cinco na fila. Os 60 chunks publicados durante o benchmark consumiram 23,79 ms de trabalho médio por chunk, distribuídos por vários frames. A maior fatia de geração foi 2,37 ms. O maior tick de streaming, incluindo atualização gráfica, foi 3,70 ms. Pico residente de **285,8 MiB**.
 
-`Testar.ps1` passou nas cinco seeds, com verificações de determinismo, validade da geometria, bordas de grades independentes, troca de malha, colisão e laboratório. Uma execução gráfica também verificou caminhada, salto, abertura do painel, seed aleatória e restauração.
+A [referência da Fase 01](PHASE_02_BASELINE.md) mediu 118,09 FPS e p99 de 14,30 ms em voo, com 261,9 MiB residentes de pico. A Fase 02 adicionou aproximadamente 24 MiB ao pico no perfil Leve. Ambas rodam perto dos 120 FPS observados na janela. As rotas e a composição das cenas diferem, o que limita a comparação a uma referência de custo no mesmo hardware.
 
-As metas de FPS médio e RAM foram atingidas neste cenário curto de terreno finito. O maior frame ficou abaixo de 33,3 ms nos trechos medidos com terreno pronto. O p99 em repouso ficou acima de 16,7 ms. Cargas prolongadas e a expansão com vegetação e streaming ainda precisam de medições próprias. [Monitores da Godot](https://docs.godotengine.org/en/4.7/classes/class_performance.html)
+## Demais perfis a 720p
+
+| Perfil e cena | FPS médio | FPS do pior frame | Frame médio | p95 | p99 | Maior frame | Draw calls | Primitivas | Objetos | Instâncias |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ultra Leve, floresta | 120,24 | 96,93 | 8,32 ms | 9,03 ms | 9,45 ms | 10,32 ms | 31,0 | 26.538 | 163,0 | 1.267 |
+| Ultra Leve, deserto | 120,23 | 94,50 | 8,32 ms | 8,98 ms | 9,38 ms | 10,58 ms | 30,0 | 17.262 | 162,0 | 941 |
+| Ultra Leve, transição | 120,19 | 92,95 | 8,32 ms | 9,07 ms | 9,45 ms | 10,76 ms | 33,0 | 19.837 | 165,0 | 1.094 |
+| Ultra Leve, travessia | 120,21 | 101,04 | 8,32 ms | 9,00 ms | 9,30 ms | 9,90 ms | 33,2 | 20.637 | 165,2 | 1.070 |
+| Equilibrado, floresta | 120,22 | 105,13 | 8,32 ms | 8,93 ms | 9,33 ms | 9,51 ms | 180,0 | 246.408 | 312,0 | 11.735 |
+| Equilibrado, deserto | 120,22 | 104,37 | 8,32 ms | 9,08 ms | 9,35 ms | 9,58 ms | 164,0 | 155.404 | 296,0 | 13.241 |
+| Equilibrado, transição | 117,25 | 58,51 | 8,53 ms | 9,85 ms | 14,70 ms | 17,09 ms | 172,0 | 169.453 | 304,0 | 11.300 |
+| Equilibrado, travessia | 120,21 | 94,20 | 8,32 ms | 8,92 ms | 9,35 ms | 10,62 ms | 186,1 | 174.236 | 318,1 | 12.492 |
+
+| Perfil | Pico RAM residente | Chunks gerados | Trabalho médio por chunk | Maior fatia de geração | Maior tick de streaming |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ultra Leve | 273,6 MiB | 30 | 23,99 ms | 2,89 ms | 2,92 ms |
+| Leve | 285,8 MiB | 60 | 23,79 ms | 2,37 ms | 3,70 ms |
+| Equilibrado | 368,5 MiB | 98 | 25,73 ms | 2,60 ms | 3,48 ms |
+
+O maior aumento de carga apareceu no Equilibrado, que combina raio maior, mais instâncias e sombras. Na travessia, o perfil somou cerca de quatro vezes as primitivas e 3,5 vezes os draw calls do Leve. O Ultra Leve reduziu o pico residente em cerca de 12 MiB em relação ao Leve. Os três perfis ficaram abaixo de 33,3 ms por frame nos trechos medidos e abaixo de 1 GB de pico residente.
+
+## Validação e limites
+
+Os testes com cinco seeds verificaram reprodução, costuras em dois eixos, clima, malhas decorativas, distribuição, ausência de duplicação, descarregamento e regeneração após voltar a um local. A varredura headless incluiu 20 mudanças adicionais de centro, recentralização após mais de um quilômetro e verificação de limite de chunks e de memória estática. O teste gráfico cobre movimento real do controlador, salto, colisão após cruzar uma borda, teleporte, mapa e mudança de perfil.
+
+Os ensaios gráficos de comparação usam 720p, inclusive no perfil Equilibrado. Memória gráfica compartilhada e sessões de longa duração ficaram fora das medições. O terreno mantém a mesma topologia em toda a janela ativa. O custo de geração por chunk e os contadores de renderização são medidos separadamente. [Performance da Godot](https://docs.godotengine.org/en/4.7/classes/class_performance.html)

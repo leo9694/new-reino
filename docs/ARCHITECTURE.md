@@ -2,16 +2,28 @@
 
 | Área | Responsabilidade |
 | --- | --- |
-| `core/` | Versão do algoritmo, derivação de seeds, funções matemáticas e parâmetros padrão |
-| `procedural/noise/` e `procedural/terrain/` | Configuração de ruído e amostragem contínua de altura e cor em coordenadas globais |
-| `procedural/geometry/` | Geração incremental de arrays de vértices, normais, índices e alturas de colisão |
-| `rendering/` | Paleta por altitude e inclinação, céu, iluminação e névoa |
-| `scenes/` | Cena principal e publicação de geometria e colisão |
-| `controllers/` e `debug/` | Exploração em primeira pessoa e laboratório de parâmetros |
-| `tests/` e `benchmarks/` | Verificações headless e medições com renderização gráfica |
+| `core/` | Seeds versionadas, funções matemáticas e configurações |
+| `procedural/terrain/` e `procedural/biomes/` | Geografia, clima e distribuição independentes da árvore da cena |
+| `procedural/geometry/` | Grade incremental, topologia, normais e malhas orgânicas |
+| `world/` | Fila, tarefas incrementais, cache espacial e colisões |
+| `rendering/` | Paleta, textura matemática, atmosfera, MultiMesh e LOD |
+| `scenes/`, `controllers/` e `debug/` | Composição, movimento e inspeção |
+| `tests/` e `benchmarks/` | Testes headless e medição gráfica reproduzível |
 
-O laboratório emite uma configuração para a cena. A cena cria um novo amostrador e preenche as linhas da grade ao longo dos frames. A pintura segue o mesmo orçamento aproximado de 2 ms por frame. A última etapa cria um `ArrayMesh` e um `HeightMapShape3D`, e faz a troca na thread principal. Durante a regeneração, a versão anterior permanece explorável até a troca. Uma nova solicitação substitui o trabalho pendente. A topologia e o material são reutilizados em memória.
+## Streaming e memória
 
-A grade amostra um anel adicional ao redor da área visível para calcular normais. Cada posição e normal de borda usa as mesmas coordenadas globais, o que permite gerar áreas contíguas independentemente. A cena carrega uma única área finita. Os testes de borda exercitam o gerador com duas grades adjacentes.
+O mundo usa chaves `Vector2i` para chunks de 64 m. O gerenciador calcula a janela desejada por distância de Chebyshev. O raio de descarregamento tem um chunk a mais que o de geração. Chunks nessa faixa ficam ocultos e podem voltar ao campo de visão sem regeneração. A fila prioriza proximidade e direção. Uma tarefa perde prioridade quando sai da janela ou quando um chunk vizinho muito mais urgente surge na fila.
 
-A Godot 4.7.2 é fixada nos scripts para manter a referência de reprodução e de desempenho. A cena usa OpenGL por Compatibility. [ArrayMesh](https://docs.godotengine.org/en/4.7/classes/class_arraymesh.html) · [HeightMapShape3D](https://docs.godotengine.org/en/4.7/classes/class_heightmapshape3d.html) · [Renderizadores](https://docs.godotengine.org/en/4.7/tutorials/rendering/renderers.html)
+Alturas, normais, cores e distribuição são feitas incrementalmente na thread principal, com orçamento aproximado de 1,8 ms por fatia de cálculo. O fim de um chunk publica a malha e, para a vizinhança de raio 1, a colisão. Os lotes de natureza são publicados progressivamente. A troca de recursos e a preparação de uma malha pela primeira vez têm custo próprio e podem ultrapassar o orçamento de cálculo.
+
+No perfil Leve, até 25 chunks pertencem à janela visível e até 49 podem ficar retidos. O raio configurável é limitado a 4, com máximo de 121 retidos. Chunks fora da retenção são liberados junto com seus lotes. O banco de variantes permanece limitado por categoria e nível de detalhe, e cada chunk tem fabricação independente da ordem de visita.
+
+## Coordenadas e colisões
+
+As malhas têm vértices locais. O mundo lógico soma uma âncora inteira ao deslocamento visual. Após 1.024 m de deslocamento em qualquer eixo, terreno e explorador mudam para uma nova âncora na mesma atualização. A amostragem continua global, e o identificador de cada chunk permanece o mesmo.
+
+A colisão nativa usa a mesma grade e diagonal da malha visual. Exige uma vizinhança de 3 × 3 chunks. Uma guarda de movimento impede avançar a pé para uma posição cuja colisão ainda está na fila. A câmera livre pode atravessar a área em preparação.
+
+A recentralização preserva precisão na cena. As coordenadas inteiras e o ponto flutuante da Godot e do FastNoiseLite ainda delimitam a extensão prática. A continuidade é testada em coordenadas negativas e após deslocamentos superiores a 1 km. As visualizações de raio menor recorrem à perspectiva atmosférica conforme o terreno se aproxima do limite de renderização.
+
+A cena finita de referência continua disponível em `scenes/terrain_demo.tscn`. [ArrayMesh](https://docs.godotengine.org/en/4.7/classes/class_arraymesh.html) · [HeightMapShape3D](https://docs.godotengine.org/en/4.7/classes/class_heightmapshape3d.html) · [MultiMesh](https://docs.godotengine.org/en/4.7/classes/class_multimesh.html)

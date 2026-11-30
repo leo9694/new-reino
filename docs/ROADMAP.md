@@ -1,7 +1,19 @@
-# Próximas etapas
+# Roadmap
 
-- **Marco C** — Criar poucas variantes de árvores, arbustos, grama, flores e rochas em memória. Desenhar repetições com MultiMesh. Validar a distribuição determinística e medir o custo de cada categoria.
-- **Marco D** — Testar costuras e colisão nas bordas antes de introduzir streaming por proximidade. Priorizar os chunks próximos e limitar a geração por frame. Medir separadamente a troca de recursos antes de adicionar LOD.
-- **Marco E** — Refinar a paleta, incluir três regras de bioma e criar lagos em depressões. Preservar a altura do terreno como entrada para futuras bacias, drenagem e erosão. Completar os perfis gráficos e os controles do laboratório.
+## Fase 02 entregue
 
-A entrega atual termina no terreno explorável do Marco B.
+1. Streaming, continuidade e origem flutuante.
+2. Geografia multiescala, clima e transições entre floresta e deserto.
+3. Materiais matemáticos, paleta e perspectiva atmosférica.
+4. Árvores, arbustos, grama, flores, cactos e rochas procedurais.
+5. Instanciamento, três perfis gráficos, LOD de objetos, laboratório e mapa.
+6. Testes, medições e capturas.
+
+## Antes da próxima expansão
+
+- Medir sessões longas com deslocamento contínuo em hardware integrado adicional.
+- Testar um LOD de terreno com costuras e colisões nas bordas. A geração atual usa resolução uniforme.
+- Refinar locators para favorecer pontos navegáveis em regiões montanhosas.
+- Avaliar hidrologia a partir do relevo atual e da distribuição de bacias.
+
+O histórico da cena finita pode ser reproduzido pela tag `fase-02-base` ou pelo comando `Iniciar.ps1 -Finito`.
