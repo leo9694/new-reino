@@ -1,5 +1,6 @@
 extends Node3D
 
+const GroundMaterial = preload("res://rendering/ground_material.gd")
 const Settings = preload("res://core/configuration/terrain_settings.gd")
 const Field = preload("res://procedural/terrain/world_field.gd")
 const Grid = preload("res://procedural/geometry/height_grid.gd")
@@ -35,10 +36,7 @@ var _dirty: bool = true
 
 func _ready() -> void:
 	_topology = Grid.create_indices(Job.CELLS)
-	_material = StandardMaterial3D.new()
-	_material.vertex_color_use_as_albedo = true
-	_material.vertex_color_is_srgb = true
-	_material.roughness = 1.0
+	_material = GroundMaterial.create()
 
 
 func configure(settings: Settings) -> void:

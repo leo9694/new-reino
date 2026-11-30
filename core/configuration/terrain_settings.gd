@@ -5,6 +5,7 @@ const DEFAULT_HEIGHT: float = 30.0
 const DEFAULT_FREQUENCY: float = 0.011
 const DEFAULT_OCTAVES: int = 4
 const CELLS: int = 128
+const CHUNK_SIZE: int = 64
 const STEP: float = 2.0
 
 var world_seed: int = DEFAULT_SEED

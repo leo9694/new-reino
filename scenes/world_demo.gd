@@ -2,7 +2,7 @@ extends Node3D
 
 const Settings = preload("res://core/configuration/terrain_settings.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
-const Style = preload("res://rendering/terrain_style.gd")
+const Style = preload("res://rendering/world_palette.gd")
 const Explorer = preload("res://controllers/explorer.gd")
 const Manager = preload("res://world/chunk_manager.gd")
 const Job = preload("res://world/chunk_job.gd")
@@ -20,7 +20,7 @@ var waiting: bool = true
 
 func _ready() -> void:
 	Explorer.register_controls()
-	Style.configure($Environment.environment, $Sun)
+	Style.atmosphere($Environment.environment, $Sun)
 	laboratory = Laboratory.new()
 	add_child(laboratory)
 	laboratory.apply_requested.connect(request_generation)

@@ -10,8 +10,10 @@ var _valleys: FastNoiseLite
 var _tint: FastNoiseLite
 
 
-func _init(settings: Settings) -> void:
+func _init(settings: Settings, legacy: bool = true) -> void:
 	_amplitude = settings.amplitude
+	if not legacy:
+		return
 	_hills = NoiseFactory.create(settings.world_seed, "hills", settings.frequency, settings.octaves)
 	_valleys = NoiseFactory.create(settings.world_seed, "valleys", settings.frequency * 0.38, 2)
 	_tint = NoiseFactory.create(settings.world_seed, "ground_tint", settings.frequency * 2.3, 2,

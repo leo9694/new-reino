@@ -14,6 +14,7 @@ func publish(job: Job, material: Material) -> void:
 	arrays[Mesh.ARRAY_NORMAL] = job.grid.normals
 	arrays[Mesh.ARRAY_INDEX] = job.grid.indices
 	arrays[Mesh.ARRAY_COLOR] = job.colors
+	arrays[Mesh.ARRAY_TEX_UV] = job.uv
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	heights = job.grid.collision_heights

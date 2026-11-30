@@ -1,5 +1,6 @@
 extends RefCounted
 
+const BaseStyle = preload("res://rendering/terrain_style.gd")
 const Climate = preload("res://procedural/biomes/climate.gd")
 const Math = preload("res://core/mathematics/world_math.gd")
 
@@ -39,3 +40,25 @@ static func ground(e: Climate.Sample, tint: float, amplitude: float, overlay: Ov
 	var sand: Color = SAND_SHADE.lerp(SAND_GOLD, tint).lerp(SAND_LIGHT, (tint * 0.45 + elevation * 0.20))
 	sand = sand.lerp(DESERT_ROCK, stone)
 	return wooded.lerp(sand, e.desert)
+
+
+static func atmosphere(environment: Environment, sun: DirectionalLight3D) -> void:
+	BaseStyle.configure(environment, sun)
+	var sky: ProceduralSkyMaterial = environment.sky.sky_material
+	sky.sky_top_color = Color("#397ba9")
+	sky.sky_horizon_color = Color("#c2d9df")
+	sky.ground_horizon_color = sky.sky_horizon_color
+	sky.ground_bottom_color = sky.sky_horizon_color
+	sky.sun_angle_max = 6.0
+	environment.ambient_light_color = Color("#d0c8ee")
+	environment.ambient_light_energy = 0.57
+	environment.fog_mode = Environment.FOG_MODE_DEPTH
+	environment.fog_density = 1.0
+	environment.fog_light_color = sky.sky_horizon_color
+	environment.fog_depth_begin = 32.0
+	environment.fog_depth_end = 131.0
+	environment.fog_depth_curve = 2.15
+	sun.light_color = Color("#ffdea8")
+	sun.light_energy = 0.87
+	sun.rotation_degrees = Vector3(-39.0, -54.0, 0.0)
+	sun.directional_shadow_max_distance = 72.0

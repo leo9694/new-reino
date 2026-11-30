@@ -15,7 +15,7 @@ var _height_scale: float
 
 
 func _init(settings: Settings) -> void:
-	super(settings)
+	super(settings, false)
 	climate = Climate.new(settings)
 	_height_scale = settings.amplitude
 	var scale: float = settings.geography_scale

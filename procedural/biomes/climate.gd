@@ -76,6 +76,7 @@ static func label(desert: float) -> String:
 
 
 func locate(region: Region, around: Vector2i) -> Vector2i:
+	var target: float = 0.5 if region == Region.TRANSITION else float(region)
 	var closest: Vector2i = around
 	var best: float = INF
 	for ring: int in range(0, 23):
@@ -84,8 +85,9 @@ func locate(region: Region, around: Vector2i) -> Vector2i:
 				if maxi(absi(x), absi(z)) != ring:
 					continue
 				var cell: Vector2i = around + Vector2i(x, z) * (2 if ring < 20 else 4)
-				var weight: float = desert_weight(float(cell.x) * 64.0 + 32.0, float(cell.y) * 64.0 + 32.0)
-				var error: float = absf(weight - ([0.0, 1.0, 0.5][region] as float))
+				var side: float = Settings.CHUNK_SIZE
+				var weight: float = desert_weight((float(cell.x) + 0.5) * side, (float(cell.y) + 0.5) * side)
+				var error: float = absf(weight - target)
 				if error < best:
 					closest = cell
 					best = error
