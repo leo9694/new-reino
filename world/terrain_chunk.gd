@@ -1,7 +1,12 @@
 extends Node3D
 
+const Nature = preload("res://rendering/chunk_nature.gd")
+const Library = preload("res://rendering/nature_library.gd")
 const Job = preload("res://world/chunk_job.gd")
 
+var nature := Nature.new()
+var groups: Dictionary[int, Array]
+var pending: Array[int]
 var terrain: MeshInstance3D
 var heights: PackedFloat32Array
 var ground: StaticBody3D
@@ -18,6 +23,8 @@ func publish(job: Job, material: Material) -> void:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	heights = job.grid.collision_heights
+	groups = job.groups
+	pending = groups.keys()
 	terrain = MeshInstance3D.new()
 	terrain.mesh = mesh
 	terrain.material_override = material
@@ -45,3 +52,11 @@ func set_collision(enabled: bool) -> void:
 	ground.collision_mask = 0
 	ground.add_child(collider)
 	add_child(ground)
+
+
+func grow(bank: Library) -> void:
+	if pending.is_empty():
+		return
+	var kind: int = pending.pop_front()
+	nature.create(self, bank, kind, groups[kind])
+	groups.erase(kind)

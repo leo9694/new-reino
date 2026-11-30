@@ -1,6 +1,8 @@
 extends Node3D
 
 const GroundMaterial = preload("res://rendering/ground_material.gd")
+const Scatter = preload("res://procedural/biomes/scatter.gd")
+const NatureLibrary = preload("res://rendering/nature_library.gd")
 const Settings = preload("res://core/configuration/terrain_settings.gd")
 const Field = preload("res://procedural/terrain/world_field.gd")
 const Grid = preload("res://procedural/geometry/height_grid.gd")
@@ -25,6 +27,8 @@ var radius: int = 2:
 		radius = clampi(value, 1, MAX_RADIUS)
 		_dirty = true
 
+var _nature := NatureLibrary.new()
+var _flora: Scatter
 var _heading := Vector2i.ZERO
 var _topology: PackedInt32Array
 var _material: StandardMaterial3D
@@ -47,6 +51,7 @@ func configure(settings: Settings) -> void:
 	queue.clear()
 	_job = null
 	field = Field.new(settings)
+	_flora = Scatter.new(settings.world_seed)
 	_amplitude = settings.amplitude
 	completed = 0
 	last_build_ms = 0.0
@@ -82,7 +87,10 @@ func stream(local: Vector3, direction: Vector3) -> void:
 		_heading = heading
 		_replan()
 		_dirty = false
+	var started: int = Time.get_ticks_usec()
 	_build_slice()
+	if Time.get_ticks_usec() - started < BUDGET_USEC:
+		_grow_one()
 
 
 static func distance(a: Vector2i, b: Vector2i) -> int:
@@ -126,7 +134,7 @@ func _build_slice() -> void:
 		if queue.is_empty():
 			return
 		_job_key = queue.pop_front()
-		_job = Job.new(field, _job_key, _topology, _amplitude)
+		_job = Job.new(field, _job_key, _topology, _amplitude, _flora)
 	var finished: bool = _job.advance(started + BUDGET_USEC)
 	if finished:
 		var chunk := Chunk.new()
@@ -148,3 +156,17 @@ func _build_slice() -> void:
 func _place(chunk: Chunk, key: Vector2i) -> void:
 	var origin: Vector2 = origin_of(key)
 	chunk.position = Vector3(origin.x, 0, origin.y)
+
+
+func _grow_one() -> void:
+	var best: Chunk
+	var best_priority: int = 10000
+	for key: Vector2i in chunks:
+		var chunk: Chunk = chunks[key]
+		if chunk.visible and not chunk.pending.is_empty():
+			var priority: int = _priority(key)
+			if priority < best_priority:
+				best = chunk
+				best_priority = priority
+	if best != null:
+		best.grow(_nature)
