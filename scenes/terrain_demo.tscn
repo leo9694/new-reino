@@ -1,0 +1,46 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scenes/terrain_demo.gd" id="1"]
+[ext_resource type="Script" path="res://controllers/explorer.gd" id="2"]
+
+[sub_resource type="Environment" id="Environment_demo"]
+
+[sub_resource type="CapsuleShape3D" id="Capsule_player"]
+radius = 0.34
+height = 1.75
+
+[sub_resource type="StandardMaterial3D" id="Material_ground"]
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+roughness = 1.0
+
+[node name="TerrainDemo" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Environment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_demo")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+
+[node name="Terrain" type="MeshInstance3D" parent="."]
+material_override = SubResource("Material_ground")
+cast_shadow = 0
+
+[node name="Ground" type="StaticBody3D" parent="."]
+
+[node name="Collision" type="CollisionShape3D" parent="Ground"]
+
+[node name="Explorer" type="CharacterBody3D" parent="."]
+collision_layer = 2
+floor_snap_length = 0.4
+script = ExtResource("2")
+
+[node name="Capsule" type="CollisionShape3D" parent="Explorer"]
+position = Vector3(0, 0.875, 0)
+shape = SubResource("Capsule_player")
+
+[node name="Camera3D" type="Camera3D" parent="Explorer"]
+position = Vector3(0, 1.6, 0)
+current = true
+far = 430.0
+fov = 72.0
