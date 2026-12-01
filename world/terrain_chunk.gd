@@ -44,7 +44,7 @@ func publish(job: Job, material: Material, contact_material: Material, water_mat
 		if surface != null:
 			water = MeshInstance3D.new()
 			water.mesh = surface
-			water_volume = job.water_mesh.volume()
+			water_volume = job.water_volume
 			water.material_override = water_material
 			water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(water)

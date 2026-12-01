@@ -18,6 +18,7 @@ const STEP: float = 2.0
 var grid: Grid
 var riverbed: Riverbed
 var water_mesh: WaterMesh
+var water_volume: WaterMesh.Volume
 var colors := PackedColorArray()
 var paint_uv := PackedVector2Array()
 var uv := PackedVector2Array()
@@ -57,11 +58,12 @@ func _init(field: Field, key: Vector2i, topology: PackedInt32Array, amplitude: f
 func advance(deadline: int) -> bool:
 	if not grid.advance(maxi(0, deadline - Time.get_ticks_usec())):
 		return false
-	if riverbed != null:
+	if riverbed != null and water_volume == null:
 		if water_mesh == null:
 			water_mesh = WaterMesh.new(grid, riverbed, _origin, CELLS)
 		if not water_mesh.advance(deadline):
 			return false
+		water_volume = water_mesh.volume()
 	while _cursor < colors.size() and Time.get_ticks_usec() < deadline:
 		var vertex: Vector3 = grid.vertices[_cursor]
 		uv[_cursor] = Vector2(vertex.x, vertex.z) / GroundMaterial.UV_REPEAT_METERS
@@ -116,11 +118,11 @@ func _project_contacts(deadline: int) -> bool:
 
 
 func _distribute(deadline: int) -> bool:
+	var moisture: Callable = _water_at if water_volume != null else Callable()
 	while _band < 3 and Time.get_ticks_usec() < deadline:
 		var width: int = SIZE >> (3 - _band)
 		@warning_ignore("integer_division")
 		var cell := Vector2i(_candidate % width, _candidate / width)
-		var moisture: Callable = _water_at if water_mesh != null else Callable()
 		_flora.candidate(_key * width + cell, _band, _key, _field, surface_at, groups, _paint_at, moisture)
 		_candidate += 1
 		if _candidate == width * width:
@@ -148,9 +150,10 @@ func _vertex_surface(index: int) -> Vector2:
 
 
 func _water_at(point: Vector2) -> float:
+	if water_volume.flooded_at(point):
+		return -1.0
 	var nearest: Vector2i = Vector2i((point / STEP).round()).clamp(Vector2i.ZERO, Vector2i(CELLS, CELLS))
-	var sample: int = nearest.y * (CELLS + 1) + nearest.x
-	return -1.0 if water_mesh.flooded[sample] else water_mesh.wet_ground[sample]
+	return water_mesh.wet_ground[nearest.y * (CELLS + 1) + nearest.x]
 
 
 func _paint_at(point: Vector2) -> Color:

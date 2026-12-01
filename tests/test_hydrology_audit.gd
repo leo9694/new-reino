@@ -2,6 +2,7 @@ extends SceneTree
 ## Offline audit of the production-resolution watershed and the generated shoreline.
 
 const Settings = preload("res://core/configuration/terrain_settings.gd")
+const Scatter = preload("res://procedural/biomes/scatter.gd")
 const WorldField = preload("res://procedural/terrain/world_field.gd")
 const Grid = preload("res://procedural/geometry/height_grid.gd")
 const Hydrology = preload("res://procedural/hydrology/hydrology_manager.gd")
@@ -23,6 +24,8 @@ var _lake_steps: int
 var _deep_lake_points: int
 var _deepest_lake_point: float
 var _open_edges: int
+var _bank_plants: int
+var _water_rocks: int
 var _meshes: Dictionary[Vector2i, WaterMesh] = {}
 
 
@@ -51,9 +54,11 @@ func _initialize() -> void:
 		_run(28491, Vector2i(-2, 0), false)
 		_run(-42, Vector2i(1, -1), false)
 		_expect(_face_count > 0 and _lake_steps > 0 and _deep_lake_points > 0, "cobertura insuficiente de água ou lago profundo", Vector2.ZERO)
+		_expect(_bank_plants > 0 and _water_rocks > 0, "a auditoria precisa encontrar plantas em terra e rochas na água", Vector2.ZERO)
 	print("Inspeção: %d chunks, %d faces, %d bordas examinadas, %d passos de lago." % [
 			_chunk_count, _face_count, _open_edges, _lake_steps])
 	print("Lagos profundos: %d pontos examinados até %.2f m de profundidade." % [_deep_lake_points, _deepest_lake_point])
+	print("Distribuição: %d plantas em terra e %d rochas em água." % [_bank_plants, _water_rocks])
 	print("Auditoria hídrica: %d falhas." % _failures)
 	quit(1 if _failures > 0 else 0)
 
@@ -91,8 +96,10 @@ func _run(seed_value: int, chunk: Vector2i, explicit_chunk: bool) -> void:
 			if not keys.has(lake_chunk):
 				keys.append(lake_chunk)
 	var topology: PackedInt32Array = Grid.create_indices(Job.CELLS)
+	var flora := Scatter.new(_seed)
 	for key: Vector2i in keys:
-		_build_chunk(simulation, field, topology, key)
+		_build_chunk(simulation, field, topology, key, flora, settings.amplitude)
+	for key: Vector2i in keys:
 		_build_chunk(simulation, field, topology, key + Vector2i.RIGHT)
 		_build_chunk(simulation, field, topology, key + Vector2i.DOWN)
 	for key: Vector2i in keys:
@@ -100,6 +107,19 @@ func _run(seed_value: int, chunk: Vector2i, explicit_chunk: bool) -> void:
 		_audit_seam(key, Vector2i.RIGHT)
 		_audit_seam(key, Vector2i.DOWN)
 	simulation.close()
+
+
+func _audit_nature(job: Job, key: Vector2i) -> void:
+	for batch: int in job.groups:
+		var kind: int = Scatter.kind_of(batch)
+		for item: Scatter.Placement in job.groups[batch]:
+			var point := Vector2(item.transform.origin.x, item.transform.origin.z)
+			var submerged: bool = _surface_at(job.water_volume, point).y > 0.0001
+			if Scatter.is_rock(kind):
+				_water_rocks += int(submerged)
+			else:
+				_bank_plants += int(not submerged)
+				_expect(not submerged, "vegetação terrestre na água (tipo %d)" % kind, Vector2(key) * Job.SIZE + point)
 
 
 func _audit_flow(region: Region) -> void:
@@ -161,7 +181,8 @@ func _audit_balance(simulation: Hydrology, region: Region) -> void:
 				_lake_steps += 1
 
 
-func _build_chunk(simulation: Hydrology, field: WorldField, topology: PackedInt32Array, key: Vector2i) -> void:
+func _build_chunk(simulation: Hydrology, field: WorldField, topology: PackedInt32Array, key: Vector2i,
+		flora: Scatter = null, amplitude: float = 0.0) -> void:
 	if _meshes.has(key):
 		return
 	_chunk_count += 1
@@ -170,12 +191,22 @@ func _build_chunk(simulation: Hydrology, field: WorldField, topology: PackedInt3
 		_meshes[key] = null
 		return
 	var origin: Vector2 = Vector2(key) * Job.SIZE
-	var grid := Grid.new(field, origin, Job.CELLS, Job.STEP, topology, true, patch.carve)
-	while not grid.advance(10000):
-		pass
-	var mesh := WaterMesh.new(grid, patch, origin, Job.CELLS)
-	while not mesh.advance(Time.get_ticks_usec() + 10000):
-		pass
+	var grid: Grid
+	var mesh: WaterMesh
+	if flora != null:
+		var job := Job.new(field, key, topology, amplitude, flora, null, patch)
+		while not job.advance(Time.get_ticks_usec() + 10000):
+			pass
+		grid = job.grid
+		mesh = job.water_mesh
+		_audit_nature(job, key)
+	else:
+		grid = Grid.new(field, origin, Job.CELLS, Job.STEP, topology, true, patch.carve)
+		while not grid.advance(10000):
+			pass
+		mesh = WaterMesh.new(grid, patch, origin, Job.CELLS)
+		while not mesh.advance(Time.get_ticks_usec() + 10000):
+			pass
 	_meshes[key] = mesh
 	for i: int in range(0, mesh.vertices.size(), 3):
 		var a: Vector3 = mesh.vertices[i]

@@ -172,3 +172,13 @@ A suíte completa `./Testar.ps1 -Grafico` passou em 73,08 s. O benchmark `./Medi
 Na travessia houve colisão nas 76 amostras, com p95 de 9,33 ms e pior quadro de 44,04 ms. A região de referência foi gerada em 593,79 ms em segundo plano.
 
 A vista do lago profundo registrou 117,89 FPS médios, com p99 de 16,23 ms. O pico de RAM residente foi de 376,4 MiB. A execução final de `./Testar.ps1 -Hidrologia` terminou em 5,13 s, com zero falhas. [Vista do trecho que reproduziu o erro](screenshots/lagos_planos_profundo.png) · [Vista de outro lago na floresta](screenshots/lagos_planos_lago.png)
+
+## Vegetação terrestre e água
+
+O gerador de natureza consulta os triângulos de água na posição exata da raiz, usando o índice da malha do chunk. A consulta usa a cota máxima modelada, então os leitos que voltam a encher seguem reservados durante a estiagem. A pintura do solo ainda usa a umidade das margens para as transições de cor.
+
+A exclusão vale para toda a vegetação terrestre, incluindo os tufos de grama distribuídos ao redor de cada planta principal. As rochas e os marcos rochosos são distribuídos pelos critérios geológicos existentes, inclusive em áreas inundáveis. Os fluxos aleatórios de aparência foram preservados para que a exclusão de um tufo não altere os vizinhos.
+
+A auditoria verifica as instâncias do gerador de chunks contra a malha da água. Ela encontrou 154 plantas em posições inundadas na revisão `db930f0`. Após a correção, a amostra inclui 4.623 plantas em terra e 27 rochas na água, com zero plantas em áreas inundadas. A auditoria levou 9,10 s e a suíte completa `./Testar.ps1 -Grafico` passou em 83,32 s.
+
+Medição em 01/12/2026 com `./Medir.ps1 -Perfil Leve -Hidrologia`, Godot 4.7.2 Compatibility, Intel UHD OpenGL 3.3, 1280 × 720, raio dois, sombras ativas e seed 28491. Havia outra janela do jogo aberta. A travessia de 128 m registrou 117,28 FPS médios, p95 de 9,22 ms e p99 de 15,48 ms, com colisão nas 76 amostras. Na revisão `db930f0`, a travessia do mesmo roteiro registrou 117,15 FPS e p99 de 16,25 ms. O tempo médio de geração por chunk no roteiro passou de 146,32 para 148,84 ms. O pico de RAM residente foi de 375,6 MiB, ante 376,4 MiB. A vista de rio registrou 119,98 FPS e a de lago 119,44 FPS.

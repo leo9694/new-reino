@@ -37,26 +37,47 @@ class Volume:
 	var lakes: Array[Depressions.Lake]
 	var cells: int
 
-	func depth_at(point: Vector3, rain: float, groundwater: float, evaporation: float) -> float:
+	func _cell_index(point: Vector2) -> int:
 		var step_m: float = float(Settings.CHUNK_SIZE) / cells
-		var cell := Vector2i((Vector2(point.x, point.z) / step_m).floor())
+		var cell := Vector2i((point / step_m).floor())
 		cell = cell.clamp(Vector2i.ZERO, Vector2i(cells - 1, cells - 1))
-		var index: int = cell.y * cells + cell.x
+		return cell.y * cells + cell.x
+
+	func _weights(i: int, point: Vector2) -> Vector3:
+		var a: Vector3 = vertices[i]
+		var b: Vector3 = vertices[i + 1] - a
+		var c: Vector3 = vertices[i + 2] - a
+		var p := point - Vector2(a.x, a.z)
+		var denominator: float = b.x * c.z - b.z * c.x
+		var u: float = (p.x * c.z - p.y * c.x) / denominator
+		var v: float = (b.x * p.y - b.z * p.x) / denominator
+		return Vector3(1.0 - u - v, u, v)
+
+	func _thickness(i: int, weights: Vector3) -> float:
+		return slots[i].y * weights.x + slots[i + 1].y * weights.y + slots[i + 2].y * weights.z
+
+	# Reserve the whole wet footprint, including temporary channels at low flow.
+	func flooded_at(point: Vector2) -> bool:
+		var index: int = _cell_index(point)
+		for i: int in range(ranges[index], ranges[index + 1], 3):
+			var weights: Vector3 = _weights(i, point)
+			if minf(weights.x, minf(weights.y, weights.z)) >= -0.0001 and _thickness(i, weights) > 0.0001:
+				return true
+		return false
+
+	func depth_at(point: Vector3, rain: float, groundwater: float, evaporation: float) -> float:
+		var horizontal := Vector2(point.x, point.z)
+		var index: int = _cell_index(horizontal)
 		var result: float = 0.0
 		for i: int in range(ranges[index], ranges[index + 1], 3):
-
-			var a: Vector3 = vertices[i]
-			var b: Vector3 = vertices[i + 1] - a
-			var c: Vector3 = vertices[i + 2] - a
-			var p: Vector3 = point - a
-			var denominator: float = b.x * c.z - b.z * c.x
-			var u: float = (p.x * c.z - p.z * c.x) / denominator
-			var v: float = (b.x * p.z - b.z * p.x) / denominator
-			var w: float = 1.0 - u - v
+			var weights: Vector3 = _weights(i, horizontal)
+			var w: float = weights.x
+			var u: float = weights.y
+			var v: float = weights.z
 			if minf(w, minf(u, v)) < -0.0001:
 				continue
-			var nominal: float = a.y + b.y * u + c.y * v - SURFACE_OFFSET
-			var thickness: float = slots[i].y * w + slots[i + 1].y * u + slots[i + 2].y * v
+			var nominal: float = vertices[i].y * w + vertices[i + 1].y * u + vertices[i + 2].y * v - SURFACE_OFFSET
+			var thickness: float = _thickness(i, weights)
 			if point.y < nominal - thickness - 0.07:
 				continue
 			var slot: int = roundi(slots[i].x) - 1
@@ -94,7 +115,6 @@ var flow := PackedVector2Array()
 var lake_slots := PackedVector2Array()
 var lakes: Array[Depressions.Lake] = []
 var wet_ground := PackedFloat32Array()
-var flooded := PackedByteArray()
 var _rivers: Array[Sample] = []
 var _lake_footprints: Array[Riverbed.Surface] = []
 var _row: int
@@ -113,7 +133,6 @@ func _init(grid: Grid, patch: Riverbed, origin: Vector2, cells: int) -> void:
 	if patch.has_lakes(Vector2i((origin / Settings.CHUNK_SIZE).floor())):
 		_lake_footprints.resize(grid.vertices.size())
 	wet_ground.resize(grid.vertices.size())
-	flooded.resize(grid.vertices.size())
 	_cell_ranges.resize(cells * cells + 1)
 
 
@@ -146,15 +165,13 @@ func _sample_row(start: int, stride: int) -> void:
 		if river != null:
 			_rivers[i] = _sample(point, river, river.margin)
 			wet_ground[i] = smoothstep(-2.2, 0.38, river.margin) * smoothstep(0.001, 0.06, river.discharge)
-			flooded[i] = int(river.margin > 0.18 and river.level - point.y > 0.04
-					and river.discharge > lerpf(0.003, 0.024, river.aridity))
+
 		if not _lake_footprints.is_empty():
 			var lake: Riverbed.Surface = _patch.lake_at(x, z, point.y)
 			_lake_footprints[i] = lake
 			if lake != null:
 				var damp: float = minf(lake.margin, lake.lake_footprint)
 				wet_ground[i] = maxf(wet_ground[i], smoothstep(-0.50, 0.38, damp) * 0.80)
-				flooded[i] = maxi(flooded[i], int(damp > 0.05 and lake.aridity < 0.82))
 
 
 func _emit(a: int, b: int, c: int) -> void:

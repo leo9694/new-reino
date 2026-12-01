@@ -57,9 +57,7 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 	var path: float = field.trail(point.x, point.y, climate.slope, climate.desert)
 	if path > 0.72:
 		return
-	var moisture: float = moisture_at.call(local) if moisture_at.is_valid() else 0.0
-	if moisture < 0.0:
-		return
+
 	var growth: float = climate.growth * lerpf(0.82, 1.12, climate.temperature) * (1.0 - path * 0.69)
 	var grove: float = Math.smooth_range(_groves.get_noise_2d(point.x, point.y), -0.52, 0.32)
 	if band < 2 and _reserved_rock(band, point, roll, desert, growth, grove, climate):
@@ -69,6 +67,9 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 			rock_size = lerpf(rock_size * 0.89, maxf(rock_size, 1.50), climate.exposure)
 		var landmark: bool = band == 0 and (roll < 0.023 or (climate.exposure > 0.37 and roll < 0.095))
 		_place(groups, stone, int(landmark), local, geometry.x, rock_size, rng)
+		return
+	var moisture: float = moisture_at.call(local) if moisture_at.is_valid() else 0.0
+	if moisture < 0.0:
 		return
 	var glade: float = Math.smooth_range(_glades.get_noise_2d(point.x, point.y), -0.38, 0.45)
 	var patch: float = lerpf(grove, glade, 0.55)
@@ -96,12 +97,12 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 		var multiplier := Color(0.74 + ground.r * 0.32, 0.72 + ground.g * 0.39, 0.78 + ground.b * 0.52)
 		placement.tint *= multiplier
 		if path < 0.40:
-			_fill_grass(groups, variant, local, point, size, patch, climate.desert, field, surface, appearance, multiplier)
+			_fill_grass(groups, variant, local, point, size, patch, climate.desert, field, surface, appearance, multiplier, moisture_at)
 
 
 func _fill_grass(groups: Dictionary[int, Array], variant: int, local: Vector2, point: Vector2,
 		size: float, patch: float, aridity: float, field: Field, surface: Callable,
-		rng: RandomNumberGenerator, multiplier: Color) -> void:
+		rng: RandomNumberGenerator, multiplier: Color, moisture_at: Callable) -> void:
 	var meadow: float = smoothstep(0.23, 0.70, field.tint(point.x, point.y))
 	var extra: int = 1 + roundi(meadow * (2.3 - patch * 0.84))
 	var cell_origin: Vector2 = (local / 2.0).floor() * 2.0
@@ -116,7 +117,12 @@ func _fill_grass(groups: Dictionary[int, Array], variant: int, local: Vector2, p
 		var absolute: Vector2 = point + neighbor - local
 		if sample.y < 0.89 or field.trail(absolute.x, absolute.y, 1.0 - sample.y, aridity) > 0.52:
 			continue
-		var blade: Placement = _place(groups, Kind.GRASS, variant, neighbor, sample.x, size * rng.randf_range(0.83, 1.18), rng)
+		var blade_size: float = size * rng.randf_range(0.83, 1.18)
+		# Each slot consumes the same random stream even if its tuft is flooded.
+		var blade: Placement = _make_placement(Kind.GRASS, variant, neighbor, sample.x, blade_size, rng)
+		if moisture_at.is_valid() and float(moisture_at.call(neighbor)) < 0.0:
+			continue
+		_append_placement(groups, Kind.GRASS, variant, blade)
 		blade.tint *= multiplier
 
 
@@ -200,6 +206,13 @@ func _plant_size(kind: int, variant: int, patch: float, rng: RandomNumberGenerat
 
 func _place(groups: Dictionary[int, Array], kind: int, variant: int, local: Vector2,
 		height: float, size: float, rng: RandomNumberGenerator) -> Placement:
+	var placement: Placement = _make_placement(kind, variant, local, height, size, rng)
+	_append_placement(groups, kind, variant, placement)
+	return placement
+
+
+func _make_placement(kind: int, variant: int, local: Vector2, height: float, size: float,
+		rng: RandomNumberGenerator) -> Placement:
 	var rock: bool = is_rock(kind)
 	var embed: float = size * 0.14 if rock else 0.045
 	var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU))
@@ -215,11 +228,14 @@ func _place(groups: Dictionary[int, Array], kind: int, variant: int, local: Vect
 		if kind == Kind.GRASS:
 			placement.tint = placement.tint.lerp(Color("#abc879") if variant == 0 else Color("#83aa85"), placement.rank * 0.36)
 	placement.transform = Transform3D(basis.scaled_local(proportions * size), Vector3(local.x, height - embed, local.y))
+	return placement
+
+
+static func _append_placement(groups: Dictionary[int, Array], kind: int, variant: int, placement: Placement) -> void:
 	var batch: int = kind + variant * VARIANTS.size()
 	if not groups.has(batch):
 		groups[batch] = []
 	groups[batch].append(placement)
-	return placement
 
 
 static func kind_of(batch: int) -> int:

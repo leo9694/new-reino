@@ -4,6 +4,7 @@ extends RefCounted
 const VERSION: int = 1
 const STREAM_VERSION: int = 2
 const VEGETATION_VERSION: int = 5
+const VEGETATION_WATER_FILTER_VERSION: int = 1
 const LANDSCAPE_VERSION: int = 5
 const UNDERGROWTH_VERSION: int = 7
 const BIOME_DETAIL_VERSION: int = 1
