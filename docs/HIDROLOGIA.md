@@ -150,3 +150,25 @@ Medição em 01/12/2026 com Godot 4.7.2 Standard, Compatibility, Intel UHD OpenG
 | Rio | 119,37 → 117,68 | 8,38 → 8,50 | 10,40 → 16,86 |
 
 Na travessia, houve colisão nas 76 amostras e o pior quadro levou 30,34 ms. A região de referência ficou pronta em 627 ms em segundo plano, com 73 trechos, 20 lagos e três quedas. O passo hídrico medido levou 551 µs com quatro regiões no cache. O pico de RAM residente ficou em 395,1 MiB, ante 376,1 MiB.
+
+## Superfície dos lagos profundos
+
+A revisão 3 da seção hídrica preserva o plano de água no interior do lago, inclusive quando o fundo varia vários metros. A transição para o leito fica restrita à faixa externa da bacia. A inclinação dessa faixa acompanha a profundidade local, mantendo o recorte de profundidade e a junção com os rios. O balanço dos lagos e o relevo original permanecem iguais.
+
+A auditoria agora mede a superfície a cada metro no interior das bacias quando a profundidade nominal é de pelo menos 2 m. Compara a cota gerada com a cota da bacia, com tolerância de 3,5 cm, e sinaliza trechos sem cobertura. Na junção, a superfície mais alta do rio ou de outra bacia pode ocupar o ponto. A auditoria usa a geometria nominal e as ondas continuam sendo aplicadas pelo material.
+
+Na revisão anterior, a verificação inicial encontrou 1.037 pontos rebaixados. O defeito apareceu, por exemplo, na seed 28491, no chunk (-2, 12), perto de XZ (-125, 785). Reproduza com `./Testar.ps1 -Hidrologia -Seed 28491 -Chunk '-2,12'`. Após a correção, o teste direcionado passou em 331 pontos até 7,29 m de profundidade. A auditoria completa verificou 6.607 pontos até 8,93 m em 37 chunks sem falhas.
+
+A suíte completa `./Testar.ps1 -Grafico` passou em 73,08 s. O benchmark `./Medir.ps1 -Perfil Leve -Hidrologia -Capturar` usou Godot 4.7.2 Compatibility e Intel UHD OpenGL 3.3, perfil Leve a 1280 × 720, raio dois, sombras ativas e seed 28491. A base é `c9a3235`, com o mesmo roteiro para as cenas comparadas.
+
+| Cena | FPS médio anterior → atual | Quadro médio (ms) | p99 (ms) |
+| --- | ---: | ---: | ---: |
+| Floresta | 107,42 → 116,25 | 9,31 → 8,60 | 19,60 → 16,12 |
+| Deserto | 120,24 → 119,39 | 8,32 → 8,38 | 9,58 → 9,78 |
+| Transição | 119,08 → 108,86 | 8,40 → 9,19 | 12,78 → 22,42 |
+| Travessia de 128 m | 116,75 → 117,15 | 8,57 → 8,54 | 15,87 → 16,25 |
+| Rio | 117,68 → 118,47 | 8,50 → 8,44 | 16,86 → 15,69 |
+
+Na travessia houve colisão nas 76 amostras, com p95 de 9,33 ms e pior quadro de 44,04 ms. A região de referência foi gerada em 593,79 ms em segundo plano.
+
+A vista do lago profundo registrou 117,89 FPS médios, com p99 de 16,23 ms. O pico de RAM residente foi de 376,4 MiB. A execução final de `./Testar.ps1 -Hidrologia` terminou em 5,13 s, com zero falhas. [Vista do trecho que reproduziu o erro](screenshots/lagos_planos_profundo.png) · [Vista de outro lago na floresta](screenshots/lagos_planos_lago.png)

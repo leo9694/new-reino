@@ -591,7 +591,26 @@ func _measure_water(forest: Vector2i) -> bool:
 			return false
 		if _capture and not await _capture_submerged(region, lake, lake_height):
 			return false
+	if _capture and _demo.settings.world_seed == 28491:
+		return await _capture_deep_lake()
 	return true
+
+
+func _capture_deep_lake() -> bool:
+	# This position reproduced the dipping surface in the offline audit.
+	var eye := Vector2(-125.5, 784.5)
+	var key := Vector2i((eye / Job.SIZE).floor())
+	_demo.travel_to(key, eye - Vector2(key) * Job.SIZE)
+	if not await _settle():
+		return false
+	var patch: Riverbed = _demo.stream.hydrology.patch_for_chunk(key)
+	var ground: float = _demo.stream.field.height(eye.x, eye.y)
+	var basin: Riverbed.Surface = patch.lake_at(eye.x, eye.y, patch.carve(eye.x, eye.y, ground))
+	if basin == null or basin.depth < 2.0:
+		printerr("O ponto de captura não está no lago profundo.")
+		quit(1)
+		return false
+	return await _feature_view(eye + Vector2(-16.0, 12.0), eye, basin.level - basin.lake.level_drop(), "profundo")
 
 
 func _capture_submerged(region: HydroRegion, lake: Depressions.Lake, height: float) -> bool:
@@ -666,7 +685,7 @@ func _feature_view(aim: Vector2, eye: Vector2, height: float, caption: String) -
 
 func _capture_prefix() -> String:
 	if _hydrology:
-		return "margens_assentadas_"
+		return "lagos_planos_"
 	if _biome_detail:
 		return "biomas_"
 	if _sky:

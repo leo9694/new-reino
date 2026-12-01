@@ -213,6 +213,11 @@ static func _sample(point: Vector3, water: Riverbed.Surface, margin: float) -> S
 	sample.ground = point.y
 	sample.position = Vector3(point.x, water.level, point.z)
 	sample.margin = margin
+	if water.lake != null:
+		# A lake reaches its horizontal stage in a short strip at the outer rim.
+		# Use full column depth to size this strip, regardless of how low the bed is.
+		var depth: float = maxf(water.level - water.lake.bottom, sample.clearance())
+		sample.margin *= maxf(SHORE_GRADE, depth / water.lake_rim_width) / SHORE_GRADE
 	sample.design_depth = water.depth
 	sample.flow = water.flow
 	sample.pigment = Color(clampf(water.baseflow * 3.1, 0.0, 1.0), clampf((water.discharge - water.baseflow) * 3.1, 0.0, 1.0), water.aridity,

@@ -13,12 +13,15 @@ const WaterMesh = preload("res://procedural/hydrology/water_mesh_generator.gd")
 const Job = preload("res://world/chunk_job.gd")
 const SEAM_TOLERANCE: float = 0.035
 const OPEN_EDGE_DEPTH: float = 0.16
+const DEEP_LAKE_DEPTH: float = 2.0
 
 var _failures: int
 var _seed: int
 var _chunk_count: int
 var _face_count: int
 var _lake_steps: int
+var _deep_lake_points: int
+var _deepest_lake_point: float
 var _open_edges: int
 var _meshes: Dictionary[Vector2i, WaterMesh] = {}
 
@@ -47,9 +50,10 @@ func _initialize() -> void:
 	else:
 		_run(28491, Vector2i(-2, 0), false)
 		_run(-42, Vector2i(1, -1), false)
-		_expect(_face_count > 0 and _lake_steps > 0, "nenhuma água simulada", Vector2.ZERO)
+		_expect(_face_count > 0 and _lake_steps > 0 and _deep_lake_points > 0, "cobertura insuficiente de água ou lago profundo", Vector2.ZERO)
 	print("Inspeção: %d chunks, %d faces, %d bordas examinadas, %d passos de lago." % [
 			_chunk_count, _face_count, _open_edges, _lake_steps])
+	print("Lagos profundos: %d pontos examinados até %.2f m de profundidade." % [_deep_lake_points, _deepest_lake_point])
 	print("Auditoria hídrica: %d falhas." % _failures)
 	quit(1 if _failures > 0 else 0)
 
@@ -188,6 +192,35 @@ func _build_chunk(simulation: Hydrology, field: WorldField, topology: PackedInt3
 			_expect(is_finite(depth) and depth >= 0.0 and absf(error) < 0.003,
 					"coluna atravessa ou se desprende do leito", origin + point)
 		_face_count += 1
+	_audit_deep_lake(mesh.volume(), patch, grid, origin)
+
+
+func _audit_deep_lake(shape: WaterMesh.Volume, patch: Riverbed, grid: Grid, origin: Vector2) -> void:
+	if not patch.has_lakes(Vector2i((origin / Job.SIZE).floor())):
+		return
+	# Read the stage independently of the generated mesh, half a terrain cell apart.
+	var spacing: float = Job.STEP * 0.5
+	for z: int in range(Job.CELLS * 2):
+		for x: int in range(Job.CELLS * 2):
+			var point := Vector2(x + 0.5, z + 0.5) * spacing
+			var global_point: Vector2 = origin + point
+			var ground: float = _bed_at(grid, point)
+			var lake: Riverbed.Surface = patch.lake_at(global_point.x, global_point.y, ground)
+			if lake == null or lake.depth < DEEP_LAKE_DEPTH or lake.lake_footprint < 3.0:
+				continue
+			_deep_lake_points += 1
+			_deepest_lake_point = maxf(_deepest_lake_point, lake.depth)
+			var slot: int = shape.lakes.find(lake.lake) + 1
+			var actual: Vector2 = _surface_at(shape, point, slot) if slot > 0 else Vector2.ZERO
+			var stage: float = lake.level + WaterMesh.SURFACE_OFFSET
+			if actual.y > 0.0:
+				_expect(absf(actual.x - stage) <= SEAM_TOLERANCE,
+						"lago profundo sem superfície plana (cota %.2f, esperada %.2f)" % [actual.x, stage], global_point)
+			else:
+				# The upper surface of a river or adjacent basin may own the junction.
+				actual = _surface_at(shape, point)
+				_expect(actual.y > 0.0 and actual.x >= stage - SEAM_TOLERANCE,
+						"lago profundo sem cobertura na cota %.2f" % stage, global_point)
 
 
 static func _bed_at(grid: Grid, point: Vector2) -> float:
@@ -248,13 +281,15 @@ func _audit_seam(key: Vector2i, axis: Vector2i) -> void:
 				Vector2(key) * Job.SIZE + edge)
 
 
-static func _surface_at(shape: WaterMesh.Volume, point: Vector2) -> Vector2:
+static func _surface_at(shape: WaterMesh.Volume, point: Vector2, lake_slot: int = -1) -> Vector2:
 	if shape == null:
 		return Vector2.ZERO
 	var cell := Vector2i((point / Job.STEP).floor()).clamp(Vector2i.ZERO, Vector2i.ONE * (Job.CELLS - 1))
 	var index: int = cell.y * Job.CELLS + cell.x
 	var surface := Vector2.ZERO
 	for i: int in range(shape.ranges[index], shape.ranges[index + 1], 3):
+		if lake_slot >= 0 and roundi(shape.slots[i].x) != lake_slot:
+			continue
 		var a: Vector3 = shape.vertices[i]
 		var b: Vector3 = shape.vertices[i + 1] - a
 		var c: Vector3 = shape.vertices[i + 2] - a

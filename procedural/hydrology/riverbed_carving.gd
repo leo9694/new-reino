@@ -42,6 +42,7 @@ class Surface:
 	var kind: int # Channel, lake, falling channel.
 	var lake: Depressions.Lake
 	var lake_footprint: float
+	var lake_rim_width: float
 
 
 var _spans: Dictionary[Vector2i, Array] = {}
@@ -224,4 +225,5 @@ func lake_at(x: float, z: float, ground: float) -> Surface:
 	surface.kind = 1
 	surface.lake = region.lakes[region.lake_ids[cell]]
 	surface.lake_footprint = (1.25 - sqrt(best_distance)) * region.step_m
+	surface.lake_rim_width = region.step_m * 0.20
 	return surface
