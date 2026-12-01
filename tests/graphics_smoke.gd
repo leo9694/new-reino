@@ -100,6 +100,20 @@ func _run() -> void:
 		if not await _settle():
 			return
 		check(_demo.stream.art.depth_enabled and _demo.stream.art.saturation > 1.0, "restauração da direção de arte")
+	tabs.current_tab = 6
+	var shadow_buttons: Array[Node] = tabs.get_tab_control(6).find_children("*", "CheckBox", true, false)
+	check(shadow_buttons.size() == 3, "controles de sombra presentes")
+	if shadow_buttons.size() == 3:
+		var sun: DirectionalLight3D = _demo.get_node("Sun")
+		var directional: CheckBox = shadow_buttons[0]
+		var comparison: CheckBox = shadow_buttons[2]
+		directional.button_pressed = false
+		check(not sun.shadow_enabled and _demo.stream.options.visible_contacts(), "contato independente do sol")
+		directional.button_pressed = true
+		comparison.button_pressed = true
+		check(not sun.shadow_enabled and not _demo.stream.options.visible_contacts(), "comparação desliga as camadas")
+		comparison.button_pressed = false
+		check(sun.shadow_enabled and _demo.stream.options.visible_contacts(), "comparação restaura as camadas")
 	tabs.current_tab = 1
 	var profile: OptionButton = _demo.laboratory.find_children("*", "OptionButton", true, false).front()
 	profile.select(Options.Profile.ULTRA)

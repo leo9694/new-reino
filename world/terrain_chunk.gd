@@ -9,12 +9,13 @@ var nature := Nature.new()
 var groups: Dictionary[int, Array]
 var pending: Array[int]
 var terrain: MeshInstance3D
+var contacts: MeshInstance3D
 var heights: PackedFloat32Array
 var ground: StaticBody3D
 var _edge: MeshInstance3D
 
 
-func publish(job: Job, material: Material) -> void:
+func publish(job: Job, material: Material, contact_material: Material) -> void:
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = job.grid.vertices
@@ -32,6 +33,21 @@ func publish(job: Job, material: Material) -> void:
 	terrain.material_override = material
 	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(terrain)
+	var patch: ArrayMesh = job.contacts.build()
+	if patch != null:
+		contacts = MeshInstance3D.new()
+		contacts.mesh = patch
+		contacts.material_override = contact_material
+		contacts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(contacts)
+
+
+func apply_shadows(options: Options, gap: float) -> void:
+	var casts: bool = options.dynamic_shadows() and gap < options.shadow_distance + 46.0
+	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if casts else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if contacts != null:
+		contacts.visible = options.visible_contacts()
+		contacts.visibility_range_end = options.contact_horizon() + 40.0
 
 
 func set_collision(enabled: bool) -> void:

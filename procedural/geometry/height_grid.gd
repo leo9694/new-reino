@@ -83,3 +83,8 @@ func _build_row(row: int, stride: int) -> void:
 				_samples[at - stride], _samples[at + stride], _step)
 		tint[vertex] = _field.tint(x, z)
 		collision_heights[vertex] = _samples[at] / _step
+
+
+# The surrounding ring allows overlays to follow the neighboring terrain at chunk edges.
+func lattice_height(x: int, z: int) -> float:
+	return _samples[(z + 1) * (_cells + 3) + x + 1]

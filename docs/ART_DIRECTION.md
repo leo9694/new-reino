@@ -25,3 +25,6 @@ A paleta central reúne solo, rocha, madeira, folhagem e cactos. As manchas em d
 Em **F1 → Arte**, ajuste saturação, contraste, temperatura solar, névoa, variação do terreno, força da paleta e visibilidade da transição. A visibilidade regula a secagem cromática intermediária. A interpolação entre biomas permanece contínua. Ajustes de névoa e temperatura são imediatos ao aplicar. Os controles de pigmento repintam os chunks mantendo a posição e a seed. O seletor de perfil é o mesmo da aba Gráficos.
 
 [Floresta v4](screenshots/arte_floresta.png) · [Deserto v4](screenshots/arte_deserto.png) · [Transição v4](screenshots/arte_transicao.png) · [Benchmark da paisagem](ART_PERFORMANCE.md)
+
+
+A revisão de sombras acrescenta projeção solar de curto alcance e contato no chão. [Sistema de sombras](SOMBRAS.md)

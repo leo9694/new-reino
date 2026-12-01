@@ -12,6 +12,7 @@ const NAMES: Array[String] = ["floresta", "deserto", "transicao"]
 var _demo: Demo
 var _capture: bool
 var _art: bool
+var _shadows: bool
 var _vegetation: bool
 
 
@@ -27,6 +28,7 @@ func _run() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	_capture = args.has("--capture")
 	_art = args.has("--art")
+	_shadows = args.has("--shadow-benchmark")
 	_vegetation = args.has("--vegetation")
 	var profile: Options.Profile = Options.Profile.LIGHT
 	if args.has("--ultra"):
@@ -58,7 +60,7 @@ func _run() -> void:
 		await create_timer(0.8).timeout
 		print("%s chunk=%s peso_deserto=%.3f" % [NAMES[i], keys[i],
 			climate.desert_weight(_demo.global_flat().x, _demo.global_flat().y)])
-		if _capture and not await _snapshot(("arte_" if _art else ("vegetacao_" if _vegetation else "")) + NAMES[i]):
+		if _capture and not await _snapshot(("sombras_" if _shadows else ("arte_" if _art else ("vegetacao_" if _vegetation else ""))) + NAMES[i]):
 			return
 		await _measure(NAMES[i], 4.0)
 		if _capture and _vegetation and i < 2:
@@ -76,11 +78,68 @@ func _run() -> void:
 	print("geracao chunks=%d media_ms=%.3f maior_fatia_ms=%.3f maior_tick_stream_ms=%.3f retidos_final=%d" % [
 		_demo.stream.completed, _demo.stream.build_total_ms / maxi(_demo.stream.completed, 1),
 		_demo.stream.max_slice_ms, _demo.stream.max_stream_ms, _demo.stream.chunks.size()])
+	if _shadows and not await _compare_shadows(keys):
+		return
 	if _art and not await _compare_art(keys):
 		return
 	if _vegetation and not await _compare_layers(keys):
 		return
 	quit()
+
+
+func _compare_shadows(keys: Array[Vector2i]) -> bool:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var options: Options = _demo.stream.options
+	var standard_sun: bool = options.shadows
+	_demo.travel_to(keys[0], Vector2(32, 32), 3.0)
+	if not await _settle():
+		return false
+	var grove: Vector2i = _denser_grove(keys[0])
+	var sites: Array[Vector2i] = [keys[0], keys[1], grove]
+	var scenes: Array[String] = ["floresta", "deserto", "bosque"]
+	for region: int in range(sites.size()):
+		var key: Vector2i = sites[region]
+		_demo.travel_to(key, Vector2(32, 32), 3.0)
+		if not await _settle():
+			return false
+		_orient(key, int(region == 1))
+		for phase: int in range(4):
+			options.shadows = phase >= 2
+			options.contact_shadows = phase == 1 or phase == 3
+			_demo.apply_graphics()
+			await create_timer(0.65).timeout
+			var suffix: String = ["sem", "contato", "dinamica", "hibrida"][phase]
+			var label: String = scenes[region] + "_" + suffix
+			if _capture and region == 2 and phase in [0, 1, 3] and not await _snapshot("sombras_" + label):
+				return false
+			await _measure(label, 2.25)
+	options.shadows = standard_sun
+	options.contact_shadows = true
+	_demo.apply_graphics()
+	return true
+
+
+func _denser_grove(center: Vector2i) -> Vector2i:
+	var best: Vector2i = center
+	var best_trees: int = -1
+	for key: Vector2i in _demo.stream.active_keys():
+		var offset: Vector2i = (key - center).abs()
+		if offset.x > 1 or offset.y > 1:
+			continue
+		var point: Vector2 = Vector2(key) * Job.SIZE + Vector2(32, 32)
+		if _demo.stream.field.climate.desert_weight(point.x, point.y) >= 0.20:
+			continue
+		var count: int = 0
+		var nature: ChunkNature = _demo.stream.chunks[key].nature
+		for batch: int in nature.batches:
+			if Scatter.kind_of(batch) == Scatter.Kind.TREE:
+				count += nature.batches[batch].multimesh.instance_count
+		var earlier: bool = key.x < best.x or (key.x == best.x and key.y < best.y)
+		if count > best_trees or (count == best_trees and earlier):
+			best_trees = count
+			best = key
+	print("Bosque selecionado: ", best, " | árvores candidatas no chunk: ", best_trees)
+	return best
 
 
 func _compare_art(keys: Array[Vector2i]) -> bool:

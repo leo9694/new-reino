@@ -1,5 +1,6 @@
 extends RefCounted
 
+const ContactPatch = preload("res://procedural/geometry/contact_patch.gd")
 const Art = preload("res://core/configuration/art_settings.gd")
 const GroundMaterial = preload("res://rendering/ground_material.gd")
 const Settings = preload("res://core/configuration/terrain_settings.gd")
@@ -17,6 +18,11 @@ var colors := PackedColorArray()
 var uv := PackedVector2Array()
 var groups: Dictionary[int, Array] = {}
 var work_usec: int
+var contacts := ContactPatch.new()
+var _patch_batches: Array[int]
+var _patch_batch: int
+var _patch_index: int
+var _ordered: bool
 var _flora: Scatter
 var _key: Vector2i
 var _band: int
@@ -54,7 +60,32 @@ func advance(deadline: int) -> bool:
 		return false
 	if _flora == null:
 		return true
-	return _distribute(deadline)
+	if not _distribute(deadline):
+		return false
+	return _project_contacts(deadline)
+
+
+func _project_contacts(deadline: int) -> bool:
+	if not _ordered:
+		_patch_batches = groups.keys()
+		_ordered = true
+	while _patch_batch < _patch_batches.size() and Time.get_ticks_usec() < deadline:
+		var batch: int = _patch_batches[_patch_batch]
+		var items: Array = groups[batch]
+		if _patch_index == 0:
+			items.sort_custom(func(a: Scatter.Placement, b: Scatter.Placement) -> bool: return a.rank < b.rank)
+		var kind: int = Scatter.kind_of(batch)
+		if kind == Scatter.Kind.GRASS or kind == Scatter.Kind.FLOWER or (kind == Scatter.Kind.DRY and Scatter.variant_of(batch) == 1):
+			_patch_batch += 1
+			continue
+		while _patch_index < items.size() and Time.get_ticks_usec() < deadline:
+			contacts.stamp(grid, items[_patch_index], batch, (float(_patch_index) + 0.5) / items.size())
+			_patch_index += 1
+		if _patch_index < items.size():
+			return false
+		_patch_index = 0
+		_patch_batch += 1
+	return _patch_batch == _patch_batches.size()
 
 
 func _distribute(deadline: int) -> bool:

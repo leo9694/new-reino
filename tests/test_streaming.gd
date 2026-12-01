@@ -134,8 +134,9 @@ func _verify_profiles() -> void:
 	check(center.terrain.mesh == terrain and world.chunks[Vector2i.ZERO] == center, "perfil preserva terreno")
 	check(node.multimesh.instance_count == natural_count and node.multimesh.get_instance_transform(0) == first,
 			"perfil preserva distribuição lógica")
+	var before_edges: int = center.get_child_count()
 	world.set_edges(true)
-	check(center.get_children().size() > 2, "depuração de bordas")
+	check(center.get_child_count() == before_edges + 1, "depuração de bordas")
 
 
 func _settle() -> void:

@@ -35,6 +35,12 @@ var _radius: SpinBox
 var _near: SpinBox
 var _far: SpinBox
 var _shadows: CheckBox
+var _contact_shadows: CheckBox
+var _compare_shadows: CheckBox
+var _shadow_distance: SpinBox
+var _shadow_intensity: SpinBox
+var _shadow_softness: SpinBox
+var _shadow_quality: OptionButton
 var _plants: CheckBox
 var _secondary: CheckBox
 var _lod: CheckBox
@@ -60,6 +66,7 @@ func _ready() -> void:
 	_build_map(_tab(tabs, "Mapa"))
 	_build_vegetation(_tab(tabs, "Vegetação"))
 	_build_art(_tab(tabs, "Arte"))
+	_build_shadows(_tab(tabs, "Sombras"))
 	_body = base
 	tabs.tab_changed.connect(func(index: int) -> void:
 		if index == 3:
@@ -107,11 +114,41 @@ func _build_graphics(content: VBoxContainer) -> void:
 	_far = _field("LOD intermediário (m)", 62, 170, 1)
 	var flags := HBoxContainer.new()
 	content.add_child(flags)
-	_shadows = _check("Sombras", flags)
 	_plants = _check("Vegetação", flags)
-	for toggle: CheckBox in [_shadows, _plants]:
-		toggle.toggled.connect(func(_enabled: bool) -> void: _apply_graphics())
+	_plants.toggled.connect(func(_enabled: bool) -> void: _apply_graphics())
 	_button("Aplicar ajustes gráficos", _apply_graphics)
+
+
+func _build_shadows(content: VBoxContainer) -> void:
+	_body = content
+	_shadows = _check("Sombras dinâmicas", content)
+	_contact_shadows = _check("Sombras de contato", content)
+	_compare_shadows = _check("Comparar sem sombras", content)
+	_shadow_distance = _field("Distância solar (m)", 12.0, 90.0, 1.0)
+	_shadow_intensity = _field("Intensidade", 0.0, 1.0, 0.01)
+	_shadow_softness = _field("Suavidade", 0.0, 1.0, 0.01)
+	_shadow_quality = _select("Qualidade do mapa", Options.PROFILE_NAMES)
+	for toggle: CheckBox in [_shadows, _contact_shadows, _compare_shadows]:
+		toggle.toggled.connect(func(_enabled: bool) -> void: _apply_shadow_flags())
+	_shadow_quality.item_selected.connect(func(_id: int) -> void: _apply_shadows())
+	_button("Aplicar ajustes de sombra", _apply_shadows)
+
+
+func _apply_shadow_flags() -> void:
+	_options.shadows = _shadows.button_pressed
+	_options.contact_shadows = _contact_shadows.button_pressed
+	_options.compare_without_shadows = _compare_shadows.button_pressed
+	graphics_requested.emit()
+
+
+func _apply_shadows() -> void:
+	for value: SpinBox in [_shadow_distance, _shadow_intensity, _shadow_softness]:
+		value.apply()
+	_options.shadow_distance = _shadow_distance.value
+	_options.shadow_intensity = _shadow_intensity.value
+	_options.shadow_softness = _shadow_softness.value
+	_options.shadow_quality = _shadow_quality.selected as Options.Profile
+	_apply_shadow_flags()
 
 
 func _build_art(content: VBoxContainer) -> void:
@@ -269,6 +306,12 @@ func _sync_graphics() -> void:
 	_near.value = _options.near_detail
 	_far.value = _options.far_detail
 	_shadows.set_pressed_no_signal(_options.shadows)
+	_contact_shadows.set_pressed_no_signal(_options.contact_shadows)
+	_compare_shadows.set_pressed_no_signal(_options.compare_without_shadows)
+	_shadow_distance.value = _options.shadow_distance
+	_shadow_intensity.value = _options.shadow_intensity
+	_shadow_softness.value = _options.shadow_softness
+	_shadow_quality.select(_options.shadow_quality)
 	_plants.set_pressed_no_signal(_options.vegetation)
 	_secondary.set_pressed_no_signal(_options.secondary_vegetation)
 	_lod.set_pressed_no_signal(_options.lod)
@@ -286,7 +329,6 @@ func _apply_graphics() -> void:
 	_options.rocks = _rocks.value
 	_options.near_detail = _near.value
 	_options.far_detail = _far.value
-	_options.shadows = _shadows.button_pressed
 	_options.vegetation = _plants.button_pressed
 	_options.secondary_vegetation = _secondary.button_pressed
 	_options.lod = _lod.button_pressed

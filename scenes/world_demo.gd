@@ -1,5 +1,6 @@
 extends Node3D
 
+const Shadows = preload("res://rendering/world_shadows.gd")
 const Art = preload("res://core/configuration/art_settings.gd")
 const Settings = preload("res://core/configuration/terrain_settings.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
@@ -144,7 +145,9 @@ func _set_depth_enabled(enabled: bool) -> void:
 
 
 func _update_atmosphere() -> void:
-	Style.light_and_depth($Environment.environment, $Sun, stream.art, float(stream.radius * Job.SIZE))
+	var sun: DirectionalLight3D = $Sun
+	Style.light_and_depth($Environment.environment, sun, stream.art, float(stream.radius * Job.SIZE))
+	Shadows.calibrate_exposure(sun, stream.options)
 
 
 func apply_graphics(use_current_resolution: bool = false) -> void:
@@ -153,8 +156,7 @@ func apply_graphics(use_current_resolution: bool = false) -> void:
 	_update_atmosphere()
 	var distance_m: float = float(stream.radius * Job.SIZE)
 	explorer.camera.far = distance_m * 1.7 + 40.0
-	sun.shadow_enabled = stream.options.shadows
-	sun.directional_shadow_max_distance = 58.0 if stream.options.radius <= 2 else 82.0
+	stream.shadow_renderer.apply_sun(sun, stream.options)
 	if DisplayServer.get_name() != "headless":
 		var window: Window = get_window()
 		window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT

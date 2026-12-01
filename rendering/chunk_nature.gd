@@ -16,7 +16,6 @@ func create(parent: Node3D, bank: Library, batch: int, placements: Array, option
 	instances.use_colors = not Scatter.is_rock(kind)
 	instances.mesh = bank.mesh_for(kind, tier, Scatter.variant_of(batch))
 	instances.custom_aabb = _bounds(placements, instances.mesh.get_aabb(), kind)
-	placements.sort_custom(func(a: Scatter.Placement, b: Scatter.Placement) -> bool: return a.rank < b.rank)
 	instances.instance_count = placements.size()
 	for index: int in range(placements.size()):
 		var placement: Scatter.Placement = placements[index]
@@ -90,7 +89,7 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 	if count != node.multimesh.visible_instance_count:
 		node.multimesh.visible_instance_count = count
 	node.visible = count > 0 and (rock or (options.vegetation and (canopy or options.secondary_vegetation)))
-	node.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if options.shadows and (rock or canopy)
+	node.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if options.dynamic_shadows() and gap < options.shadow_distance + 46.0 and (rock or canopy or (kind == Scatter.Kind.SHRUB and options.shadow_quality == Options.Profile.BALANCED))
 			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 

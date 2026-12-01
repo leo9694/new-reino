@@ -4,7 +4,8 @@ param(
     [switch]$Referencia,
     [switch]$Capturar,
     [switch]$Vegetacao,
-    [switch]$Arte
+    [switch]$Arte,
+    [switch]$Sombras
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,6 +20,7 @@ if ($Perfil -eq 'Equilibrado') { $arguments += '--balanced' }
 if ($Capturar -and -not $Referencia) { $arguments += '--capture' }
 if ($Vegetacao -and -not $Referencia) { $arguments += '--vegetation' }
 if ($Arte -and -not $Referencia) { $arguments += '--art' }
+if ($Sombras -and -not $Referencia) { $arguments += '--shadow-benchmark' }
 $process = Start-Process -FilePath $GodotGui -WorkingDirectory $ProjectPath -ArgumentList $arguments -PassThru
 $peakWorkingSet = 0L
 try {

@@ -1,5 +1,6 @@
 extends Node3D
 
+const Shadows = preload("res://rendering/world_shadows.gd")
 const Art = preload("res://core/configuration/art_settings.gd")
 const GroundMaterial = preload("res://rendering/ground_material.gd")
 const Scatter = preload("res://procedural/biomes/scatter.gd")
@@ -26,6 +27,7 @@ var max_stream_ms: float
 var completed: int
 var options := Options.new()
 var art := Art.new()
+var shadow_renderer := Shadows.new()
 var edges: bool = false
 var _line_material: StandardMaterial3D
 var _last_view := Vector3(INF, 0, INF)
@@ -162,9 +164,9 @@ func _build_slice() -> void:
 	if finished:
 		var chunk := Chunk.new()
 		_place(chunk, _job_key)
-		chunk.publish(_job, _material)
+		chunk.publish(_job, _material, shadow_renderer.contacts)
 		chunk.show_edge(edges, _line_material)
-		chunk.terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if options.shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		chunk.apply_shadows(options, _chunk_gap(chunk))
 		chunk.set_collision(distance(_job_key, center) <= COLLISION_RADIUS)
 		chunks[_job_key] = chunk
 		add_child(chunk)
@@ -203,6 +205,7 @@ func _grow_pending(deadline: int) -> void:
 
 
 func graphics_changed() -> void:
+	shadow_renderer.apply_contacts(options)
 	radius = options.radius
 	_visuals_dirty = true
 
@@ -248,7 +251,7 @@ func _refresh_visuals() -> void:
 	for chunk: Chunk in chunks.values():
 		if chunk.visible:
 			_apply_chunk_options(chunk)
-			chunk.terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if options.shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			chunk.apply_shadows(options, _chunk_gap(chunk))
 
 
 func _apply_chunk_options(chunk: Chunk) -> void:
