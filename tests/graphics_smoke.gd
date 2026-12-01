@@ -2,6 +2,7 @@ extends SceneTree
 
 const Demo = preload("res://scenes/world_demo.gd")
 const SCENE = preload("res://scenes/world_demo.tscn")
+const FloraSoil = preload("res://procedural/flora/soil_resources.gd")
 const Generator = preload("res://procedural/geometry/procedural_material_generator.gd")
 const Options = preload("res://core/configuration/visual_settings.gd")
 
@@ -210,27 +211,49 @@ func _run() -> void:
 		await process_frame
 		await process_frame
 		check(flora._plot.day == 1, "relógio do experimento avança um dia")
-		var before: Vector2 = _demo.global_flat()
-		var visited: bool
-		var absent: bool
+		var absent: int = -1
+		var nearby: int = -1
 		for index: int in range(flora._species.item_count):
 			flora._species.select(index)
-			flora._species.item_selected.emit(index)
+			var plant = flora._catalog.species[flora._species.get_selected_id()]
 			var target: Vector2 = flora._population_target()
-			if not absent and not target.is_finite():
-				check(flora._travel.disabled, "espécie ausente desativa viagem")
-				flora._travel.pressed.emit()
-				check(_demo.global_flat().is_equal_approx(before), "espécie ausente mantém posição")
-				absent = true
-			if not visited and target.is_finite() and before.distance_to(target) > 1.0:
-				check(not flora._travel.disabled and flora._travel.is_visible_in_tree(), "espécie presente permite viagem")
-				_press("Ir até a espécie selecionada")
-				check(_demo.global_flat().is_equal_approx(target), "viagem chega à célula da espécie")
-				before = target
-				visited = true
-			if visited and absent:
-				break
-		check(visited and absent, "cobertura de espécies presentes e ausentes")
+			if nearby < 0 and target.is_finite():
+				nearby = index
+			if absent < 0 and not target.is_finite() and plant.biome == 0 and plant.functional_type == plant.Type.TREE:
+				absent = index
+		check(nearby >= 0 and absent >= 0, "espécie presente e espécie ausente na amostra")
+		if nearby >= 0:
+			flora._species.select(nearby)
+			flora._species.item_selected.emit(nearby)
+			var target: Vector2 = flora._population_target()
+			var plant = flora._catalog.species[flora._species.get_selected_id()]
+			_press("Ir até a espécie selecionada")
+			check(_demo._flora_point.is_equal_approx(target) and _demo._flora_specimen.get_meta("species_id") == plant.id,
+					"viagem local destaca a espécie escolhida")
+			_press("Flora")
+			_demo.laboratory._panel.show()
+		if absent >= 0:
+			flora._species.select(absent)
+			flora._species.item_selected.emit(absent)
+			var plant = flora._catalog.species[flora._species.get_selected_id()]
+			check(not flora._travel.disabled, "espécie ausente permite busca")
+			_press("Ir até a espécie selecionada")
+			var deadline_search: int = Time.get_ticks_msec() + 16000
+			while flora._search != null and Time.get_ticks_msec() < deadline_search:
+				await process_frame
+			var specimen: MeshInstance3D = _demo._flora_specimen
+			var cell := Vector2i((_demo._flora_point / FloraSoil.CELL_METERS).floor())
+			check(specimen != null and specimen.get_meta("species_id") == plant.id
+					and not flora._plot.cells.has(cell)
+					and specimen.get_child_count() == 4 and _demo.global_flat().distance_to(_demo._flora_point) < 25.0,
+					"busca regional visita e seleciona o exemplar da espécie ausente")
+			if specimen != null and specimen.get_meta("species_id") == plant.id:
+				if not await _settle():
+					return
+				check(specimen.visible and specimen.mesh.get_surface_count() == 1, "exemplar pode ser observado no destino")
+				if OS.get_cmdline_user_args().has("--capture-flora"):
+					await RenderingServer.frame_post_draw
+					root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://docs/screenshots/flora_contorno.png"))
 	tabs.current_tab = 1
 	var profile: OptionButton = _demo.laboratory.find_children("*", "OptionButton", true, false).front()
 	profile.select(Options.Profile.ULTRA)

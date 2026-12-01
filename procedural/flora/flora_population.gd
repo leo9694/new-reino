@@ -45,16 +45,10 @@ func add_cell(key: Vector2i, soil: Soil, established: bool = true) -> void:
 	cells[key] = cell
 	if not established:
 		return
-	var region := Vector2i((Vector2(key) / 8.0).floor())
 	for species: Genome in catalog.species:
 		var fit: float = Habitat.score(species, soil, true)
-		if fit < 0.25:
-			continue
-		var frequency: float = [0.39, 0.27, 0.14, 0.065, 0.025][species.rarity]
-		if _roll(species.id, region, 0, "flora_range") > frequency:
-			continue
-		var sample: float = _roll(species.id, key, 0, "flora_founder")
-		if sample > fit * 0.76:
+		var sample: float = founder_roll(species, key, fit)
+		if sample < 0.0:
 			continue
 		var cohort := Cohort.new()
 		cohort.adults = fit * (0.75 + sample * 2.5)
@@ -63,6 +57,17 @@ func add_cell(key: Vector2i, soil: Soil, established: bool = true) -> void:
 		cohort.biomass = cohort.adults * species.biomass * fit
 		cell.residents[species.id] = cohort
 	_update_cover(cell)
+
+
+static func founder_roll(species: Genome, key: Vector2i, fit: float) -> float:
+	if fit < 0.25:
+		return -1.0
+	var region := Vector2i((Vector2(key) / 8.0).floor())
+	var frequency: float = [0.39, 0.27, 0.14, 0.065, 0.025][species.rarity]
+	if _roll(species.id, region, 0, "flora_range") > frequency:
+		return -1.0
+	var sample: float = _roll(species.id, key, 0, "flora_founder")
+	return sample if sample <= fit * 0.76 else -1.0
 
 
 func step(days: int, rain: float = 1.0) -> void:
@@ -152,6 +157,6 @@ func _update_cover(cell: Cell) -> void:
 	cell.soil.shade = 1.0 - exp(-canopy)
 
 
-func _roll(species: int, key: Vector2i, when: int, event: String) -> float:
+static func _roll(species: int, key: Vector2i, when: int, event: String) -> float:
 	var time_seed: int = species ^ (when * 0x45d9f3b)
 	return float(Seed.derive(time_seed, event, key, Seed.FLORA_VERSION)) / 4294967296.0

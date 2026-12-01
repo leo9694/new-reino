@@ -1,8 +1,9 @@
 extends VBoxContainer
 ## An isolated experiment around the player. It does not publish into the world.
 
-signal travel_requested(point: Vector2, water_depth: float)
+signal travel_requested(species: Genome, point: Vector2, soil: Soil)
 
+const Locator = preload("res://procedural/flora/flora_locator.gd")
 const Catalog = preload("res://procedural/flora/flora_catalog.gd")
 const Genome = preload("res://procedural/flora/plant_genome.gd")
 const Habitat = preload("res://procedural/flora/habitat_suitability.gd")
@@ -28,6 +29,8 @@ var _families: OptionButton
 var _rarities: OptionButton
 var _species: OptionButton
 var _travel: Button
+var _travel_status: Label
+var _search: Locator
 var _info: Label
 var _status: Label
 var _last_frame: float
@@ -46,9 +49,13 @@ func _ready() -> void:
 	for filter: OptionButton in [_biomes, _families, _rarities]:
 		filter.item_selected.connect(_filter)
 	_species = _select(self, [])
-	_species.item_selected.connect(func(_index: int) -> void: _inspect())
+	_species.item_selected.connect(func(_index: int) -> void: _selection_changed())
 	_travel = _button(self, "Ir até a espécie selecionada", _travel_to_species)
 	_travel.disabled = true
+	_travel_status = Label.new()
+	_travel_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_travel_status.hide()
+	add_child(_travel_status)
 	_info = Label.new()
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_info)
@@ -97,6 +104,8 @@ func _process(delta: float) -> void:
 		_reset()
 	if _capture_requested:
 		_capture_area()
+	if _search != null:
+		_update_search()
 	if _plot == null:
 		return
 	if _running.button_pressed and _target_day <= _plot.day:
@@ -115,7 +124,6 @@ func _process(delta: float) -> void:
 
 func _reset() -> void:
 	_capture_requested = true
-	_travel.disabled = true
 	_status.text = "Aguardando amostra hidrológica da área…"
 
 
@@ -150,6 +158,12 @@ func _advance(days: int) -> void:
 		_target_day += days
 
 
+func _selection_changed() -> void:
+	_search = null
+	_travel_status.hide()
+	_inspect()
+
+
 func _filter(_index: int) -> void:
 	_species.clear()
 	if _catalog == null:
@@ -161,7 +175,7 @@ func _filter(_index: int) -> void:
 				or _rarities.selected > 0 and _rarities.selected - 1 != plant.rarity):
 			continue
 		_species.add_item(plant.name, i)
-	_inspect()
+	_selection_changed()
 
 
 func _population_target() -> Vector2:
@@ -186,18 +200,44 @@ func _population_target() -> Vector2:
 
 
 func _travel_to_species() -> void:
-	var point: Vector2 = _population_target()
-	if not point.is_finite():
+	if _search != null or _catalog == null or _species.selected < 0:
 		return
-	var key := Vector2i((point / Soil.CELL_METERS).floor())
-	var cell: Population.Cell = _plot.cells[key]
-	travel_requested.emit(point, cell.soil.depth_m if cell.soil.inundated else 0.0)
+	var plant: Genome = _catalog.species[_species.get_selected_id()]
+	var point: Vector2 = _population_target()
+	if point.is_finite():
+		var key := Vector2i((point / Soil.CELL_METERS).floor())
+		_visit(plant, point, _plot.cells[key].soil, true)
+		return
+	var excluded: Dictionary[Vector2i, Population.Cell] = _plot.cells if _plot != null else {}
+	_search = Locator.new(plant, _field, stream.hydrology, position_global, excluded)
+	_travel_status.text = "Buscando um habitat compatível para %s…" % plant.name
+	_travel_status.show()
+	_inspect()
+
+
+func _update_search() -> void:
+	_search.advance()
+	if not _search.finished:
+		return
+	var found: Locator = _search
+	_search = null
+	_inspect()
+	if found.soil == null:
+		_travel_status.text = "Nenhum habitat compatível encontrado na busca regional."
+		return
+	_visit(found.species, found.point, found.soil, found.natural_population)
+
+
+func _visit(plant: Genome, point: Vector2, soil: Soil, local_population: bool) -> void:
+	_travel_status.text = "%s · %s · X %.0f, Z %.0f" % [
+			plant.name, "população simulada" if local_population else "exemplar em habitat compatível", point.x, point.y]
+	_travel_status.show()
+	travel_requested.emit(plant, point, soil)
 
 
 func _inspect() -> void:
-	_travel.disabled = not _population_target().is_finite()
-	_travel.tooltip_text = ("A espécie está ausente na área amostrada." if _travel.disabled
-			else "Mover ao centro da célula mais próxima com uma população simulada desta espécie.")
+	_travel.disabled = _species.selected < 0 or _search != null
+	_travel.tooltip_text = "Visitar a população local ou buscar um habitat para inspecionar um exemplar."
 	if _plot != null:
 		var soil: Soil = _plot.cells[_center].soil
 		var diversity: Dictionary[int, bool] = {}

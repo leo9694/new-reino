@@ -9,7 +9,7 @@ signal composition_requested(scale_variation: float, clustering: float)
 signal region_requested(region: Climate.Region)
 signal edges_requested(enabled: bool)
 signal water_travel_requested(point: Vector2)
-signal flora_travel_requested(point: Vector2, water_depth: float)
+signal flora_travel_requested(species: FloraLaboratory.Genome, point: Vector2, soil: FloraLaboratory.Soil)
 
 const Art = preload("res://core/configuration/art_settings.gd")
 const Options = preload("res://core/configuration/visual_settings.gd")

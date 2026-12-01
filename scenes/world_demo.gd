@@ -12,6 +12,10 @@ const Laboratory = preload("res://debug/world_laboratory.gd")
 const Climate = preload("res://procedural/biomes/climate.gd")
 const DistantLandscape = preload("res://rendering/distant_landscape.gd")
 const PaintedSky = preload("res://rendering/painted_sky.gd")
+const Genome = preload("res://procedural/flora/plant_genome.gd")
+const FloraSoil = preload("res://procedural/flora/soil_resources.gd")
+const Specimen = preload("res://procedural/geometry/flora_specimen.gd")
+const FloraOutline = preload("res://rendering/flora_outline.gdshader")
 
 const REBASE_METERS: float = 1024.0
 
@@ -25,9 +29,14 @@ var _distant_landscape := DistantLandscape.new()
 var painted_sky := PaintedSky.new()
 var _water_environment: Environment
 var _submerged: bool
+var _flora_specimen: MeshInstance3D
+var _flora_point: Vector2
+var _flora_altitude: float
+var _standing_eye: float
 
 
 func _ready() -> void:
+	_standing_eye = explorer.camera.position.y
 	Explorer.register_controls()
 	Style.atmosphere($Environment.environment, $Sun)
 	add_child(_distant_landscape)
@@ -55,6 +64,9 @@ func _ready() -> void:
 
 
 func request_generation(next: Settings) -> void:
+	if is_instance_valid(_flora_specimen):
+		_flora_specimen.queue_free()
+		_flora_specimen = null
 	settings = next
 	laboratory.sync_fields(next)
 	stream.configure(next)
@@ -76,6 +88,7 @@ func travel_to(key: Vector2i, offset: Vector2 = Vector2(32, 32), altitude_offset
 	stream.set_anchor(key)
 	var absolute: Vector2 = Vector2(key) * Job.SIZE + offset
 	var height: float = stream.field.height(absolute.x, absolute.y)
+	explorer.camera.position.y = _standing_eye
 	explorer.reset_at(Vector3(offset.x, height + 0.55 + altitude_offset, offset.y))
 	explorer.set_physics_process(false)
 	waiting = true
@@ -96,6 +109,7 @@ func _process(delta: float) -> void:
 	if heading.length_squared() < 0.1 or explorer.flying:
 		heading = -explorer.global_basis.z
 	stream.stream(explorer.position, heading.normalized(), delta)
+	_update_flora_marker()
 	_distant_landscape.update_region(stream.field, stream.center, stream.anchor, stream.radius, stream.hydrology)
 	painted_sky.follow(explorer.camera, delta)
 	if DisplayServer.get_name() != "headless":
@@ -132,6 +146,7 @@ func _update_camera_water() -> void:
 
 
 func toggle_flight() -> void:
+	explorer.camera.position.y = _standing_eye
 	explorer.toggle_flight()
 	if not explorer.flying and not stream.ready_to_walk(explorer.position):
 		var key: Vector2i = stream.logical_key(explorer.position)
@@ -170,14 +185,60 @@ func locate_region(region: Climate.Region) -> void:
 	_face_landscape()
 
 
-func locate_flora(point: Vector2, water_depth: float) -> void:
-	if water_depth > 0.0 and not explorer.flying:
+func locate_flora(plant: Genome, point: Vector2, soil: FloraSoil) -> void:
+	if is_instance_valid(_flora_specimen):
+		_flora_specimen.queue_free()
+	_flora_point = point
+	_flora_altitude = soil.altitude + (soil.depth_m if soil.inundated else 0.0)
+	_flora_specimen = MeshInstance3D.new()
+	_flora_specimen.name = "ExemplarFlora"
+	_flora_specimen.set_meta("species_id", plant.id)
+	_flora_specimen.mesh = Specimen.generate(plant, stream.art, stream.painter.foliage)
+	_flora_specimen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bounds: AABB = _flora_specimen.mesh.get_aabb()
+	var height: float = maxf(0.045, lerpf(plant.height_m.x, plant.height_m.y, 0.74))
+	var vertical: float = height / maxf(bounds.end.y, 0.01)
+	var width: float = lerpf(0.77, 1.25, float(plant.leaf) / 5.0)
+	_flora_specimen.scale = Vector3(vertical * width, vertical, vertical / width)
+	var outline := ShaderMaterial.new()
+	outline.shader = FloraOutline
+	for axis: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		var edge := MeshInstance3D.new()
+		edge.mesh = _flora_specimen.mesh
+		edge.material_override = outline
+		edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		edge.set_instance_shader_parameter(&"pixel_shift", axis * 3.0)
+		_flora_specimen.add_child(edge)
+	add_child(_flora_specimen)
+	if not explorer.flying:
 		toggle_flight()
-	var key := Vector2i((point / Job.SIZE).floor())
-	var altitude: float = water_depth + 4.0 if water_depth > 0.0 else (2.0 if explorer.flying else 0.0)
-	travel_to(key, point - Vector2(key) * Job.SIZE, altitude)
-	laboratory.world_changed(point)
-	_face_landscape()
+	var heading: Vector2 = stream.field.view_heading(point).normalized()
+	if heading.is_zero_approx():
+		heading = Vector2.UP
+	var distance: float = clampf(height * 2.5, 0.42, 23.0)
+	var eye: Vector2 = point - heading * distance
+	var key := Vector2i((eye / Job.SIZE).floor())
+	var ground: float = stream.field.height(eye.x, eye.y)
+	var eye_height: float = maxf(ground + minf(1.3, distance * 0.46), _flora_altitude + height * 0.62 + distance * 0.24)
+	var camera_offset: float = clampf(eye_height - ground - 0.12, 0.10, _standing_eye)
+	var body_height: float = maxf(ground + 0.12, eye_height - camera_offset)
+	travel_to(key, eye - Vector2(key) * Job.SIZE, body_height - ground - 0.55)
+	explorer.camera.position.y = camera_offset
+	_update_flora_marker()
+	var focus: Vector3 = _flora_specimen.position + Vector3.UP * height * 0.44
+	var facing: Vector3 = (focus - explorer.camera.global_position).normalized()
+	explorer.rotation.y = atan2(-facing.x, -facing.z)
+	explorer.camera.rotation.x = asin(clampf(facing.y, -1.0, 1.0))
+	laboratory.world_changed(eye)
+	laboratory.hide_panel()
+
+
+func _update_flora_marker() -> void:
+	if not is_instance_valid(_flora_specimen):
+		return
+	var local: Vector2 = _flora_point - Vector2(stream.anchor) * Job.SIZE
+	_flora_specimen.position = Vector3(local.x, _flora_altitude, local.y)
+	_flora_specimen.visible = stream.chunks.has(stream.logical_key(_flora_specimen.position)) and global_flat().distance_squared_to(_flora_point) < 2500.0
 
 
 func locate_water(point: Vector2) -> void:

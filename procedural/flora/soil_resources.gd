@@ -27,7 +27,10 @@ static func center(key: Vector2i) -> Vector2:
 
 
 static func sample(field: Field, key: Vector2i, riverbed: Riverbed = null) -> RefCounted:
-	var point: Vector2 = center(key)
+	return sample_at(field, center(key), riverbed)
+
+
+static func sample_at(field: Field, point: Vector2, riverbed: Riverbed = null) -> RefCounted:
 	var result := new()
 	var ground: float = field.height(point.x, point.y)
 	var gradient := Vector2(field.height(point.x + 2.0, point.y) - field.height(point.x - 2.0, point.y),
