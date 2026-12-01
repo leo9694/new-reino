@@ -37,8 +37,8 @@ func _init(world_seed: int, tree_scale_variation: float = 0.72, clustering: floa
 			FastNoiseLite.FRACTAL_FBM, Seed.STREAM_VERSION)
 	_glades = NoiseFactory.create(_seed, "glades", 0.0068, 2, FastNoiseLite.TYPE_SIMPLEX_SMOOTH,
 			FastNoiseLite.FRACTAL_FBM, Seed.VEGETATION_VERSION)
-	_blooms = NoiseFactory.create(_seed, "wildflowers", 0.067, 2, FastNoiseLite.TYPE_SIMPLEX_SMOOTH,
-			FastNoiseLite.FRACTAL_FBM, Seed.VEGETATION_VERSION)
+	_blooms = NoiseFactory.create(_seed, "wildflowers", 0.054, 2, FastNoiseLite.TYPE_SIMPLEX_SMOOTH,
+			FastNoiseLite.FRACTAL_FBM, Seed.UNDERGROWTH_VERSION)
 
 
 func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: Callable,
@@ -72,7 +72,8 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 	var kind: int = _plant_kind(band, point, roll, desert, growth, patch, climate.slope, climate.humidity, climate.desert)
 	if kind < 0:
 		return
-	var appearance: RandomNumberGenerator = Seed.generator(_seed, CELL_CATEGORIES[band], cell, Seed.VEGETATION_VERSION)
+	var version: int = Seed.VEGETATION_VERSION if band == 0 else Seed.UNDERGROWTH_VERSION
+	var appearance: RandomNumberGenerator = Seed.generator(_seed, CELL_CATEGORIES[band], cell, version)
 	var variant: int = appearance.randi_range(0, VARIANTS[kind] - 1)
 	if kind == Kind.DRY:
 		variant = int(band == 2)
@@ -87,7 +88,7 @@ func _reserved_rock(band: int, point: Vector2, roll: float, desert: bool, growth
 		var former_cactus: bool = desert and roll < 0.27 * growth and climate.slope < 0.13
 		var former_tree: bool = not desert and roll < (0.19 + cluster * 0.78) * growth and climate.slope < 0.16
 		return not former_cactus and not former_tree and roll < 0.08 + rocks * (0.11 + climate.exposure * 0.40)
-	return roll >= growth * (0.43 if desert else 0.54) and roll < 0.06 + rocks * (0.14 + climate.exposure * 0.26)
+	return roll >= growth * (0.43 if desert else 0.54) and roll < 0.045 + rocks * rocks * (0.17 + climate.exposure * 0.28)
 
 
 func _plant_kind(band: int, point: Vector2, roll: float, desert: bool, growth: float,
@@ -101,16 +102,19 @@ func _plant_kind(band: int, point: Vector2, roll: float, desert: bool, growth: f
 			var canopy: float = lerpf(0.60, lerpf(0.025, 1.64, grove_weight), _clustering)
 			return Kind.TREE if slope < 0.14 and roll < growth * canopy * (1.0 - aridity * 0.44) else -1
 		1:
-			var scrub: float = lerpf(0.08, 0.21, aridity) if desert else lerpf(0.44, 0.12 + patch * 0.73, _clustering)
+			var edge: float = 1.0 - smoothstep(0.10, 0.39, absf(patch - 0.55))
+			var scrub: float = lerpf(0.08, 0.19, aridity) if desert else lerpf(0.39, 0.12 + edge * 0.51, _clustering)
 			if roll < growth * scrub:
 				return Kind.DRY if desert else Kind.SHRUB
 		2:
 			if desert:
 				return Kind.DRY if roll < growth * (0.07 + patch * 0.13) * lerpf(0.55, 1.0, aridity) else -1
 			var bloom: float = _blooms.get_noise_2d(point.x, point.y)
-			if bloom > lerpf(0.12, 0.29, patch) and patch < 0.78 and slope < 0.15 and humidity > 0.35 and roll < growth * 0.80:
+			var flower_patch: float = smoothstep(0.09, 0.50, bloom)
+			var light: float = 1.0 - smoothstep(0.65, 0.84, patch)
+			if slope < 0.14 and humidity > 0.35 and roll < growth * flower_patch * light * 0.87:
 				return Kind.FLOWER
-			if roll < growth * lerpf(1.09, 0.67, patch):
+			if roll < growth * lerpf(1.02, 0.65, patch):
 				return Kind.GRASS
 	return -1
 

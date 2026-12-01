@@ -3,6 +3,7 @@ extends RefCounted
 const NoiseFactory = preload("res://procedural/noise/natural_noise.gd")
 
 const GRAIN_SIZE: int = 64
+const BRUSH_SIZE: int = 128
 const UV_REPEAT_METERS: float = 16.0
 
 
@@ -35,20 +36,28 @@ static func _grain_texture() -> ImageTexture:
 
 
 static func painter_brush() -> ImageTexture:
-	var image := Image.create_empty(GRAIN_SIZE, GRAIN_SIZE, false, Image.FORMAT_R8)
-	var wash: FastNoiseLite = NoiseFactory.create(711, "pincel", 0.31, 2)
-	for y: int in range(GRAIN_SIZE):
-		for x: int in range(GRAIN_SIZE):
-			var a: float = float(x) / GRAIN_SIZE
-			var b: float = float(y) / GRAIN_SIZE
-			var u: float = x + y * 0.20
-			var v: float = y * 0.27
-			var top: float = lerpf(wash.get_noise_2d(u, v), wash.get_noise_2d(u - GRAIN_SIZE, v), a)
-			var lower_u: float = u - GRAIN_SIZE * 0.20
-			var lower_v: float = v - GRAIN_SIZE * 0.27
-			var bottom: float = lerpf(wash.get_noise_2d(lower_u, lower_v),
-					wash.get_noise_2d(lower_u - GRAIN_SIZE, lower_v), a)
-			var stroke: float = 0.5 + lerpf(top, bottom, b) * 0.59
-			image.set_pixel(x, y, Color(clampf(stroke, 0.0, 1.0), 0.0, 0.0))
+	var image := Image.create_empty(BRUSH_SIZE, BRUSH_SIZE, false, Image.FORMAT_R8)
+	var wash: FastNoiseLite = NoiseFactory.create(711, "pincel", 0.22, 2)
+	var speckle: FastNoiseLite = NoiseFactory.create(601, "pigmento", 0.58, 1)
+	for y: int in range(BRUSH_SIZE):
+		for x: int in range(BRUSH_SIZE):
+			var point := Vector2(x, y)
+			var glaze: float = _repeat_noise(wash, point, 0.62)
+			var fleck: float = _repeat_noise(speckle, point, 0.85)
+			var pigment: float = smoothstep(0.01, 0.49, fleck) - 0.28
+			var shade: float = smoothstep(-0.59, 0.62, glaze * 0.72 + pigment * 0.38)
+			image.set_pixel(x, y, Color(shade, 0.0, 0.0))
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
+
+
+static func _repeat_noise(noise: FastNoiseLite, point: Vector2, stretch: float) -> float:
+	var u: float = point.x + point.y * 0.15
+	var v: float = point.y * stretch
+	var horizontal: float = smoothstep(0.0, float(BRUSH_SIZE), point.x)
+	var vertical: float = smoothstep(0.0, float(BRUSH_SIZE), point.y)
+	var top: float = lerpf(noise.get_noise_2d(u, v), noise.get_noise_2d(u - BRUSH_SIZE, v), horizontal)
+	u -= BRUSH_SIZE * 0.15
+	v -= BRUSH_SIZE * stretch
+	var bottom: float = lerpf(noise.get_noise_2d(u, v), noise.get_noise_2d(u - BRUSH_SIZE, v), horizontal)
+	return lerpf(top, bottom, vertical)

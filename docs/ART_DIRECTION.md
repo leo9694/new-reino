@@ -48,3 +48,8 @@ A floresta combina prados verdes, áreas sombreadas azuladas e trilhas ocres que
 As árvores ganham troncos curvos, raízes aparentes e ramificações que sustentam volumes de folhagem menores. Arbustos frios e flores claras criam pontos de destaque nas bordas de clareiras. A pincelada tem contraste moderado para deixar o relevo legível. O fundo usa nuvens de bordas suaves, cadeias distantes azuladas e névoa que preserva o contraste no plano médio.
 
 [Comparativo visual, implementação e desempenho](PAISAGEM_V5.md)
+
+
+## Acabamento das superfícies
+
+Mantenha a cor dos sólidos em gradientes por vértice. Use manchas grandes para organizar a leitura do terreno à distância e reserve o grão para a visão próxima do chão. Na floresta, use verdes frios na base das copas, ocre na trilha e azul nas fraturas de rocha. No deserto, deixe a areia contínua e concentre terracota e violeta nos recortes. [Comparativo do acabamento](ACABAMENTO_PAINTERLY.md)

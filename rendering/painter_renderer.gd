@@ -15,15 +15,11 @@ func _init() -> void:
 	solid.shader = opaque
 	foliage.shader = preload("res://rendering/painterly_foliage.gdshader")
 	ground.set_shader_parameter(&"terrain_surface", true)
-	var brush: ImageTexture = GroundMaterial.painter_brush()
-	ground.set_shader_parameter(&"brush", brush)
-	solid.set_shader_parameter(&"brush", brush)
+	ground.set_shader_parameter(&"brush", GroundMaterial.painter_brush())
 
 
 func apply(look: Look, profile: Options.Profile) -> void:
-	var detail: bool = profile != Options.Profile.ULTRA
-	ground.set_shader_parameter(&"detailed_brush", detail)
-	solid.set_shader_parameter(&"detailed_brush", detail)
+	ground.set_shader_parameter(&"detailed_brush", profile != Options.Profile.ULTRA)
 	for material: ShaderMaterial in [ground, solid, foliage]:
 		material.set_shader_parameter(&"strength", look.strength)
 		material.set_shader_parameter(&"softness", look.softness)

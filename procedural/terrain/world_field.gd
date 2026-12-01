@@ -27,7 +27,7 @@ func _init(settings: Settings) -> void:
 	_local = _noise(settings, "surface", settings.frequency * 3.7 / scale, 1)
 	_wind = _noise(settings, "sand", settings.frequency * 1.4 / scale, 2)
 	_warp = _noise(settings, "bend", 0.0044 / scale, 1)
-	_paint = _noise(settings, "ground_color", 0.052 / scale, 2)
+	_paint = _noise(settings, "ground_color", 0.064 / scale, 2)
 	_trail_offset = float(Seed.derive(settings.world_seed, "footpaths", Vector2i.ZERO, Seed.LANDSCAPE_VERSION) % 8041)
 
 
@@ -96,9 +96,9 @@ func view_heading(point: Vector2) -> Vector2:
 
 
 func tint(x: float, z: float) -> float:
-	var wash: float = _paint.get_noise_2d(x * 0.93 + z * 0.32, z * 0.61 - x * 0.22)
-	var broad: float = _regional.get_noise_2d(x - 52.0, z + 84.0)
-	return Math.unit_range(wash * 0.71 + broad * 0.39, -0.35, 0.35)
+	var broad: float = _regional.get_noise_2d(x * 0.81 - 52.0, z * 0.72 + 84.0)
+	var wash: float = _paint.get_noise_2d(x * 0.94 + z * 0.19 + broad * 7.0, z * 0.76 - x * 0.20)
+	return Math.unit_range(wash * 0.53 + broad * 0.63, -0.41, 0.41)
 
 
 static func _noise(settings: Settings, category: String, frequency: float, octaves: int,

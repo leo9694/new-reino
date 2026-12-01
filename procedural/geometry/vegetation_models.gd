@@ -5,15 +5,16 @@ const Builder = preload("res://procedural/geometry/natural_mesh.gd")
 
 const BARK := Palette.BARK
 const CACTUS := Palette.CACTUS
-
 const DRY := Palette.DRY_LEAVES
+const LEAF_SHADE := Color("#3c7560")
+const LEAF_LIGHT := Color("#d2d47c")
 # Height, crown span, trunk radius and signed lean for the five silhouettes.
 const TREES: Array[Vector4] = [
-	Vector4(3.5, 1.45, 0.18, -0.23),
-	Vector4(5.4, 2.10, 0.27, 0.40),
-	Vector4(4.8, 2.82, 0.27, -0.72),
-	Vector4(5.9, 1.26, 0.16, 0.52),
-	Vector4(2.7, 1.46, 0.12, -0.36),
+	Vector4(3.5, 1.60, 0.21, -0.30),
+	Vector4(5.4, 2.24, 0.31, 0.48),
+	Vector4(4.8, 2.78, 0.31, -0.87),
+	Vector4(5.6, 1.44, 0.19, 0.64),
+	Vector4(2.8, 1.49, 0.15, -0.41),
 ]
 const LEAVES = Palette.LEAVES
 
@@ -24,15 +25,16 @@ static func tree(mesh: Builder, variant: int, tier: int) -> void:
 	var crown: float = form.y
 	var root: float = form.z
 	var lean: float = form.w
-	var fork := Vector3(lean * 0.38, h * 0.48, -lean * 0.38)
-	var top := Vector3(lean * 1.36, h * 0.82, lean * 0.47)
-	var trunk := PackedVector3Array([Vector3(0, -0.10, 0), Vector3(-lean * 0.20, h * 0.08, 0),
-			Vector3(-lean * 0.44, h * 0.27, lean * 0.25), fork, top])
-	var radii := PackedFloat32Array([root * 1.80, root * 1.09, root * 0.81, root * 0.65, root * 0.14])
+	var fork := Vector3(lean * 0.40, h * 0.49, -lean * 0.26)
+	var top := Vector3(lean * 1.19, h * 0.79, lean * 0.36)
+	var shoulder := Vector3(lean * 0.94, h * 0.64, -lean * 0.10)
+	var trunk := PackedVector3Array([Vector3(0, -0.17, 0), Vector3(-lean * 0.21, h * 0.075, 0),
+			Vector3(-lean * 0.36, h * 0.26, lean * 0.14), fork, shoulder, top])
+	var radii := PackedFloat32Array([root * 1.75, root * 1.10, root * 0.87, root * 0.74, root * 0.49, root * 0.13])
 	if tier == 2:
 		trunk = PackedVector3Array([trunk[0], trunk[2], fork, top])
-		radii = PackedFloat32Array([root * 1.45, root * 0.80, root * 0.60, root * 0.14])
-	mesh.tube(trunk, radii, [8, 6, 4][tier], BARK, 0.55, 0.09)
+		radii = PackedFloat32Array([root * 1.45, root * 0.85, root * 0.67, root * 0.13])
+	mesh.tube(trunk, radii, [8, 6, 4][tier], BARK, 0.69, 0.06)
 
 	if tier == 0:
 		for index: int in range(3):
@@ -42,46 +44,48 @@ static func tree(mesh: Builder, variant: int, tier: int) -> void:
 					root_tip * 2.8 - Vector3.UP * root * 0.28]),
 					PackedFloat32Array([root * 0.43, root * 0.36, root * 0.04]), 4, BARK, 0.44)
 
-	var mass_count: int = [3, 4, 4, 3, 3][variant]
+	var mass_count: int = [3, 4, 4, 4, 3][variant]
 	mass_count = mini(mass_count, [4, 3, 2][tier])
-	var main_size := Vector3(crown * (0.67 if mass_count > 2 else 0.72), h * (0.24 if variant == 3 else 0.19), crown * 0.64)
-	var lit: Color = LEAVES[variant].lerp(Color("#d7df80"), 0.72)
+	var span: float = crown * (0.72 if mass_count > 2 else 0.79)
+	var main_size := Vector3(span, h * (0.187 if variant == 3 else 0.207), span * 0.92)
+	var lit: Color = LEAVES[variant].lerp(LEAF_LIGHT, 0.71)
 	_crown(mesh, top, main_size, LEAVES[variant], lit, variant * 0.91 + 0.20, tier, true)
 	for i: int in range(1, mass_count):
 		var angle: float = (i - 1) * 2.33 + variant * 0.92
 		var direction := Vector3(cos(angle), 0.0, sin(angle))
-		var reach: float = [0.61, 0.65, 0.72, 0.51, 0.63][variant]
-		var rise: float = [0.68, 0.62, 0.67, 0.70, 0.57][variant]
-		var lobe := Vector3(lean * 0.73, h * (rise + i * 0.043), lean * 0.2) + direction * (crown * reach)
-		var branch := fork.lerp(lobe, 0.52) - Vector3.UP * h * 0.055 + direction.cross(Vector3.UP) * crown * 0.11
-		var points := PackedVector3Array([fork, branch, lobe]) if tier < 2 else PackedVector3Array([fork, lobe])
-		var widths := PackedFloat32Array([root * 0.57, root * 0.36, root * 0.10]) if tier < 2 else PackedFloat32Array([root * 0.51, root * 0.11])
-		mesh.tube(points, widths, [5, 3, 3][tier], BARK.lightened(0.06), 0.57)
-		var lobe_size := Vector3(crown * (0.54 - 0.027 * i), main_size.y * (0.74 + 0.12 * i), crown * (0.58 - 0.039 * i))
-		var leaf_tint: Color = LEAVES[variant].lerp(Color("#3c8e63") if i % 2 else Color("#9ab850"), 0.38)
+		var reach: float = [0.57, 0.64, 0.88, 0.59, 0.63][variant] * (1.0 if i == 1 else 0.85)
+		var rise: float = [0.68, 0.65, 0.65, 0.66, 0.62][variant]
+		var lobe := Vector3(lean * 0.72, h * (rise + (i - 1) * 0.053), lean * 0.18) + direction * (crown * reach)
+		var join: Vector3 = fork.lerp(shoulder, (i - 1) * 0.34)
+		var branch: Vector3 = join.lerp(lobe, 0.56) - Vector3.UP * h * 0.054 + direction.cross(Vector3.UP) * crown * 0.09
+		var points := PackedVector3Array([join, branch, lobe]) if tier < 2 else PackedVector3Array([join, lobe])
+		var widths := PackedFloat32Array([root * 0.64, root * 0.39, root * 0.10]) if tier < 2 else PackedFloat32Array([root * 0.52, root * 0.11])
+		mesh.tube(points, widths, [5, 3, 3][tier], BARK.lightened(0.035), 0.62)
+		var lobe_size := Vector3(crown * (0.61 - 0.046 * i), main_size.y * (0.70 + 0.075 * i), crown * (0.62 - 0.046 * i))
+		var leaf_tint: Color = LEAVES[variant].lerp(LEAF_SHADE if i % 2 else LEAF_LIGHT, 0.21)
 		_crown(mesh, lobe, lobe_size, leaf_tint, lit, angle + i * 0.8, tier, false)
-		if tier == 0:
-			var sweep: Vector3 = direction * crown * 0.27 + direction.cross(Vector3.UP) * crown * 0.32
-			var side_lobe: Vector3 = lobe + sweep - Vector3.UP * main_size.y * 0.26
-			mesh.tube(PackedVector3Array([branch, side_lobe]), PackedFloat32Array([root * 0.26, root * 0.055]), 3, BARK, 0.5)
-			_crown(mesh, side_lobe, lobe_size * Vector3(0.71, 0.67, 0.66), leaf_tint, lit, angle + 3.9, 2, false)
+		if tier == 0 and i == 1:
+			var sweep: Vector3 = direction * crown * 0.26 + direction.cross(Vector3.UP) * crown * 0.29
+			var side_lobe: Vector3 = lobe + sweep - Vector3.UP * main_size.y * 0.25
+			_crown(mesh, side_lobe, lobe_size * Vector3(0.67, 0.69, 0.72), leaf_tint, lit, angle + 3.9, 2, false)
 
 
 static func _crown(mesh: Builder, center: Vector3, size: Vector3, mid: Color, lit: Color,
 		phase: float, tier: int, main: bool) -> void:
-	var sides: int = [9, 6, 5][tier] + int(main and tier <= 1)
-	var belts: int = [5, 3, 3][tier] + int(main and tier == 1)
+	var sides: int = [11, 6, 5][tier] + (2 if main and tier <= 1 else 0)
+	var belts: int = [5, 3, 3][tier] + int(main and tier <= 1)
 	var rings: Array[PackedVector3Array] = []
 	for row: int in range(1, belts):
 		var latitude: float = PI * row / belts
 		var rise: float = cos(latitude)
-		var shoulder: float = pow(sin(latitude), 0.76) * (1.0 - rise * 0.10)
+		var shoulder: float = pow(sin(latitude), 0.70) * (1.0 + rise * 0.16)
 		var ring := PackedVector3Array()
 		for side: int in range(sides):
 			var angle: float = TAU * side / sides + phase * 0.35 + (row % 2) * 0.19
-			var wave: float = 1.0 + 0.18 * sin(3.0 * angle + phase + row * 0.49) + 0.08 * cos(5.0 * angle - phase - row * 0.29)
-			ring.append(center + Vector3(cos(angle) * shoulder * wave * size.x + size.x * rise * 0.13,
-					(rise + 0.055 * cos(3.0 * angle + phase)) * size.y, sin(angle) * shoulder * wave * size.z))
+			var wave: float = 1.0 + 0.13 * sin(3.0 * angle + phase + row * 0.31) + 0.047 * cos(5.0 * angle - phase)
+			ring.append(center + Vector3((cos(angle) * shoulder * wave + rise * 0.15) * size.x,
+					(rise + 0.078 * cos(3.0 * angle + phase) * shoulder) * size.y,
+					(sin(angle) * shoulder * wave + rise * 0.08) * size.z))
 		rings.append(ring)
 	var cap: Vector3 = center + Vector3(size.x * 0.16, size.y, size.z * 0.09)
 	var base: Vector3 = center + Vector3(-size.x * 0.06, -size.y, 0)
@@ -104,16 +108,13 @@ static func _leaf_face(mesh: Builder, a: Vector3, b: Vector3, c: Vector3, center
 		var unit: Vector3 = (point - center) / size
 		var normal: Vector3 = (unit / size).normalized()
 		normals.append(normal)
-		var mottling: float = (sin(unit.x * 9.1 + unit.z * 7.3 + phase) + 0.43 * cos(unit.y * 8.2 - unit.z * 6.0)) * 0.098
-		var upper: float = clampf(unit.y * 0.62 + 0.48 + mottling, 0.0, 1.0)
-		var sunny: float = maxf(normal.dot(Vector3(-0.48, 0.82, 0.31)), 0.0)
-		var leaf: Color = Color("#245957").lerp(mid, upper).lerp(lit, sunny * upper * 0.64)
-		colors.append(leaf)
-	var patch: Vector3 = ((a + b + c) / 3.0 - center) / size
-	var fleck: float = sin(patch.x * 21.0 + patch.z * 13.0 + phase + patch.y * 7.0) * 0.033
-	for index: int in range(colors.size()):
-		colors[index] = colors[index].lightened(fleck) if fleck >= 0.0 else colors[index].darkened(-fleck)
-	mesh.painted_triangle(a, b, c, normals, colors, 0.80)
+		var mottling: float = (sin(unit.x * 5.1 - unit.z * 4.4 + phase) + 0.34 * cos(unit.y * 6.5 + unit.z * 4.2)) * 0.12
+		var upper: float = smoothstep(-0.76, 0.74, unit.y + mottling)
+		var sunny: float = smoothstep(-0.13, 0.95, normal.dot(Vector3(-0.48, 0.82, 0.31)))
+		var shaded: Color = mid.lerp(LEAF_SHADE, 0.70)
+		var leaf: Color = shaded.lerp(mid, upper).lerp(lit, sunny * (0.16 + upper * 0.66))
+		colors.append(leaf.lerp(LEAF_LIGHT, smoothstep(0.02, 0.16, mottling) * sunny * upper * 0.23))
+	mesh.painted_triangle(a, b, c, normals, colors, 0.79)
 
 
 static func cactus(mesh: Builder, variant: int, tier: int) -> void:
@@ -150,8 +151,8 @@ static func shrub(mesh: Builder, variant: int, tier: int) -> void:
 	for i: int in range(lumps):
 		var phase: float = i * 2.24 + variant * 0.9
 		var spread := Vector3(cos(phase), 0, sin(phase))
-		var center: Vector3 = spread * (0.31 + 0.10 * variant) + Vector3.UP * (0.34 + 0.11 * i)
-		var size := Vector3(0.61 - 0.04 * i, 0.45 + 0.05 * variant, 0.52)
+		var center: Vector3 = spread * (0.32 + 0.10 * variant) + Vector3.UP * (0.29 + 0.08 * i)
+		var size := Vector3(0.65 - 0.07 * i, 0.31 + 0.05 * variant + 0.027 * i, 0.55 - 0.02 * i)
 		_crown(mesh, center, size, Color("#548c67").lerp(Color("#798eb1"), variant * 0.48), Color("#b3c77c"), phase, mini(2, tier + 1), false)
 
 
@@ -176,15 +177,16 @@ static func ground_cover(mesh: Builder, variant: int, tier: int, drought: bool =
 		var outward := Vector3(cos(angle), 0, sin(angle))
 		var base: Vector3 = outward * (0.055 + float(i % 4) * 0.065)
 		var height: float = (0.30 + (i % 4) * 0.075) * (0.78 if drought else 1.0)
-		var middle: Vector3 = base + outward * (0.07 + variant * 0.025) + Vector3.UP * height * 0.62
-		var tip: Vector3 = middle + outward * (0.12 + variant * 0.055) + Vector3.UP * height * 0.37
-		var sunlit: Color = Color("#c6ad72") if drought else Color("#96bf4d").lerp(Color("#d2db6a"), 0.32 * (i % 3))
+		var bend: Vector3 = outward.cross(Vector3.UP) * (0.045 * sin(angle + 0.8))
+		var middle: Vector3 = base + outward * (0.09 + variant * 0.028) + Vector3.UP * height * 0.67
+		var tip: Vector3 = middle + outward * (0.17 + variant * 0.059) + bend + Vector3.UP * height * 0.24
+		var sunlit: Color = Color("#c6ad72") if drought else Color("#9bbd59").lerp(Color("#c5cd83"), 0.22 * (i % 3))
 		_blade(mesh, base, middle, tip, outward, (0.054 if variant == 0 else 0.039),
 				Color("#866e45") if drought else Color("#39704c"), sunlit, tier)
 
 
 static func flowers(mesh: Builder, variant: int, tier: int) -> void:
-	var petals: Array[Color] = [Color("#91d9f4"), Color("#f7dc76"), Color("#c29cf0")]
+	var petals: Array[Color] = [Color("#a6dbe9"), Color("#f0ca77"), Color("#c991cf")]
 	for i: int in range(4 if tier == 0 else 3 - int(tier == 2)):
 		var angle: float = i * 2.4
 		var direction := Vector3(cos(angle), 0.0, sin(angle))
@@ -198,9 +200,12 @@ static func flowers(mesh: Builder, variant: int, tier: int) -> void:
 		for j: int in range(5 if tier < 2 else 3):
 			var theta: float = j * TAU / (5 if tier < 2 else 3) + angle
 			var axis := Vector3(cos(theta), 0, sin(theta))
-			var end: Vector3 = blossom + axis * radius + Vector3.UP * (radius * 0.30)
-			var side: Vector3 = axis.cross(Vector3.UP) * radius * 0.39
-			mesh.triangle(blossom, end + side, end - side, Vector3.UP, tint.lightened((j % 2) * 0.085))
+			var end: Vector3 = blossom + axis * radius + Vector3.UP * (radius * (0.27 + 0.13 * cos(theta)))
+			var side: Vector3 = axis.cross(Vector3.UP) * radius * 0.43
+			var rim: Color = tint.lightened(0.12 + (j % 2) * 0.07)
+			mesh.painted_triangle(blossom, end + side, end - side,
+					PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP]),
+					PackedColorArray([tint.darkened(0.16), rim, rim]), 0.30)
 		var heart: float = radius * 0.30
 		mesh.triangle(blossom + Vector3(-heart, 0.018, -heart), blossom + Vector3(heart, 0.018, -heart),
 				blossom + Vector3(0, 0.018, heart), Vector3.UP, Color("#f2cf77"))
@@ -215,6 +220,8 @@ static func _blade(mesh: Builder, base: Vector3, bend: Vector3, tip: Vector3, ou
 		return
 	var left: Vector3 = bend - side * 0.66
 	var right: Vector3 = bend + side * 0.66
-	mesh.triangle(base - side, base + side, left, normal, bottom.lerp(top, 0.12), 0.22)
-	mesh.triangle(left, base + side, right, normal, bottom.lerp(top, 0.32), 0.22)
-	mesh.triangle(left, right, tip, normal, bottom.lerp(top, 0.68), 0.20)
+	var smooth := PackedVector3Array([normal.normalized(), normal.normalized(), normal.normalized()])
+	var middle: Color = bottom.lerp(top, 0.43)
+	mesh.painted_triangle(base - side, base + side, left, smooth, PackedColorArray([bottom, bottom, middle]), 0.32)
+	mesh.painted_triangle(left, base + side, right, smooth, PackedColorArray([middle, bottom, middle]), 0.32)
+	mesh.painted_triangle(left, right, tip, smooth, PackedColorArray([middle, middle, top]), 0.32)

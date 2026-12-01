@@ -76,13 +76,16 @@ func tube(centers: PackedVector3Array, radii: PackedFloat32Array, sides: int, co
 			var n1: Vector3 = (b - centers[i]).normalized()
 			var n2: Vector3 = (c - centers[i + 1]).normalized()
 			var n3: Vector3 = (d - centers[i + 1]).normalized()
-			var tint: Color = color.lightened(0.09 * float(j % 3) / 2.0)
-			var lower: Color = tint.darkened(0.15) if i == 0 else tint
-			var upper: Color = tint.lightened(0.03 + 0.032 * i)
+			var at: float = float(i) / (rings.size() - 1)
+			var next_at: float = float(i + 1) / (rings.size() - 1)
+			var low: Color = color.darkened(0.21 * (1.0 - at)).lightened(0.15 * at)
+			var high: Color = color.darkened(0.21 * (1.0 - next_at)).lightened(0.15 * next_at)
+			var stripe: float = 0.06 + 0.06 * cos(float(j) * TAU / sides * 2.0)
+			var next_stripe: float = 0.06 + 0.06 * cos(float(next) * TAU / sides * 2.0)
 			painted_triangle(a, b, c, PackedVector3Array([n0, n1, n2]),
-					PackedColorArray([lower, lower, upper]), smooth_weight)
+					PackedColorArray([low.lightened(stripe), low.lightened(next_stripe), high.lightened(stripe)]), smooth_weight)
 			painted_triangle(b, d, c, PackedVector3Array([n1, n3, n2]),
-					PackedColorArray([lower, upper, upper]), smooth_weight)
+					PackedColorArray([low.lightened(next_stripe), high.lightened(next_stripe), high.lightened(stripe)]), smooth_weight)
 	var top: int = rings.size() - 1
 	var outward: Vector3 = centers[top] - centers[top - 1]
 	for k: int in range(sides):
