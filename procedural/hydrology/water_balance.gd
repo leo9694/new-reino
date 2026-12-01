@@ -26,12 +26,22 @@ static func step(volume: float, capacity: float, inflow: float, evaporation: flo
 	return result
 
 
-static func channel_wet(nominal: float, aridity: float, rain: float, evaporation: float) -> bool:
-	var available: float = clampf(nominal * 3.1, 0.0, 1.0) * rain - aridity * 0.037 * evaporation
+static func channel_wet(nominal: float, aridity: float, rain: float, evaporation: float,
+		baseflow: float = 0.0, groundwater: float = 1.0) -> bool:
+	var available: float = (clampf((nominal - baseflow) * 3.1, 0.0, 1.0) * rain
+			+ clampf(baseflow * 3.1, 0.0, 1.0) * groundwater - aridity * 0.037 * evaporation)
 	return available >= lerpf(0.006, 0.044, aridity)
 
 
 static func runoff(area_m2: float, humidity: float, aridity: float) -> float:
+	return rainfall(area_m2, humidity, aridity) * (1.0 - lerpf(0.38, 0.84, aridity))
+
+
+static func recharge(area_m2: float, humidity: float, aridity: float) -> float:
+	# A small fraction of infiltrated water returns to the channel as baseflow.
+	return rainfall(area_m2, humidity, aridity) * lerpf(0.38, 0.84, aridity) * lerpf(0.21, 0.055, aridity)
+
+
+static func rainfall(area_m2: float, humidity: float, aridity: float) -> float:
 	var rainfall_mm_hour: float = lerpf(0.48, 13.5, humidity) * lerpf(1.0, 0.19, aridity)
-	var infiltration_fraction: float = lerpf(0.38, 0.84, aridity)
-	return area_m2 * rainfall_mm_hour * (1.0 - infiltration_fraction) / 3600000.0
+	return area_m2 * rainfall_mm_hour / 3600000.0

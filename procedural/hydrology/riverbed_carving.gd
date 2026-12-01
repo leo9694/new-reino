@@ -4,6 +4,31 @@ const Depressions = preload("res://procedural/hydrology/depression_lakes.gd")
 const Region = preload("res://procedural/hydrology/hydro_region.gd")
 const Rivers = preload("res://procedural/hydrology/river_network.gd")
 const Watersheds = preload("res://procedural/hydrology/watershed_generator.gd")
+const TILE: float = 8.0
+
+
+class Span:
+	var reach: Rivers.Reach
+	var start: Vector2
+	var axis: Vector2
+	var inverse_length: float
+	var level_a: float
+	var level_b: float
+	var flow: Vector2
+	var fraction_a: float
+	var fraction_b: float
+	var tapers: bool
+
+	func course_fraction(t: float) -> float:
+		return lerpf(fraction_a, fraction_b, t)
+
+	func width_at(fraction: float) -> float:
+		var width: float = reach.width
+		if reach.headwater:
+			width *= 0.31 + 0.69 * smoothstep(0.0, 0.54, fraction)
+		if tapers:
+			width *= 1.0 - smoothstep(0.36, 0.98, fraction) * 0.84
+		return width
 
 
 class Surface:
@@ -12,23 +37,72 @@ class Surface:
 	var depth: float
 	var flow := Vector2.ZERO
 	var discharge: float
+	var baseflow: float
 	var aridity: float
 	var kind: int # Channel, lake, falling channel.
 	var lake: Depressions.Lake
 
 
-var _reaches: Array[Rivers.Reach] = []
+var _spans: Dictionary[Vector2i, Array] = {}
 var _regions: Dictionary[Vector2i, Region] = {}
 
 
-func add(region: Region, chunk: Vector2i) -> void:
+func add(region: Region, chunk: Vector2i, neighbors: Dictionary[Vector2i, Region] = {}) -> void:
 	_regions[region.key] = region
-	if region.by_chunk.has(chunk):
-		_reaches.append_array(region.by_chunk[chunk])
+	if not region.by_chunk.has(chunk):
+		return
+	var chunk_start: Vector2 = Vector2(chunk) * Rivers.CHUNK_SIZE
+	var tile_first := Vector2i(((chunk_start - Vector2.ONE * 2.0) / TILE).floor())
+	var tile_last := Vector2i(((chunk_start + Vector2.ONE * (Rivers.CHUNK_SIZE + 2.0)) / TILE).floor())
+	var closed: Dictionary[Vector2, bool] = {}
+	var bank_end: Dictionary[Vector2, bool] = {}
+	for gateway: Rivers.Reach in region.portals.values():
+		var outgoing: bool = gateway.link.source == region.key
+		var peer: Region = neighbors.get(gateway.link.target if outgoing else gateway.link.source)
+		if peer == null:
+			continue
+		var other: Rivers.Reach = peer.portals.get(gateway.link.point)
+		if other == null or not other.renderable or not gateway.renderable:
+			closed[gateway.link.point] = true
+			if outgoing:
+				bank_end[gateway.a] = true
+	for reach: Rivers.Reach in region.by_chunk[chunk]:
+		if not reach.renderable or (reach.link != null and closed.has(reach.link.point)):
+			continue
+		var points: PackedVector2Array = reach.stations
+		var heights: PackedFloat32Array = reach.stages
+		if points.is_empty():
+			points = PackedVector2Array([reach.a, reach.b])
+			heights = PackedFloat32Array([reach.stage_a, reach.stage_b])
+		for i: int in range(points.size() - 1):
+			var a: Vector2 = points[i]
+			var b: Vector2 = points[i + 1]
+			if a == b:
+				continue
+			var padding: float = reach.width * 0.82 + 4.0
+			var begin := Vector2i(((a.min(b) - Vector2.ONE * padding) / TILE).floor())
+			var end := Vector2i(((a.max(b) + Vector2.ONE * padding) / TILE).floor())
+			var span := Span.new()
+			span.reach = reach
+			span.start = a
+			span.axis = b - a
+			span.inverse_length = 1.0 / span.axis.length_squared()
+			span.level_a = heights[i]
+			span.level_b = heights[i + 1]
+			span.flow = span.axis.normalized() * reach.speed
+			span.fraction_a = float(i) / (points.size() - 1)
+			span.fraction_b = float(i + 1) / (points.size() - 1)
+			span.tapers = reach.infiltrates or bank_end.has(reach.b)
+			for z: int in range(maxi(begin.y, tile_first.y), mini(end.y, tile_last.y) + 1):
+				for x: int in range(maxi(begin.x, tile_first.x), mini(end.x, tile_last.x) + 1):
+					var tile := Vector2i(x, z)
+					if not _spans.has(tile):
+						_spans[tile] = []
+					_spans[tile].append(span)
 
 
 func has_water(chunk: Vector2i) -> bool:
-	return not _reaches.is_empty() or has_lakes(chunk)
+	return not _spans.is_empty() or has_lakes(chunk)
 
 
 func carve(x: float, z: float, original: float) -> float:
@@ -36,20 +110,25 @@ func carve(x: float, z: float, original: float) -> float:
 	var bank: float = original
 	var inside_channel: bool = false
 	var point := Vector2(x, z)
-	for reach: Rivers.Reach in _reaches:
-		var line: Vector2 = reach.b - reach.a
-		var along: float = clampf((point - reach.a).dot(line) / line.length_squared(), 0.0, 1.0)
-		var offset: float = point.distance_squared_to(reach.a + along * line)
-		var outer: float = reach.width * 0.82 + 4.0
+	var tile := Vector2i((point / TILE).floor())
+	if not _spans.has(tile):
+		return original
+	for span: Span in _spans[tile]:
+		var reach: Rivers.Reach = span.reach
+		var relative: Vector2 = point - span.start
+		var along: float = clampf(relative.dot(span.axis) * span.inverse_length, 0.0, 1.0)
+		var offset: float = relative.distance_squared_to(along * span.axis)
+		var width: float = span.width_at(span.course_fraction(along))
+		var outer: float = width * 0.82 + 4.0
 		if offset >= outer * outer:
 			continue
 		var distance_m: float = sqrt(offset)
-		var shoulder: float = 1.0 - smoothstep(reach.width * 0.52 + 0.65, outer, distance_m)
-		var side: float = smoothstep(reach.width * 0.20, reach.width * 0.58, distance_m)
-		var bed: float = reach.level_at(along) - reach.depth + side * (reach.depth + 0.31)
-		var depth: float = clampf(original - bed, 0.0, 8.0)
+		var shoulder: float = 1.0 - smoothstep(width * 0.52 + 0.65, outer, distance_m)
+		var side: float = smoothstep(width * 0.20, width * 0.58, distance_m)
+		var bed: float = lerpf(span.level_a, span.level_b, along) - reach.depth + side * (reach.depth + 0.31)
+		var depth: float = clampf(original - bed, 0.0, 6.5)
 		cut = minf(cut, original - depth * shoulder)
-		var normalized: float = distance_m / reach.width
+		var normalized: float = distance_m / width
 		inside_channel = inside_channel or normalized < 0.43
 		if reach.discharge > 0.0 and normalized >= 0.43:
 			var rim: float = smoothstep(0.43, 0.54, normalized) * (1.0 - smoothstep(0.57, 0.95, normalized))
@@ -67,28 +146,39 @@ func channel(x: float, z: float, ground: float) -> Surface:
 func river_at(x: float, z: float) -> Surface:
 	var point := Vector2(x, z)
 	var best: Surface
+	var tile := Vector2i((point / TILE).floor())
+	if not _spans.has(tile):
+		return null
 	var rank: float = -INF
-	for reach: Rivers.Reach in _reaches:
-		if reach.discharge <= 0.0:
-			continue
-		var line: Vector2 = reach.b - reach.a
-		var along: float = clampf((point - reach.a).dot(line) / line.length_squared(), 0.0, 1.0)
-		var offset: float = point.distance_squared_to(reach.a + along * line)
+	for span: Span in _spans[tile]:
+		var reach: Rivers.Reach = span.reach
+		var relative: Vector2 = point - span.start
+		var along: float = clampf(relative.dot(span.axis) * span.inverse_length, 0.0, 1.0)
+		var offset: float = relative.distance_squared_to(along * span.axis)
 		var half_width: float = reach.width * 0.5
 		if offset >= (half_width + 3.2) * (half_width + 3.2):
 			continue
-		var margin: float = half_width - sqrt(offset)
-		if margin > rank:
-			rank = margin
+		var distance: float = sqrt(offset)
+		var fraction: float = span.course_fraction(along)
+		var fade: float = 1.0 - smoothstep(0.36, 0.98, fraction) if span.tapers else 1.0
+		var width: float = span.width_at(fraction) * 0.5
+		var margin: float = width - distance
+		var influence: float = margin / width
+		if influence > rank:
+			rank = influence
 			if best == null:
 				best = Surface.new()
-			best.level = reach.level_at(along)
+			best.level = lerpf(span.level_a, span.level_b, along)
 			best.margin = margin
 			best.depth = reach.depth
-			best.flow = line.normalized() * reach.speed
-			best.discharge = reach.discharge
+			best.flow = span.flow
+			best.discharge = lerpf(reach.discharge, reach.end_discharge, fraction) if reach.end_discharge >= 0.0 else reach.discharge
+			best.baseflow = lerpf(reach.baseflow, reach.end_baseflow, fraction)
+			if span.tapers and not reach.infiltrates:
+				best.discharge *= fade
+				best.baseflow *= fade
 			best.aridity = reach.aridity
-			best.kind = 2 if reach.falls else 0
+			best.kind = 2 if reach.falls and span.level_a - span.level_b > 0.37 else 0
 	return best
 
 
@@ -126,7 +216,9 @@ func lake_at(x: float, z: float, ground: float) -> Surface:
 	surface.level = region.lake_levels[cell]
 	surface.margin = minf(surface.level - ground, region.step_m)
 	surface.depth = maxf(surface.level - ground, 0.0)
-	surface.discharge = region.discharge[region.lakes[region.lake_ids[cell]].spill]
+	var spill: int = region.lakes[region.lake_ids[cell]].spill
+	surface.discharge = region.discharge[spill]
+	surface.baseflow = region.baseflow[spill]
 	surface.aridity = region.lakes[region.lake_ids[cell]].aridity
 	surface.kind = 1
 	surface.lake = region.lakes[region.lake_ids[cell]]

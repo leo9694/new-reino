@@ -24,6 +24,7 @@ var visible: bool = true
 var falls_visible: bool = true
 var compare_material: bool
 var simulated_s: float
+var groundwater: float = 0.88
 var _settings: Settings
 var _worker := Thread.new()
 var _request: Vector2i
@@ -37,6 +38,7 @@ func configure(settings: Settings) -> void:
 	_settings = settings
 	cache = Cache.new()
 	simulated_s = 0.0
+	groundwater = 0.88
 	_elapsed = 0.0
 
 
@@ -56,6 +58,7 @@ func update(delta: float) -> void:
 		var seconds: float = interval * intervals
 		_elapsed -= seconds
 		simulated_s += seconds
+		groundwater = lerpf(groundwater, weather(), 1.0 - exp(-seconds / 18000.0))
 		_simulate(seconds)
 		last_sim_usec = Time.get_ticks_usec() - started
 
@@ -77,15 +80,18 @@ func request(key: Vector2i) -> Region:
 
 func patch_for_chunk(chunk: Vector2i) -> Riverbed:
 	var origin: Vector2 = Vector2(chunk) * CHUNK_SIZE
-	var begin: Vector2i = Watershed.key_at(origin - Vector2.ONE * 18.0)
-	var end: Vector2i = Watershed.key_at(origin + Vector2.ONE * (CHUNK_SIZE + 18.0))
-	var patch := Riverbed.new()
+	var begin: Vector2i = Watershed.key_at(origin - Vector2.ONE * 24.0)
+	var end: Vector2i = Watershed.key_at(origin + Vector2.ONE * (CHUNK_SIZE + 24.0))
+	var neighbors: Dictionary[Vector2i, Region] = {}
 	for z: int in range(begin.y, end.y + 1):
 		for x: int in range(begin.x, end.x + 1):
 			var region: Region = request(Vector2i(x, z))
 			if region == null:
 				return null
-			patch.add(region, chunk)
+			neighbors[region.key] = region
+	var patch := Riverbed.new()
+	for region: Region in neighbors.values():
+		patch.add(region, chunk, neighbors)
 	return patch
 
 
@@ -98,7 +104,8 @@ func _simulate(seconds: float) -> void:
 		diverted.resize(region.lakes.size())
 		for id: int in region.lake_order:
 			var lake: Depressions.Lake = region.lakes[id]
-			var nominal: float = region.discharge[lake.spill] * weather()
+			var spring: float = region.baseflow[lake.spill]
+			var nominal: float = (region.discharge[lake.spill] - spring) * weather() + spring * groundwater
 			var inflow: float = maxf(0.0, nominal - diverted[id]) + transferred[id]
 			var evap: float = lake.area_m2 * lerpf(0.00000010, 0.0000018, lake.aridity) * evaporation
 			var seep: float = lake.area_m2 * lerpf(0.00000012, 0.0000022, lake.aridity)

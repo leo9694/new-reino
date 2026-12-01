@@ -547,11 +547,12 @@ func _measure_water(forest: Vector2i) -> bool:
 	var fall_distance: float = INF
 	var falls: int = 0
 	for reach: Rivers.Reach in region.reaches:
-		if reach.discharge < 0.024:
+		if not reach.renderable or reach.discharge < 0.024:
 			continue
 		var distance: float = reach.a.distance_squared_to(home)
-		if reach.stage_a - reach.stage_b < 1.4 and distance < best:
-			best = distance
+		var river_score: float = distance + 1000000.0 * reach.aridity + (100000.0 if reach.infiltrates else 0.0)
+		if reach.stage_a - reach.stage_b < 1.4 and river_score < best:
+			best = river_score
 			chosen = reach
 		if reach.falls:
 			falls += 1
@@ -562,8 +563,8 @@ func _measure_water(forest: Vector2i) -> bool:
 	_demo.stream.hydrology.clock_scale = 2400.0
 	await create_timer(0.52).timeout
 	_demo.stream.hydrology.clock_scale = clock
-	print("hidrologia grade=%d² geração_ms=%.2f trechos=%d lagos=%d quedas=%d cache=%d sim_us=%.2f" % [
-			region.side, region.generation_ms, region.reaches.size(), region.lakes.size(), falls,
+	print("hidrologia grade=%d² geração_ms=%.2f trechos=%d nascentes=%d lagos=%d quedas=%d cache=%d sim_us=%.2f" % [
+			region.side, region.generation_ms, region.reaches.size(), region.springs.size(), region.lakes.size(), falls,
 			_demo.stream.hydrology.cache.count(), _demo.stream.hydrology.last_sim_usec])
 	if chosen != null:
 		if not await _water_view(chosen, "rio"):
@@ -588,10 +589,13 @@ func _measure_water(forest: Vector2i) -> bool:
 
 
 func _water_view(reach: Rivers.Reach, caption: String) -> bool:
-	var middle: Vector2 = reach.a.lerp(reach.b, 0.56)
-	var downstream: Vector2 = (reach.b - reach.a).normalized()
+	@warning_ignore("integer_division")
+	var station: int = reach.stations.size() / 2
+	var middle: Vector2 = reach.stations[station]
+	var downstream: Vector2 = (reach.stations[mini(station + 1, reach.stations.size() - 1)]
+			- reach.stations[maxi(station - 1, 0)]).normalized()
 	var eye: Vector2 = middle + downstream.orthogonal() * maxf(reach.width * 1.48, 10.0) + downstream * 4.0
-	return await _feature_view(middle, eye, reach.level_at(0.56), caption)
+	return await _feature_view(middle, eye, reach.stages[station], caption)
 
 
 func _feature_view(aim: Vector2, eye: Vector2, height: float, caption: String) -> bool:
@@ -602,7 +606,7 @@ func _feature_view(aim: Vector2, eye: Vector2, height: float, caption: String) -
 	var relative: Vector2 = aim - Vector2(_demo.stream.anchor) * Job.SIZE
 	_demo.explorer.camera.look_at(Vector3(relative.x, height, relative.y))
 	await create_timer(0.35).timeout
-	if _capture and not await _snapshot("margens_" + caption):
+	if _capture and not await _snapshot("vales_" + caption):
 		return false
 	await _measure(caption, 4.0)
 	return true
@@ -610,7 +614,7 @@ func _feature_view(aim: Vector2, eye: Vector2, height: float, caption: String) -
 
 func _capture_prefix() -> String:
 	if _hydrology:
-		return "margens_"
+		return "vales_"
 	if _biome_detail:
 		return "biomas_"
 	if _sky:

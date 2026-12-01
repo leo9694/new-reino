@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, specular_disabled;
 
 uniform sampler2D pattern : filter_linear_mipmap, repeat_enable;
 uniform float weather = 1.0;
+uniform float groundwater = 0.88;
 uniform vec2 world_offset;
 uniform float losses = 1.0;
 instance uniform vec4 lake_drop_a;
@@ -48,7 +49,7 @@ void vertex() {
 void fragment() {
 	bool lake = lake_mask > 0.5;
 	float waterfall = show_falls ? smoothstep(0.67, 0.98, water_data.a) : 0.0;
-	float supply = water_data.g * weather - water_data.b * 0.037 * losses;
+	float supply = water_data.g * weather + water_data.r * groundwater - water_data.b * 0.037 * losses;
 	if (!show_water || (!lake && supply < mix(0.006, 0.044, water_data.b))) {
 		discard;
 	}
@@ -57,10 +58,12 @@ void fragment() {
 	}
 	float speed = length(current);
 	vec2 axis = speed > 0.05 ? current / speed : vec2(0.71, 0.71);
-	vec2 normal_axis = vec2(-axis.y, axis.x);
-	vec2 uv = vec2(dot(world_point.xz, normal_axis) * 0.29,
-			dot(world_point.xz, axis) * 0.19 - TIME * clamp(speed * 0.21, 0.035, 0.69));
-	uv.y = mix(uv.y, -world_point.y * 0.24 - TIME * 0.74, waterfall * 0.80);
+	// Flow advects a world-aligned texture. Rotating world coordinates by a varying
+	// direction stretches the pattern at bends and becomes worse far from the origin.
+	float phase = fract(TIME * 0.071);
+	float drift = phase * 2.6 * clamp(speed * 0.21, 0.035, 0.69);
+	vec2 uv = world_point.xz * 0.24 - axis * drift;
+	uv.y = mix(uv.y, world_point.x * 0.12 - world_point.y * 0.23 - phase * 1.6, waterfall * 0.67);
 	float detail = 1.0 - smoothstep(42.0, 106.0, length(VERTEX));
 	vec3 wave = vec3(0.5);
 	if (detail > 0.01) {
@@ -77,6 +80,6 @@ void fragment() {
 	white = max(white, smoothstep(0.41, 0.90, wave.x) * waterfall * 0.64);
 	vec3 sun = mat3(VIEW_MATRIX) * vec3(-0.646, 0.588, 0.487);
 	float shine = pow(max(dot(reflect(-sun, NORMAL), normalize(VIEW)), 0.0), 18.0);
-	color = mix(color, foam, min(white * detail + grazing * 0.16 + shine * 0.14, 0.89));
+	color = mix(color, foam, min(white * detail * smoothstep(0.0, 0.15, phase) * (1.0 - smoothstep(0.86, 1.0, phase)) + grazing * 0.16 + shine * 0.14, 0.89));
 	ALBEDO = painted ? color : mix(shallow_water, deep_water, depth);
 }

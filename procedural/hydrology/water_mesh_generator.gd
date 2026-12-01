@@ -126,7 +126,7 @@ static func _sample(point: Vector3, water: Riverbed.Surface, margin: float) -> S
 	sample.position = Vector3(point.x, water.level, point.z)
 	sample.margin = margin
 	sample.flow = water.flow
-	sample.pigment = Color(0.0, clampf(water.discharge * 3.1, 0.0, 1.0), water.aridity,
+	sample.pigment = Color(clampf(water.baseflow * 3.1, 0.0, 1.0), clampf((water.discharge - water.baseflow) * 3.1, 0.0, 1.0), water.aridity,
 			[0.35, 0.64, 1.0][water.kind])
 	return sample
 

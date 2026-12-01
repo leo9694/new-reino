@@ -65,3 +65,29 @@ A suíte completa com `./Testar.ps1 -Grafico` passou sem falhas em 53,84 s. Na s
 - [Floresta](screenshots/margens_floresta.png) · [deserto](screenshots/margens_deserto.png) · [transição](screenshots/margens_transicao.png)
 
 A medição desta revisão usou Godot 4.7.2 Compatibility, Intel UHD, perfil Leve a 1280 × 720, raio dois e sombras ativas. Execute `./Medir.ps1 -Perfil Leve -Hidrologia -Capturar`. Os pontos fixos ficaram entre 118,45 e 120,16 FPS. A travessia de 128 m registrou 116,01 FPS médios, p95 de 9,79 ms e p99 de 16,72 ms, ante 119,62 FPS e p99 de 10,70 ms no marco anterior. Houve colisão nas 76 amostras. Pico residente de 381,0 MiB. A região levou 719,39 ms para ser gerada em segundo plano e o passo hídrico medido levou 711 µs com quatro regiões em cache. A medição foi realizada com outra janela do jogo aberta.
+
+## Revisão do traçado pelos vales
+
+O perfil hidráulico v3 refina a drenagem regional na grade de 2 m usada pela malha e pelo colisor. Para cada trecho, o gerador testa corredores laterais e compara a altitude, os ressaltos e o desvio do curso, em coordenadas globais. A rota escolhida usa arestas reais dos triângulos e estações com cotas não crescentes. O ajuste rejeita passagens que exigiriam mais de 5 m de diferença entre a superfície da água e o terreno das estações intermediárias, ou que ficariam suspensas sobre uma depressão. A escavação do leito admite a profundidade do canal além dessa diferença.
+
+O chunk aguarda as regiões hidrográficas vizinhas antes de publicar terreno, colisão e água. Os três usam o mesmo traçado. A grade regional continua governando o escoamento, com os portais abertos apenas quando os dois lados têm conexão utilizável. Cabeceiras começam estreitas. Canais sem saída podem perder vazão em depressões locais, desde que tenham pelo menos 26 m de percurso conectado. A largura e a vazão recuam em direção ao ponto de infiltração.
+
+Uma fração da chuva infiltrada alimenta a recarga subterrânea. O gerador libera parte dessa recarga em nascentes onde a forma do relevo, a área de contribuição e o clima favorecem a saída da água. A chuva rápida e a contribuição das nascentes seguem o fluxo e as perdas do modelo. A vazão subterrânea responde mais devagar à chuva e à estiagem. Em **F1 → Hidrologia**, os pontos claros do mapa indicam nascentes possíveis. O cálculo usa um balanço simplificado por bacia com evaporação e infiltração, atualizado em passos de tempo. A malha da água usa profundidade local, e a corrente desloca a textura em coordenadas globais.
+
+O sistema prioriza canais apoiados no relevo. Em vales sem saída viável na resolução atual, o escoamento de superfície pode desaparecer por infiltração ou permanecer como drenagem sem uma faixa visível de água. A direção das bacias é aproximada na escala regional.
+
+- [Rio recalculado](screenshots/vales_rio.png) · [queda](screenshots/vales_cachoeira.png) · [lago](screenshots/vales_lago.png)
+- [Floresta](screenshots/vales_floresta.png) · [deserto](screenshots/vales_deserto.png) · [transição](screenshots/vales_transicao.png)
+
+A suíte completa `./Testar.ps1 -Grafico` passou em 46,63 s. As regressões incluem cinco seeds, um vale curvo com leito molhado em todas as estações, rejeição de um barranco suspenso, uma nascente durante estiagem curta e a costura entre chunks.
+
+Medição em 01/12/2026 com Godot 4.7.2 Compatibility, Intel UHD OpenGL 3.3, perfil Leve a 720p, raio dois, sombras ativas e seed 28491. Execute `./Medir.ps1 -Perfil Leve -Hidrologia -Capturar`. As câmeras da floresta, do deserto e da transição seguem o mesmo roteiro. As câmeras de rio e cachoeira escolhem trechos do traçado vigente, por isso o enquadramento pode mudar em relação às capturas anteriores.
+
+| Cena | FPS médio anterior → atual | Quadro médio (ms) | p99 (ms) |
+| --- | ---: | ---: | ---: |
+| Floresta | 118,45 → 106,74 | 8,44 → 9,37 | 16,03 → 18,52 |
+| Deserto | 120,16 → 119,83 | 8,32 → 8,34 | 9,71 → 9,75 |
+| Transição | 118,89 → 118,82 | 8,41 → 8,42 | 15,52 → 15,67 |
+| Travessia de 128 m | 116,01 → 119,07 | 8,62 → 8,40 | 16,72 → 11,86 |
+
+O pico residente foi de 380,3 MiB. As 76 amostras da travessia mantiveram colisão. A região de referência foi gerada em 585,36 ms em segundo plano, com 73 trechos registrados, 33 nascentes potenciais, 20 lagos e três quedas. A revisão anterior registrava 417 trechos nessa região. O passo hídrico levou 536 µs com quatro regiões em cache.

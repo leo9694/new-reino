@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Seed = preload("res://core/seeds/world_seed.gd")
 const Settings = preload("res://core/configuration/terrain_settings.gd")
 const Field = preload("res://procedural/terrain/world_field.gd")
 const Direction = preload("res://procedural/hydrology/flow_direction.gd")
@@ -20,11 +21,14 @@ var lake_ids := PackedInt32Array()
 var lake_order: Array[int] = []
 var accumulation := PackedFloat32Array()
 var discharge := PackedFloat32Array()
+var baseflow := PackedFloat32Array()
+var springs: Dictionary[int, float] = {}
 var flow := Direction.new()
 var links: Array[Watersheds.Link] = []
 var lakes: Array[Depressions.Lake] = []
 var reaches: Array[Rivers.Reach] = []
 var by_chunk: Dictionary[Vector2i, Array] = {}
+var portals: Dictionary[Vector2, Rivers.Reach] = {}
 var lake_by_chunk: Dictionary[Vector2i, Array] = {}
 
 
@@ -37,14 +41,15 @@ static func generate(settings: Settings, region_key: Vector2i, resolution: int =
 	region.side = clampi(resolution, 24, 160)
 	region.step_m = float(Watersheds.REGION_METERS) / region.side
 	region.links = watersheds.links(region_key)
-	region._build(field, watersheds.outlet(region_key))
+	region._build(field, watersheds.outlet(region_key), settings.world_seed)
 	region.generation_ms = (Time.get_ticks_usec() - started) / 1000.0
 	return region
 
 
-func _build(field: Field, outlet: Watersheds.Link) -> void:
+func _build(field: Field, outlet: Watersheds.Link, seed_value: int) -> void:
 	var count: int = side * side
 	var runoff := PackedFloat32Array()
+	var groundwater := PackedFloat32Array()
 	var area := PackedFloat32Array()
 	var retained := PackedFloat32Array()
 	var no_loss := PackedFloat32Array()
@@ -56,6 +61,7 @@ func _build(field: Field, outlet: Watersheds.Link) -> void:
 	lake_ids.resize(count)
 	lake_ids.fill(-1)
 	runoff.resize(count)
+	groundwater.resize(count)
 	area.resize(count)
 	area.fill(step_m * step_m)
 	retained.resize(count)
@@ -66,7 +72,9 @@ func _build(field: Field, outlet: Watersheds.Link) -> void:
 		var point: Vector2 = Rivers.position(key, cell, side)
 		heights[cell] = field.height(point.x, point.y)
 		aridity[cell] = field.climate.desert_weight(point.x, point.y)
-		runoff[cell] = Balance.runoff(step_m * step_m, field.climate.humidity(point.x, point.y), aridity[cell])
+		var humidity: float = field.climate.humidity(point.x, point.y)
+		runoff[cell] = Balance.runoff(step_m * step_m, humidity, aridity[cell])
+		groundwater[cell] = Balance.recharge(step_m * step_m, humidity, aridity[cell])
 		retained[cell] = lerpf(0.999, 0.976, aridity[cell])
 		if heights[cell] < heights[lowest]:
 			lowest = cell
@@ -78,7 +86,11 @@ func _build(field: Field, outlet: Watersheds.Link) -> void:
 			runoff[cell] += link.discharge
 			area[cell] += Rivers.MIN_DRAINAGE_M2
 	accumulation = Accumulation.accumulate(flow.order, flow.downstream, area, no_loss)
+	var emergence: PackedFloat32Array = _spring_sources(groundwater, seed_value)
+	baseflow = Accumulation.accumulate(flow.order, flow.downstream, emergence, retained)
 	discharge = Accumulation.accumulate(flow.order, flow.downstream, runoff, retained)
+	for cell: int in range(count):
+		discharge[cell] += baseflow[cell]
 	lakes = Depressions.find(heights, flow, side, step_m, aridity)
 	if outlet == null:
 		var closed: Depressions.Lake = Depressions.terminal(heights, side, step_m, lowest, aridity)
@@ -109,13 +121,42 @@ func _build(field: Field, outlet: Watersheds.Link) -> void:
 				lakes[id].downstream_lake = other
 				break
 			outlet_cell = flow.downstream[outlet_cell]
-	reaches = Rivers.form(key, flow, heights, accumulation, discharge, aridity, side, links, lake_levels)
+	reaches = Rivers.form(key, flow, heights, accumulation, discharge, aridity, side, links, lake_levels, field.height, baseflow)
 	for reach: Rivers.Reach in reaches:
-		var first := Vector2i(((reach.a.min(reach.b) - Vector2.ONE * 17.0) / Rivers.CHUNK_SIZE).floor())
-		var last := Vector2i(((reach.a.max(reach.b) + Vector2.ONE * 17.0) / Rivers.CHUNK_SIZE).floor())
+		if reach.link != null:
+			portals[reach.link.point] = reach
+		var first := Vector2i(((reach.a.min(reach.b) - Vector2.ONE * 23.0) / Rivers.CHUNK_SIZE).floor())
+		var last := Vector2i(((reach.a.max(reach.b) + Vector2.ONE * 23.0) / Rivers.CHUNK_SIZE).floor())
 		for z: int in range(first.y, last.y + 1):
 			for x: int in range(first.x, last.x + 1):
 				var chunk := Vector2i(x, z)
 				if not by_chunk.has(chunk):
 					by_chunk[chunk] = []
 				by_chunk[chunk].append(reach)
+
+
+
+func _spring_sources(groundwater: PackedFloat32Array, seed_value: int) -> PackedFloat32Array:
+	var sources := PackedFloat32Array()
+	sources.resize(groundwater.size())
+	for i: int in range(flow.order.size() - 1, -1, -1):
+		var cell: int = flow.order[i]
+		var target: int = flow.downstream[cell]
+		if groundwater[cell] > 0.0014 and accumulation[cell] >= 3200.0 and aridity[cell] < 0.83:
+			@warning_ignore("integer_division")
+			var coordinate := Vector2i(cell % side, cell / side) + key * side
+			var selection: int = Seed.derive(seed_value, "spring", coordinate, Seed.HYDROLOGY_CHANNEL_VERSION)
+			if selection % 11 == 0:
+				var neighbors: PackedInt32Array = Direction._neighbors(cell, side)
+				var surrounding: float = 0.0
+				for neighbor: int in neighbors:
+					surrounding += heights[neighbor]
+				var concavity: float = surrounding / neighbors.size() - heights[cell]
+				if concavity > 0.055:
+					var released: float = groundwater[cell] * lerpf(0.57, 0.17, aridity[cell])
+					groundwater[cell] -= released
+					sources[cell] = released
+					springs[cell] = released
+		if target >= 0:
+			groundwater[target] += groundwater[cell] * lerpf(0.997, 0.976, aridity[cell])
+	return sources

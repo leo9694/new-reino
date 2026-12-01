@@ -90,10 +90,10 @@ func refresh(point: Vector2, world_seed: int) -> void:
 	var patch: Riverbed = hydrology.patch_for_chunk(chunk)
 	if patch != null:
 		reach = patch.channel(point.x, point.y, region.heights[cell])
-	var flow_rate: float = region.discharge[cell] * hydrology.weather()
+	var flow_rate: float = (region.discharge[cell] - region.baseflow[cell]) * hydrology.weather() + region.baseflow[cell] * hydrology.groundwater
 	var state: String = "sem canal neste ponto"
 	if reach != null and reach.margin > -1.0:
-		state = "água corrente" if Balance.channel_wet(reach.discharge, reach.aridity, hydrology.weather(), hydrology.evaporation) else "leito seco"
+		state = "água corrente" if Balance.channel_wet(reach.discharge, reach.aridity, hydrology.weather(), hydrology.evaporation, reach.baseflow, hydrology.groundwater) else "leito seco"
 		if reach.kind == 1:
 			state = "bacia lacustre"
 	var text := "Seed %d · Bacia %s · %s
@@ -134,6 +134,8 @@ func _paint_map(region: Region) -> void:
 		var color: Color = base.lerp(ink, amount)
 		if region.lake_levels[at] > -INF:
 			color = Color("#43a2ba")
+		if region.springs.has(at):
+			color = Color("#d0eac1")
 		image.set_pixelv(pixel, color)
 	_map.texture = ImageTexture.create_from_image(image)
 
@@ -197,7 +199,9 @@ func _search_region() -> void:
 				destination = point
 	else:
 		for reach: Rivers.Reach in region.reaches:
-			var wet: bool = Balance.channel_wet(reach.discharge, reach.aridity, hydrology.weather(), hydrology.evaporation)
+			if not reach.renderable:
+				continue
+			var wet: bool = Balance.channel_wet(reach.discharge, reach.aridity, hydrology.weather(), hydrology.evaporation, reach.baseflow, hydrology.groundwater)
 			if (_wanted == 2 and not (wet and reach.falls)) or (_wanted == 3 and wet) or (_wanted == 0 and not wet):
 				continue
 			var point: Vector2 = reach.a.lerp(reach.b, 0.5)

@@ -1,5 +1,6 @@
 extends SceneTree
 
+const ChannelTrace = preload("res://procedural/hydrology/channel_trace.gd")
 const Grid = preload("res://procedural/geometry/height_grid.gd")
 const HeightField = preload("res://procedural/terrain/height_field.gd")
 const WaterMesh = preload("res://procedural/hydrology/water_mesh_generator.gd")
@@ -37,7 +38,8 @@ func _initialize() -> void:
 		var key := Vector2i(i - 2, 1 - i)
 		var region: Region = Region.generate(settings, key, 48)
 		var same: Region = Region.generate(settings, key, 48)
-		check(region.flow.routed == same.flow.routed and region.discharge == same.discharge, "seed recria fluxo e vazão")
+		check(region.flow.routed == same.flow.routed and region.discharge == same.discharge
+				and region.baseflow == same.baseflow and region.springs == same.springs, "seed recria fluxo, vazão e nascentes")
 		check(region.flow.order.size() == region.heights.size() and region.accumulation[region.flow.order[0]] >= 1048575.0,
 				"água acumulada em toda a região")
 		var seen := PackedByteArray()
@@ -51,6 +53,10 @@ func _initialize() -> void:
 			check(reach.stage_a >= reach.level_at(0.25) and reach.level_at(0.25) >= reach.level_at(0.75)
 					and reach.level_at(0.75) >= reach.stage_b and reach.a != reach.b and reach.depth > 0.0,
 					"geometria e quedas não sobem")
+			if reach.renderable:
+				_check_stations(reach)
+		for cell: int in region.flow.order:
+			check(region.baseflow[cell] >= 0.0 and region.baseflow[cell] <= region.discharge[cell], "recarga é parte da vazão")
 		total += region.reaches.size()
 		for link: Watersheds.Link in region.links:
 			if link.source != key:
@@ -71,6 +77,7 @@ func _initialize() -> void:
 	_check_water_seam()
 	_check_shore_cut()
 	_check_channel_profile()
+	_check_local_valley()
 	print("Hidrologia: %d seeds, %d falhas." % [seeds.size(), failures])
 	quit(1 if failures > 0 else 0)
 
@@ -211,6 +218,53 @@ func _check_channel_profile() -> void:
 	var downstream: Rivers.Reach = reaches[0]
 	check(upstream.stage_a < heights[0] and downstream.stage_a == upstream.stage_b
 			and downstream.stage_a >= downstream.stage_b, "ressalto é escavado sem elevar o rio a montante")
+
+
+func _check_stations(reach: Rivers.Reach) -> void:
+	check(reach.stations.size() >= 2 and reach.stations.size() == reach.stages.size(), "traçado e perfil de estação completos")
+	for i: int in range(1, reach.stations.size()):
+		var delta := Vector2i((reach.stations[i] - reach.stations[i - 1]) / ChannelTrace.STEP)
+		check(delta in ChannelTrace.EDGES and reach.stages[i] <= reach.stages[i - 1],
+				"cada passo segue uma aresta do terreno sem subida")
+
+
+func _check_local_valley() -> void:
+	var valley := func(x: float, z: float) -> float:
+		var floor: float = 9.0 - 0.15 * x
+		var turn: float = 4.0 * sin(PI * x / 16.0)
+		return floor + absf(z - turn) * 0.67
+	var tracer := ChannelTrace.new(valley)
+	var path: Array = tracer.trace(Vector2.ZERO, Vector2(16.0, 0.0), 8.83, 6.43)
+	check(not path.is_empty(), "traçado encontra o fundo curvo do vale")
+	if path.is_empty():
+		return
+	var reach := Rivers.Reach.new()
+	reach.a = Vector2.ZERO
+	reach.b = Vector2(16.0, 0.0)
+	reach.stations = path[0]
+	reach.stages = path[1]
+	reach.discharge = 0.10
+	reach.width = 5.5
+	reach.depth = 0.52
+	_check_stations(reach)
+	var deviated: bool = false
+	var region := Region.new()
+	region.by_chunk[Vector2i.ZERO] = [reach]
+	var patch := Riverbed.new()
+	patch.add(region, Vector2i.ZERO)
+	for station: Vector2 in reach.stations:
+		deviated = deviated or station.y > 1.5
+		var soil: float = valley.call(station.x, station.y)
+		var sampled: Riverbed.Surface = patch.river_at(station.x, station.y)
+		var bed: float = patch.carve(station.x, station.y, soil)
+		check(sampled != null and sampled.level - bed >= 0.43, "centro molhado em todas as estações do mesmo leito")
+	check(deviated, "canal percorre a curva do vale")
+	var ravine := func(x: float, _z: float) -> float:
+		return 6.0 if x > 0.0 and x < 16.0 else 10.0
+	var unsupported := ChannelTrace.new(ravine)
+	check(unsupported.trace(Vector2.ZERO, Vector2(16.0, 0.0), 9.8, 9.2).is_empty(),
+			"rejeita água suspensa sobre o barranco")
+	check(Balance.channel_wet(0.010, 0.0, 0.05, 1.0, 0.009, 0.80), "nascente sustenta vazão durante estiagem curta")
 
 
 func _check_cache() -> void:

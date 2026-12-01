@@ -53,7 +53,7 @@ var _heading := Vector2i.ZERO
 var _topology: PackedInt32Array
 var _material: StandardMaterial3D
 var _water_material: ShaderMaterial
-var _water_look := Vector2(-1.0, -1.0)
+var _water_look := Vector3(-1.0, -1.0, -1.0)
 var _lake_clock: float = -1.0
 var _water_flags := Vector3i(-1, -1, -1)
 var _job: Job
@@ -217,11 +217,12 @@ func _sync_water_material() -> void:
 		_lake_clock = hydrology.simulated_s
 		for chunk: Chunk in chunks.values():
 			chunk.update_lakes()
-	var weather := Vector2(hydrology.weather(), hydrology.evaporation)
+	var weather := Vector3(hydrology.weather(), hydrology.evaporation, hydrology.groundwater)
 	if weather != _water_look:
 		_water_look = weather
 		_water_material.set_shader_parameter(&"weather", weather.x)
 		_water_material.set_shader_parameter(&"losses", weather.y)
+		_water_material.set_shader_parameter(&"groundwater", weather.z)
 	var flags := Vector3i(int(hydrology.visible), int(hydrology.falls_visible), int(not hydrology.compare_material))
 	if flags != _water_flags:
 		_water_flags = flags
