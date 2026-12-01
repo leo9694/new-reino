@@ -1,6 +1,8 @@
 extends VBoxContainer
 ## An isolated experiment around the player. It does not publish into the world.
 
+signal travel_requested(point: Vector2, water_depth: float)
+
 const Catalog = preload("res://procedural/flora/flora_catalog.gd")
 const Genome = preload("res://procedural/flora/plant_genome.gd")
 const Habitat = preload("res://procedural/flora/habitat_suitability.gd")
@@ -25,6 +27,7 @@ var _biomes: OptionButton
 var _families: OptionButton
 var _rarities: OptionButton
 var _species: OptionButton
+var _travel: Button
 var _info: Label
 var _status: Label
 var _last_frame: float
@@ -44,6 +47,8 @@ func _ready() -> void:
 		filter.item_selected.connect(_filter)
 	_species = _select(self, [])
 	_species.item_selected.connect(func(_index: int) -> void: _inspect())
+	_travel = _button(self, "Ir até a espécie selecionada", _travel_to_species)
+	_travel.disabled = true
 	_info = Label.new()
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_info)
@@ -73,11 +78,12 @@ func _select(parent: Container, entries: Array) -> OptionButton:
 	return picker
 
 
-func _button(parent: Container, label: String, action: Callable) -> void:
+func _button(parent: Container, label: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = label
 	button.pressed.connect(action)
 	parent.add_child(button)
+	return button
 
 
 func _process(delta: float) -> void:
@@ -109,6 +115,7 @@ func _process(delta: float) -> void:
 
 func _reset() -> void:
 	_capture_requested = true
+	_travel.disabled = true
 	_status.text = "Aguardando amostra hidrológica da área…"
 
 
@@ -157,7 +164,40 @@ func _filter(_index: int) -> void:
 	_inspect()
 
 
+func _population_target() -> Vector2:
+	if _plot == null or _capture_requested or _species.selected < 0:
+		return Vector2.INF
+	var genome: Genome = _catalog.species[_species.get_selected_id()]
+	var keys: Array[Vector2i] = _plot.cells.keys()
+	keys.sort()
+	var nearest: Vector2 = Vector2.INF
+	var best: float = INF
+	for key: Vector2i in keys:
+		var cell: Population.Cell = _plot.cells[key]
+		var cohort: Population.Cohort = cell.residents.get(genome.id)
+		if cohort == null or cohort.count() <= 0.12:
+			continue
+		var point: Vector2 = Soil.center(key)
+		var gap: float = position_global.distance_squared_to(point)
+		if gap < best:
+			best = gap
+			nearest = point
+	return nearest
+
+
+func _travel_to_species() -> void:
+	var point: Vector2 = _population_target()
+	if not point.is_finite():
+		return
+	var key := Vector2i((point / Soil.CELL_METERS).floor())
+	var cell: Population.Cell = _plot.cells[key]
+	travel_requested.emit(point, cell.soil.depth_m if cell.soil.inundated else 0.0)
+
+
 func _inspect() -> void:
+	_travel.disabled = not _population_target().is_finite()
+	_travel.tooltip_text = ("A espécie está ausente na área amostrada." if _travel.disabled
+			else "Mover ao centro da célula mais próxima com uma população simulada desta espécie.")
 	if _plot != null:
 		var soil: Soil = _plot.cells[_center].soil
 		var diversity: Dictionary[int, bool] = {}

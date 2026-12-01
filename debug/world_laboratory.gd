@@ -9,6 +9,7 @@ signal composition_requested(scale_variation: float, clustering: float)
 signal region_requested(region: Climate.Region)
 signal edges_requested(enabled: bool)
 signal water_travel_requested(point: Vector2)
+signal flora_travel_requested(point: Vector2, water_depth: float)
 
 const Art = preload("res://core/configuration/art_settings.gd")
 const Options = preload("res://core/configuration/visual_settings.gd")
@@ -115,6 +116,7 @@ func _ready() -> void:
 	_flora_tab = tabs.get_tab_count()
 	_flora_lab = FloraLaboratory.new()
 	_flora_lab.stream = stream
+	_flora_lab.travel_requested.connect(flora_travel_requested.emit)
 	_tab(tabs, "Flora").add_child(_flora_lab)
 	_body = base
 	tabs.tab_changed.connect(func(index: int) -> void:

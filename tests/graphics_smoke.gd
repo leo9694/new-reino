@@ -210,6 +210,27 @@ func _run() -> void:
 		await process_frame
 		await process_frame
 		check(flora._plot.day == 1, "relógio do experimento avança um dia")
+		var before: Vector2 = _demo.global_flat()
+		var visited: bool
+		var absent: bool
+		for index: int in range(flora._species.item_count):
+			flora._species.select(index)
+			flora._species.item_selected.emit(index)
+			var target: Vector2 = flora._population_target()
+			if not absent and not target.is_finite():
+				check(flora._travel.disabled, "espécie ausente desativa viagem")
+				flora._travel.pressed.emit()
+				check(_demo.global_flat().is_equal_approx(before), "espécie ausente mantém posição")
+				absent = true
+			if not visited and target.is_finite() and before.distance_to(target) > 1.0:
+				check(not flora._travel.disabled and flora._travel.is_visible_in_tree(), "espécie presente permite viagem")
+				_press("Ir até a espécie selecionada")
+				check(_demo.global_flat().is_equal_approx(target), "viagem chega à célula da espécie")
+				before = target
+				visited = true
+			if visited and absent:
+				break
+		check(visited and absent, "cobertura de espécies presentes e ausentes")
 	tabs.current_tab = 1
 	var profile: OptionButton = _demo.laboratory.find_children("*", "OptionButton", true, false).front()
 	profile.select(Options.Profile.ULTRA)

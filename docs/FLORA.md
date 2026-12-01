@@ -1,6 +1,6 @@
 # Procedural Flora Engine
 
-Primeira entrega dos marcos A e B. Na seed atual, abra **F1 → Flora** para consultar o catálogo por bioma, família e raridade. O laboratório amostra uma área de 3 × 3 células perto do jogador. **Rodar** ativa o relógio do experimento. Os botões avançam um dia, um mês de 30 dias ou um ano de 365 dias. Selecione seca ou chuva intensa para ver o efeito sobre o solo, a população e a biomassa. Restaurar cria uma nova amostra local.
+Primeira entrega dos marcos A e B. Na seed atual, abra **F1 → Flora** para consultar o catálogo por bioma, família e raridade. O laboratório amostra uma área de 3 × 3 células perto do jogador. **Rodar** ativa o relógio do experimento. Os botões avançam um dia, um mês de 30 dias ou um ano de 365 dias. Selecione seca ou chuva intensa para ver o efeito sobre o solo, a população e a biomassa. Restaurar cria uma nova amostra local. **Ir até a espécie selecionada** move o explorador para o centro da célula mais próxima onde exista uma população simulada da espécie. Quando a espécie está ausente na amostra, o botão fica desativado.
 
 ## Modelo
 

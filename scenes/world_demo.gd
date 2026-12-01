@@ -45,6 +45,7 @@ func _ready() -> void:
 	laboratory.region_requested.connect(locate_region)
 	laboratory.edges_requested.connect(stream.set_edges)
 	laboratory.water_travel_requested.connect(locate_water)
+	laboratory.flora_travel_requested.connect(locate_flora)
 	laboratory.sync_fields(settings)
 	explorer.ground_available = stream.ready_to_walk
 	if DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--benchmark"):
@@ -166,6 +167,16 @@ func global_flat() -> Vector2:
 
 func locate_region(region: Climate.Region) -> void:
 	travel_to(stream.field.climate.locate(region, stream.center))
+	_face_landscape()
+
+
+func locate_flora(point: Vector2, water_depth: float) -> void:
+	if water_depth > 0.0 and not explorer.flying:
+		toggle_flight()
+	var key := Vector2i((point / Job.SIZE).floor())
+	var altitude: float = water_depth + 4.0 if water_depth > 0.0 else (2.0 if explorer.flying else 0.0)
+	travel_to(key, point - Vector2(key) * Job.SIZE, altitude)
+	laboratory.world_changed(point)
 	_face_landscape()
 
 
