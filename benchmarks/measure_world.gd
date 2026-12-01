@@ -9,6 +9,7 @@ const Scatter = preload("res://procedural/biomes/scatter.gd")
 const Depressions = preload("res://procedural/hydrology/depression_lakes.gd")
 const HydroRegion = preload("res://procedural/hydrology/hydro_region.gd")
 const Watersheds = preload("res://procedural/hydrology/watershed_generator.gd")
+const Riverbed = preload("res://procedural/hydrology/riverbed_carving.gd")
 const Rivers = preload("res://procedural/hydrology/river_network.gd")
 const ChunkNature = preload("res://rendering/chunk_nature.gd")
 const Job = preload("res://world/chunk_job.gd")
@@ -572,6 +573,8 @@ func _measure_water(forest: Vector2i) -> bool:
 		_demo.stream.hydrology.visible = false
 		await _measure("agua_oculta", 4.0)
 		_demo.stream.hydrology.visible = true
+		if _capture and not await _capture_column(chosen):
+			return false
 	if fall != null and not await _water_view(fall, "cachoeira"):
 		return false
 	var lake: Depressions.Lake
@@ -583,9 +586,56 @@ func _measure_water(forest: Vector2i) -> bool:
 			distance = point.distance_squared_to(home) - candidate.area_m2
 	if lake != null:
 		var aim: Vector2 = Rivers.position(region.key, lake.cells[lake.cells.size() >> 1], region.side)
-		if not await _feature_view(aim, aim + Vector2(18.0, 13.0), lake.level, "lago"):
+		var lake_height: float = lake.level - 0.18 - lake.level_drop()
+		if not await _feature_view(aim, aim + Vector2(18.0, 13.0), lake_height, "lago"):
+			return false
+		if _capture and not await _capture_submerged(region, lake, lake_height):
 			return false
 	return true
+
+
+func _capture_submerged(region: HydroRegion, lake: Depressions.Lake, height: float) -> bool:
+	var deepest: int = lake.cells[0]
+	for cell: int in lake.cells:
+		if region.heights[cell] < region.heights[deepest]:
+			deepest = cell
+	if height - region.heights[deepest] < 0.65:
+		return true
+	var eye: Vector2 = Rivers.position(region.key, deepest, region.side)
+	var key := Vector2i((eye / Job.SIZE).floor())
+	_demo.travel_to(key, eye - Vector2(key) * Job.SIZE)
+	if not await _settle():
+		return false
+	var camera: Camera3D = _demo.explorer.camera
+	camera.global_position.y = height - 0.48
+	camera.look_at(camera.global_position + Vector3(0.5, 0.12, -1.0))
+	await create_timer(0.25).timeout
+	if _demo.stream.camera_water_depth(camera.global_position) < 0.10:
+		printerr("A câmera de teste não entrou no volume do lago.")
+		quit(1)
+		return false
+	return await _snapshot("volume_submerso")
+
+
+func _capture_column(reach: Rivers.Reach) -> bool:
+	@warning_ignore("integer_division")
+	var station: int = reach.stations.size() / 2
+	var target: Vector2 = reach.stations[station]
+	var forward: Vector2 = (reach.b - reach.a).normalized()
+	var eye: Vector2 = target + forward.orthogonal() * (reach.width * 0.46 + 1.65) - forward * 2.1
+	var key := Vector2i((eye / Job.SIZE).floor())
+	_demo.travel_to(key, eye - Vector2(key) * Job.SIZE, 0.6)
+	if not await _settle():
+		return false
+	var patch: Riverbed = _demo.stream.hydrology.patch_for_chunk(key)
+	var soil: float = _demo.stream.field.height(eye.x, eye.y)
+	var bank: float = patch.carve(eye.x, eye.y, soil) if patch != null else soil
+	var camera: Camera3D = _demo.explorer.camera
+	var height: float = reach.stages[station]
+	var relative: Vector2 = target - Vector2(_demo.stream.anchor) * Job.SIZE
+	camera.global_position.y = maxf(bank + 0.58, height + 0.56)
+	camera.look_at(Vector3(relative.x + forward.x * 3.0, height + 0.04, relative.y + forward.y * 3.0))
+	return await _snapshot("volume_margem")
 
 
 func _water_view(reach: Rivers.Reach, caption: String) -> bool:
@@ -604,9 +654,11 @@ func _feature_view(aim: Vector2, eye: Vector2, height: float, caption: String) -
 	if not await _settle():
 		return false
 	var relative: Vector2 = aim - Vector2(_demo.stream.anchor) * Job.SIZE
-	_demo.explorer.camera.look_at(Vector3(relative.x, height, relative.y))
+	var camera: Camera3D = _demo.explorer.camera
+	camera.global_position.y = maxf(camera.global_position.y, height + 1.5)
+	camera.look_at(Vector3(relative.x, height, relative.y))
 	await create_timer(0.35).timeout
-	if _capture and not await _snapshot("vales_" + caption):
+	if _capture and not await _snapshot("volume_" + caption):
 		return false
 	await _measure(caption, 4.0)
 	return true
@@ -614,7 +666,7 @@ func _feature_view(aim: Vector2, eye: Vector2, height: float, caption: String) -
 
 func _capture_prefix() -> String:
 	if _hydrology:
-		return "vales_"
+		return "volume_"
 	if _biome_detail:
 		return "biomas_"
 	if _sky:

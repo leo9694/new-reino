@@ -41,6 +41,7 @@ class Surface:
 	var aridity: float
 	var kind: int # Channel, lake, falling channel.
 	var lake: Depressions.Lake
+	var lake_footprint: float
 
 
 var _spans: Dictionary[Vector2i, Array] = {}
@@ -140,7 +141,7 @@ func carve(x: float, z: float, original: float) -> float:
 func channel(x: float, z: float, ground: float) -> Surface:
 	var river: Surface = river_at(x, z)
 	var lake: Surface = lake_at(x, z, ground)
-	return lake if lake != null and lake.margin > 0.0 and (river == null or lake.level > river.level) else river
+	return lake if lake != null and lake.margin > 0.0 and lake.lake_footprint > 0.0 and (river == null or lake.level > river.level) else river
 
 
 func river_at(x: float, z: float) -> Surface:
@@ -197,11 +198,11 @@ func lake_at(x: float, z: float, ground: float) -> Surface:
 	if region == null or region.lakes.is_empty():
 		return null
 	var pos: Vector2 = (point - Vector2(region.key) * Watersheds.REGION_METERS) / region.step_m
-	var base := Vector2i((pos - Vector2(0.5, 0.5)).floor())
-	var best_distance: float = 0.82 * 0.82
+	var base := Vector2i((pos - Vector2(0.5, 0.5)).round())
+	var best_distance: float = 1.39 * 1.39
 	var cell: int = -1
-	for dz: int in range(2):
-		for dx: int in range(2):
+	for dz: int in range(-1, 2):
+		for dx: int in range(-1, 2):
 			var sample: Vector2i = base + Vector2i(dx, dz)
 			if sample.x < 0 or sample.y < 0 or sample.x >= region.side or sample.y >= region.side:
 				continue
@@ -222,4 +223,5 @@ func lake_at(x: float, z: float, ground: float) -> Surface:
 	surface.aridity = region.lakes[region.lake_ids[cell]].aridity
 	surface.kind = 1
 	surface.lake = region.lakes[region.lake_ids[cell]]
+	surface.lake_footprint = (1.01 - sqrt(best_distance)) * region.step_m
 	return surface

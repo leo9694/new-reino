@@ -90,10 +90,10 @@ func refresh(point: Vector2, world_seed: int) -> void:
 	var patch: Riverbed = hydrology.patch_for_chunk(chunk)
 	if patch != null:
 		reach = patch.channel(point.x, point.y, region.heights[cell])
-	var flow_rate: float = (region.discharge[cell] - region.baseflow[cell]) * hydrology.weather() + region.baseflow[cell] * hydrology.groundwater
+	var flow_rate: float = (region.discharge[cell] - region.baseflow[cell]) * hydrology.runoff + region.baseflow[cell] * hydrology.groundwater
 	var state: String = "sem canal neste ponto"
 	if reach != null and reach.margin > -1.0:
-		state = "água corrente" if Balance.channel_wet(reach.discharge, reach.aridity, hydrology.weather(), hydrology.evaporation, reach.baseflow, hydrology.groundwater) else "leito seco"
+		state = "água corrente" if Balance.channel_wet(reach.discharge, reach.aridity, hydrology.runoff, hydrology.evaporation, reach.baseflow, hydrology.groundwater) else "leito seco"
 		if reach.kind == 1:
 			state = "bacia lacustre"
 	var text := "Seed %d · Bacia %s · %s
@@ -101,16 +101,19 @@ D8 (%.1f, %.1f) · Área %.0f m² · Vazão %.3f m³/s
 " % [
 		_seed, str(key), state, direction.x, direction.y, region.accumulation[cell], flow_rate]
 	if reach != null:
+		var depth: float = maxf(0.0, reach.depth - reach.lake.level_drop()) if reach.lake != null else Balance.channel_depth(
+				reach.depth, reach.discharge, reach.aridity, hydrology.runoff, hydrology.evaporation,
+				reach.baseflow, hydrology.groundwater)
 		text += "Velocidade %.2f m/s · Profundidade %.2f m
-" % [reach.flow.length(), reach.depth]
+" % [reach.flow.length(), depth]
 	var lake_id: int = region.lake_ids[cell]
 	if lake_id >= 0:
 		var lake: Depressions.Lake = region.lakes[lake_id]
 		text += "Lago %.0f / %.0f m³ · Nível %.1f m · Evap. %.3f · Infiltr. %.3f m³/s
 " % [
 			lake.volume_m3, lake.capacity_m3, lake.level - lake.level_drop(), lake.evaporation_m3s, lake.infiltration_m3s]
-	_stats.text = text + "Chuva ×%.2f · Evap. ×%.2f · %d regiões · %.1f ms" % [
-		hydrology.weather(), hydrology.evaporation, hydrology.cache.count(), region.generation_ms]
+	_stats.text = text + "Chuva ×%.2f · Escoamento ×%.2f · Evap. ×%.2f · %d regiões · %.1f ms" % [
+		hydrology.weather(), hydrology.runoff, hydrology.evaporation, hydrology.cache.count(), region.generation_ms]
 	if _last_region != region or _last_mode != _map_modes.selected:
 		_last_region = region
 		_last_mode = _map_modes.selected
@@ -201,7 +204,7 @@ func _search_region() -> void:
 		for reach: Rivers.Reach in region.reaches:
 			if not reach.renderable:
 				continue
-			var wet: bool = Balance.channel_wet(reach.discharge, reach.aridity, hydrology.weather(), hydrology.evaporation, reach.baseflow, hydrology.groundwater)
+			var wet: bool = Balance.channel_wet(reach.discharge, reach.aridity, hydrology.runoff, hydrology.evaporation, reach.baseflow, hydrology.groundwater)
 			if (_wanted == 2 and not (wet and reach.falls)) or (_wanted == 3 and wet) or (_wanted == 0 and not wet):
 				continue
 			var point: Vector2 = reach.a.lerp(reach.b, 0.5)

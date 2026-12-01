@@ -9,6 +9,7 @@ const Region = preload("res://procedural/hydrology/hydro_region.gd")
 const Rivers = preload("res://procedural/hydrology/river_network.gd")
 const Watersheds = preload("res://procedural/hydrology/watershed_generator.gd")
 const Cache = preload("res://procedural/hydrology/hydrology_cache.gd")
+const Hydrology = preload("res://procedural/hydrology/hydrology_manager.gd")
 const Balance = preload("res://procedural/hydrology/water_balance.gd")
 const Direction = preload("res://procedural/hydrology/flow_direction.gd")
 const Depressions = preload("res://procedural/hydrology/depression_lakes.gd")
@@ -78,6 +79,8 @@ func _initialize() -> void:
 	_check_shore_cut()
 	_check_channel_profile()
 	_check_local_valley()
+	_check_water_column()
+	_check_confluence_partition()
 	print("Hidrologia: %d seeds, %d falhas." % [seeds.size(), failures])
 	quit(1 if failures > 0 else 0)
 
@@ -265,6 +268,92 @@ func _check_local_valley() -> void:
 	check(unsupported.trace(Vector2.ZERO, Vector2(16.0, 0.0), 9.8, 9.2).is_empty(),
 			"rejeita água suspensa sobre o barranco")
 	check(Balance.channel_wet(0.010, 0.0, 0.05, 1.0, 0.009, 0.80), "nascente sustenta vazão durante estiagem curta")
+
+
+func _check_water_column() -> void:
+	var grid := Grid.new(TestValley.new(), Vector2.ZERO, 32, 2.0, Grid.create_indices(32), true)
+	var volume := WaterMesh.new(grid, Riverbed.new(), Vector2.ZERO, 32)
+	var a := WaterMesh.Sample.new()
+	a.position = Vector3(2.0, 5.0, 2.0)
+	a.ground = 4.0
+	var b := WaterMesh.Sample.new()
+	b.position = Vector3(6.0, 5.0, 2.0)
+	b.ground = 4.35
+	var c := WaterMesh.Sample.new()
+	c.position = Vector3(2.0, 5.0, 5.0)
+	c.ground = 4.75
+	c.margin = 1.0
+	a.pigment = Color(0.02, 0.52, 0.10, 0.35)
+	b.pigment = a.pigment
+	c.pigment = a.pigment
+	volume._polygon([a, b, c], -1)
+	check(is_equal_approx(volume.maximum_volume_m3, 3.8), "integra profundidade em metros cúbicos")
+	check(volume.vertices.size() == 9 and volume.normals.size() == 9 and volume.columns.size() == 27,
+			"a lateral molhada fecha a coluna até o leito")
+	var bottom: int = 0
+	for i: int in range(volume.vertices.size()):
+		if volume.columns[i * 3 + 1] > 0.5:
+			bottom += 1
+			check(volume.vertices[i].y < 4.36, "a face lateral termina junto ao fundo")
+	check(bottom == 3 and volume.mesh() != null, "a malha carrega a espessura da água")
+	var probe: WaterMesh.Volume = volume.volume()
+	probe.ranges[34] = volume.vertices.size()
+	check(probe.depth_at(Vector3(2.5, 4.5, 2.5), 1.0, 1.0, 1.0) > 0.38,
+			"câmera abaixo da superfície e acima do leito entra no volume")
+	check(probe.depth_at(Vector3(2.5, 3.95, 2.5), 1.0, 1.0, 1.0) == 0.0
+			and probe.depth_at(Vector3(2.5, 5.1, 2.5), 1.0, 1.0, 1.0) == 0.0
+			and probe.depth_at(Vector3(2.5, 4.5, 2.5), 0.0, 0.0, 1.0) == 0.0,
+			"fora da coluna e no leito seco a câmera fica fora da água")
+	check(WaterMesh._on_chunk_edge(Vector3(64, 9, 10), Vector3(64, 7, 15)), "a costura não cria uma parede interna")
+	var low: float = Balance.channel_depth(0.9, 0.18, 0.2, 0.42, 1.0)
+	var full: float = Balance.channel_depth(0.9, 0.18, 0.2, 2.0, 1.0)
+	check(low > 0.0 and low < full and is_equal_approx(full, 0.9), "nível do rio acompanha a vazão dentro da capacidade")
+	check(Balance.channel_depth(0.9, 0.18, 0.2, 0.0, 1.0) == 0.0, "canal seca sem suprimento")
+	var simulation := Hydrology.new()
+	simulation.configure(Settings.new())
+	var initial: float = simulation.runoff
+	simulation.precipitation = 2.0
+	simulation.update(1.0)
+	var first: float = simulation.runoff
+	check(initial < first and first < simulation.weather(), "a resposta à chuva é gradual")
+	simulation.paused = true
+	simulation.update(3.0)
+	check(simulation.runoff == first, "pausa mantém a vazão de superfície")
+
+
+func _check_confluence_partition() -> void:
+	var lake: Array[WaterMesh.Sample] = []
+	var river: Array[WaterMesh.Sample] = []
+	var points: Array[Vector2] = [Vector2(0, 0), Vector2(4, 0), Vector2(0, 3)]
+	for i: int in range(points.size()):
+		var point: Vector2 = points[i]
+		var basin := WaterMesh.Sample.new()
+		basin.position = Vector3(point.x, 4, point.y)
+		basin.margin = [-0.8, 1.2, 0.5][i]
+		basin.ground = [3.1, 3.8, 4.2][i]
+		lake.append(basin)
+		var channel := WaterMesh.Sample.new()
+		channel.position = Vector3(point.x, 5, point.y)
+		channel.margin = 1.0
+		channel.ground = basin.ground
+		river.append(channel)
+	var bounds: Array[WaterMesh.Sample] = WaterMesh._clip(lake, true)
+	var flooded_lake: Array[WaterMesh.Sample] = WaterMesh._clip(bounds, false)
+	var candidates: Array[Array] = [river]
+	var remainder: Array[Array] = WaterMesh._exclude_basin(candidates, lake)
+	var lake_area: float = _projected_area(flooded_lake)
+	var river_area: float = 0.0
+	for part: Array[WaterMesh.Sample] in remainder:
+		river_area += _projected_area(part)
+	check(lake_area > 0.0 and river_area > 0.0 and is_equal_approx(lake_area + river_area, 6.0),
+			"a confluência divide a mesma área sem sobrepor duas superfícies")
+
+
+static func _projected_area(polygon: Array[WaterMesh.Sample]) -> float:
+	var area: float = 0.0
+	for i: int in range(1, polygon.size() - 1):
+		area += (polygon[i + 1].position - polygon[0].position).cross(polygon[i].position - polygon[0].position).y * 0.5
+	return area
 
 
 func _check_cache() -> void:

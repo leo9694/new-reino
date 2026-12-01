@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, specular_disabled;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, specular_disabled;
 
 uniform sampler2D pattern : filter_linear_mipmap, repeat_enable;
 uniform float weather = 1.0;
@@ -10,30 +10,36 @@ instance uniform vec4 lake_drop_a;
 instance uniform vec4 lake_drop_b;
 instance uniform vec4 lake_drop_c;
 uniform bool show_water = true;
+uniform bool camera_submerged = false;
 uniform bool show_falls = true;
 uniform bool painted = true;
-uniform vec3 shallow_water : source_color = vec3(0.26, 0.65, 0.60);
-uniform vec3 river_water : source_color = vec3(0.18, 0.47, 0.62);
-uniform vec3 lake_water : source_color = vec3(0.20, 0.52, 0.67);
-uniform vec3 deep_water : source_color = vec3(0.09, 0.27, 0.51);
-uniform vec3 foam : source_color = vec3(0.90, 0.96, 0.90);
+uniform vec3 shallow_water : source_color = vec3(0.26, 0.62, 0.55);
+uniform vec3 river_water : source_color = vec3(0.16, 0.47, 0.58);
+uniform vec3 lake_water : source_color = vec3(0.20, 0.49, 0.64);
+uniform vec3 deep_water : source_color = vec3(0.055, 0.22, 0.40);
+uniform vec3 sky_reflection : source_color = vec3(0.59, 0.76, 0.87);
+uniform vec3 foam : source_color = vec3(0.87, 0.94, 0.89);
 
 varying vec3 world_point;
 varying vec2 current;
 varying vec4 water_data;
-varying float drop;
-varying float bed_depth;
+varying float wet_depth;
+varying float column_fraction;
 varying flat float lake_mask;
+varying flat float wall_mask;
 
 void vertex() {
 	world_point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_point.xz += world_offset;
 	current = UV;
-	bed_depth = UV2.y;
 	water_data = COLOR;
 	int slot = int(round(UV2.x)) - 1;
 	lake_mask = slot >= 0 ? 1.0 : 0.0;
-	drop = 0.0;
+	wall_mask = CUSTOM0.z;
+	column_fraction = CUSTOM0.y;
+	float supply = COLOR.g * weather + COLOR.r * groundwater - COLOR.b * 0.037 * losses;
+	float threshold = mix(0.006, 0.044, COLOR.b);
+	float drop = 0.0;
 	if (slot >= 0) {
 		if (slot < 4) {
 			drop = lake_drop_a[slot];
@@ -42,44 +48,79 @@ void vertex() {
 		} else {
 			drop = lake_drop_c[slot - 8];
 		}
+	} else {
+		// For a wide channel with fixed slope, Manning gives Q proportional to h^(5/3).
+		float ratio = clamp((supply - threshold) / max(COLOR.r + COLOR.g - threshold, 0.004), 0.0, 1.0);
+		drop = CUSTOM0.x * (1.0 - pow(ratio, 0.60));
 	}
-	VERTEX.y -= drop;
+	float depth = max(UV2.y - drop, 0.0);
+	float speed = length(UV);
+	float angle_a = dot(world_point.xz, vec2(0.93, 0.52)) - TIME * (1.06 + speed * 0.13);
+	float angle_b = dot(world_point.xz, vec2(-0.42, 1.14)) + TIME * 0.84;
+	float motion = smoothstep(0.015, 0.28, depth) * (0.018 + min(speed, 4.0) * 0.003);
+	float wave = (sin(angle_a) + 0.52 * sin(angle_b)) * motion;
+	wet_depth = UV2.y - drop + wave;
+	VERTEX.y += (wave - drop) * (1.0 - column_fraction);
+	world_point.y += (wave - drop) * (1.0 - column_fraction);
+	if (wall_mask < 0.5) {
+		vec2 slope = (cos(angle_a) * vec2(0.93, 0.52) + 0.52 * cos(angle_b) * vec2(-0.42, 1.14)) * motion;
+		NORMAL = normalize(NORMAL - vec3(slope.x, 0.0, slope.y));
+	}
 }
 
 void fragment() {
 	bool lake = lake_mask > 0.5;
+	bool wall = wall_mask > 0.5;
+	if (!FRONT_FACING && (wall || !camera_submerged)) {
+		discard;
+	}
 	float waterfall = show_falls ? smoothstep(0.67, 0.98, water_data.a) : 0.0;
 	float supply = water_data.g * weather + water_data.r * groundwater - water_data.b * 0.037 * losses;
-	if (!show_water || (!lake && supply < mix(0.006, 0.044, water_data.b))) {
+	if (!show_water || wet_depth <= 0.004 || (!lake && supply < mix(0.006, 0.044, water_data.b))) {
 		discard;
 	}
-	if (lake && (bed_depth <= drop || (water_data.b > 0.75 && supply < 0.015 && weather < 0.7))) {
+	if (lake && water_data.b > 0.75 && supply < 0.015 && weather < 0.7) {
 		discard;
 	}
+
 	float speed = length(current);
 	vec2 axis = speed > 0.05 ? current / speed : vec2(0.71, 0.71);
-	// Flow advects a world-aligned texture. Rotating world coordinates by a varying
-	// direction stretches the pattern at bends and becomes worse far from the origin.
 	float phase = fract(TIME * 0.071);
 	float drift = phase * 2.6 * clamp(speed * 0.21, 0.035, 0.69);
-	vec2 uv = world_point.xz * 0.24 - axis * drift;
-	uv.y = mix(uv.y, world_point.x * 0.12 - world_point.y * 0.23 - phase * 1.6, waterfall * 0.67);
-	float detail = 1.0 - smoothstep(42.0, 106.0, length(VERTEX));
-	vec3 wave = vec3(0.5);
+	vec2 uv = world_point.xz * 0.28 - axis * drift;
+	uv.y = mix(uv.y, dot(world_point.xz, vec2(0.11, 0.07)) - world_point.y * 0.21 - phase * 1.6, waterfall * 0.48);
+	float detail = 1.0 - smoothstep(40.0, 102.0, length(VERTEX));
+	vec3 wash = vec3(0.5);
 	if (detail > 0.01) {
-		wave = texture(pattern, uv).rgb;
+		wash = texture(pattern, uv).rgb;
 	}
-	float actual_depth = max(bed_depth - drop, 0.0);
-	float depth = smoothstep(0.035, 1.47, actual_depth);
-	vec3 color = mix(shallow_water, lake ? lake_water : river_water, depth);
-	color = mix(color, deep_water, smoothstep(1.02, 2.82, actual_depth) * 0.78);
-	float grazing = pow(clamp(1.0 - abs(dot(normalize(VIEW), NORMAL)), 0.0, 1.0), 3.0);
-	float streak = smoothstep(0.73, 0.95, wave.x) * smoothstep(0.32, 0.69, wave.y);
-	float shoreline = (1.0 - smoothstep(0.045, 0.30, actual_depth)) * smoothstep(0.74, 0.96, wave.y);
-	float white = max(shoreline * 0.47, streak * mix(0.15, 0.63, waterfall));
-	white = max(white, smoothstep(0.41, 0.90, wave.x) * waterfall * 0.64);
+	vec3 view_dir = normalize(VIEW);
+	float facing = clamp(abs(dot(view_dir, NORMAL)), 0.0, 1.0);
+	float reflection = 0.026 + 0.43 * pow(1.0 - facing, 4.0);
+	float optical_depth = wet_depth / max(facing, 0.31);
+	if (wall) {
+		optical_depth = wet_depth * mix(0.84, 1.52, column_fraction);
+		reflection *= 0.36;
+	}
+	float absorption = 1.0 - exp(-optical_depth * 1.53);
+	float depth_color = smoothstep(0.09, 1.05, optical_depth);
+	vec3 color = mix(shallow_water, lake ? lake_water : river_water, depth_color);
+	color = mix(color, deep_water, smoothstep(0.80, 2.8, optical_depth) * 0.87);
+	color = mix(color, sky_reflection * (0.94 + wash.g * 0.095), reflection);
+	float stroke = smoothstep(0.67, 0.98, wash.x) * smoothstep(0.28, 0.73, wash.y);
+	float satin = (wash.g - 0.5) * 0.14 * detail;
+	color += satin * (0.44 + absorption * 0.56);
+	float shore = smoothstep(0.015, 0.075, wet_depth) * (1.0 - smoothstep(0.09, 0.23, wet_depth));
+	float white = max(shore * smoothstep(0.62, 0.91, wash.y) * 0.36, stroke * mix(0.13, 0.53, waterfall));
+	white = max(white, smoothstep(0.43, 0.93, wash.x) * waterfall * 0.53);
+	white *= detail * smoothstep(0.0, 0.13, phase) * (1.0 - smoothstep(0.88, 1.0, phase));
+	white *= wall ? mix(0.84, 0.30, column_fraction) : 1.0;
 	vec3 sun = mat3(VIEW_MATRIX) * vec3(-0.646, 0.588, 0.487);
-	float shine = pow(max(dot(reflect(-sun, NORMAL), normalize(VIEW)), 0.0), 18.0);
-	color = mix(color, foam, min(white * detail * smoothstep(0.0, 0.15, phase) * (1.0 - smoothstep(0.86, 1.0, phase)) + grazing * 0.16 + shine * 0.14, 0.89));
-	ALBEDO = painted ? color : mix(shallow_water, deep_water, depth);
+	float shine = pow(max(dot(reflect(-sun, NORMAL), view_dir), 0.0), 25.0) * (wall ? 0.026 : 0.17);
+	ALBEDO = painted ? mix(color, foam, min(white + shine, 0.86)) : mix(shallow_water, deep_water, depth_color);
+	ALPHA = clamp(max(absorption + reflection * (1.0 - absorption), white * 0.83 + shine), 0.04, 0.985);
+	if (!FRONT_FACING) {
+		ALBEDO = mix(deep_water, sky_reflection, facing * 0.72 + wash.g * 0.11);
+		ALPHA = mix(0.96, 0.66, facing);
+	}
 }

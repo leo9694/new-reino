@@ -28,9 +28,21 @@ static func step(volume: float, capacity: float, inflow: float, evaporation: flo
 
 static func channel_wet(nominal: float, aridity: float, rain: float, evaporation: float,
 		baseflow: float = 0.0, groundwater: float = 1.0) -> bool:
-	var available: float = (clampf((nominal - baseflow) * 3.1, 0.0, 1.0) * rain
+	return _available(nominal, aridity, rain, evaporation, baseflow, groundwater) >= lerpf(0.006, 0.044, aridity)
+
+
+static func channel_depth(design_depth: float, nominal: float, aridity: float, rain: float,
+		evaporation: float, baseflow: float = 0.0, groundwater: float = 1.0) -> float:
+	var threshold: float = lerpf(0.006, 0.044, aridity)
+	var design: float = clampf((nominal - baseflow) * 3.1, 0.0, 1.0) + clampf(baseflow * 3.1, 0.0, 1.0)
+	var supply: float = _available(nominal, aridity, rain, evaporation, baseflow, groundwater)
+	return design_depth * pow(clampf((supply - threshold) / maxf(design - threshold, 0.004), 0.0, 1.0), 0.60)
+
+
+static func _available(nominal: float, aridity: float, rain: float, evaporation: float,
+		baseflow: float, groundwater: float) -> float:
+	return (clampf((nominal - baseflow) * 3.1, 0.0, 1.0) * rain
 			+ clampf(baseflow * 3.1, 0.0, 1.0) * groundwater - aridity * 0.037 * evaporation)
-	return available >= lerpf(0.006, 0.044, aridity)
 
 
 static func runoff(area_m2: float, humidity: float, aridity: float) -> float:

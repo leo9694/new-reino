@@ -23,6 +23,8 @@ var laboratory: Laboratory
 var waiting: bool = true
 var _distant_landscape := DistantLandscape.new()
 var painted_sky := PaintedSky.new()
+var _water_environment: Environment
+var _submerged: bool
 
 
 func _ready() -> void:
@@ -95,11 +97,37 @@ func _process(delta: float) -> void:
 	stream.stream(explorer.position, heading.normalized(), delta)
 	_distant_landscape.update_region(stream.field, stream.center, stream.anchor, stream.radius, stream.hydrology)
 	painted_sky.follow(explorer.camera, delta)
+	if DisplayServer.get_name() != "headless":
+		_update_camera_water()
 	if waiting and stream.ready_to_walk(explorer.position):
 		waiting = false
 		explorer.set_physics_process(true)
 		laboratory.set_generating(false)
 	laboratory.update_world(settings, global_flat(), explorer.position.y, Seed.LANDSCAPE_VERSION, explorer.flying)
+
+
+func _update_camera_water() -> void:
+	var depth: float = stream.camera_water_depth(explorer.camera.global_position)
+	var submerged: bool = depth > (0.022 if _submerged else 0.055)
+	if submerged == _submerged:
+		return
+	_submerged = submerged
+	stream.set_camera_submerged(submerged)
+	painted_sky.visible = not submerged
+	_distant_landscape.visible = not submerged
+	if submerged:
+		_water_environment = $Environment.environment.duplicate()
+		_water_environment.background_mode = Environment.BG_COLOR
+		_water_environment.background_color = Color("#2a6377")
+		_water_environment.fog_enabled = true
+		_water_environment.fog_mode = Environment.FOG_MODE_DEPTH
+		_water_environment.fog_depth_begin = 0.32
+		_water_environment.fog_depth_end = 24.0
+		_water_environment.fog_density = 0.82
+		_water_environment.fog_depth_curve = 0.74
+		_water_environment.fog_light_color = Color("#3f7e90")
+		_water_environment.ambient_light_color = Color("#75b8bf")
+	explorer.camera.environment = _water_environment if submerged else null
 
 
 func toggle_flight() -> void:

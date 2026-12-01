@@ -91,3 +91,32 @@ Medição em 01/12/2026 com Godot 4.7.2 Compatibility, Intel UHD OpenGL 3.3, per
 | Travessia de 128 m | 116,01 → 119,07 | 8,62 → 8,40 | 16,72 → 11,86 |
 
 O pico residente foi de 380,3 MiB. As 76 amostras da travessia mantiveram colisão. A região de referência foi gerada em 585,36 ms em segundo plano, com 73 trechos registrados, 33 nascentes potenciais, 20 lagos e três quedas. A revisão anterior registrava 417 trechos nessa região. O passo hídrico levou 536 µs com quatro regiões em cache.
+
+## Colunas de água, nível e transparência
+
+A água usa colunas entre o leito e a superfície. A seção dos rios é um pouco mais funda em função da vazão. A malha guarda a espessura em metros, integra a capacidade geométrica por triângulo e fecha as bordas expostas até o fundo. A costura dos chunks compartilha a superfície, mantendo os limites internos abertos. Rio e lago dividem a área da confluência por um recorte comum. [Atributos de malha na Godot 4.7](https://docs.godotengine.org/en/4.7/classes/class_arraymesh.html)
+
+O nível dos rios responde à vazão com a aproximação h proporcional a Q elevado a 3/5, derivada de Manning para um canal largo. A resposta do escoamento à chuva é gradual e a recarga das nascentes mantém seu intervalo mais lento. O nível fica limitado pela capacidade previamente gerada do leito. Os lagos seguem o balanço de armazenamento e a curva de volume do sistema hidrográfico. Em **F1 → Hidrologia**, o painel exibe o escoamento e a profundidade estimada para a vazão atual.
+
+A luz perde intensidade conforme atravessa uma coluna mais espessa. Nos rasos, a transparência deixa ver o fundo. Em profundidade, a água absorve mais luz. A superfície reflete mais perto do horizonte, e a corrente desloca marcas e ondas curtas em coordenadas globais. O material usa uma textura procedural compartilhada e transparência simples. A representação do escoamento é por colunas em cada seção do leito.
+
+- [Água rente à margem](screenshots/volume_margem.png) · [rio e confluência](screenshots/volume_rio.png)
+- [Lago](screenshots/volume_lago.png) · [vista submersa](screenshots/volume_submerso.png) · [queda](screenshots/volume_cachoeira.png)
+- [Floresta](screenshots/volume_floresta.png) · [deserto](screenshots/volume_deserto.png) · [transição](screenshots/volume_transicao.png)
+
+A câmera livre consulta as mesmas faces recortadas que formam a superfície. Ao cruzar o nível da água, vê a face inferior e a visibilidade diminui gradualmente com a distância. O sombreado submerso usa neblina por distância da câmera e uma faixa de tolerância junto à superfície para que o ambiente não pisque com pequenas oscilações. A consulta se limita à célula da câmera no chunk carregado.
+
+A suíte completa `./Testar.ps1 -Grafico` passou em 66,85 s. Os testes cobrem volume conhecido, posição do fundo, continuidade entre chunks, partição da junção entre rio e lago, profundidade dentro e fora do volume, chuva gradual e pausa da simulação.
+
+Medição em 01/12/2026 com Godot 4.7.2 Standard, Compatibility, Intel UHD OpenGL 3.3, perfil Leve a 1280 × 720, raio dois, sombras ativas e seed 28491. A referência é a revisão `b1728e2`. Execute `./Medir.ps1 -Perfil Leve -Hidrologia -Capturar`. As três primeiras cenas usam as mesmas posições. As vistas de água são posicionadas em relação aos níveis simulados de cada revisão.
+
+| Cena | FPS médio anterior → atual | Quadro médio (ms) | p99 (ms) |
+| --- | ---: | ---: | ---: |
+| Floresta | 106,74 → 119,28 | 9,37 → 8,38 | 18,52 → 12,55 |
+| Deserto | 119,83 → 119,06 | 8,34 → 8,40 | 9,75 → 13,31 |
+| Transição | 118,82 → 119,69 | 8,42 → 8,36 | 15,67 → 9,62 |
+| Travessia de 128 m | 119,07 → 116,88 | 8,40 → 8,56 | 11,86 → 16,03 |
+
+O pior quadro da travessia levou 29,17 ms. Houve colisão nas 76 amostras. A região de referência levou 686,54 ms para ser gerada em segundo plano e o passo hídrico medido levou 1.262 µs com quatro regiões no cache. O pico de RAM residente foi de 376,1 MiB, ante 380,3 MiB.
+
+Na vista do rio, a água acrescentou cinco chamadas de desenho e 2.944 primitivas. O tempo médio de quadro foi de 8,34 ms com a água oculta e 8,38 ms com a água visível. As vistas da cachoeira e do lago registraram 117,86 e 118,85 FPS médios.

@@ -204,7 +204,7 @@ static func _make(a: Vector2, b: Vector2, level_a: float, level_b: float, discha
 	reach.stage_a = maxf(level_a, level_b)
 	reach.stage_b = level_b
 	reach.width = clampf(3.8 + sqrt(discharge) * 5.1, 3.8, 11.0)
-	reach.depth = clampf(0.33 + sqrt(discharge) * 0.58, 0.33, 1.50)
+	reach.depth = clampf(0.38 + sqrt(discharge) * 0.86, 0.38, 1.85)
 	reach.discharge = discharge
 	reach.aridity = dry
 	var slope: float = maxf((reach.stage_a - level_b) / a.distance_to(b), 0.0004)

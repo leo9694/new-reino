@@ -4,6 +4,7 @@ const Depressions = preload("res://procedural/hydrology/depression_lakes.gd")
 const Options = preload("res://core/configuration/visual_settings.gd")
 const Nature = preload("res://rendering/chunk_nature.gd")
 const Library = preload("res://rendering/nature_library.gd")
+const WaterMesh = preload("res://procedural/hydrology/water_mesh_generator.gd")
 const Job = preload("res://world/chunk_job.gd")
 
 var nature := Nature.new()
@@ -11,6 +12,7 @@ var groups: Dictionary[int, Array]
 var pending: Array[int]
 var terrain: MeshInstance3D
 var water: MeshInstance3D
+var water_volume: WaterMesh.Volume
 var _water_lakes: Array[Depressions.Lake] = []
 var contacts: MeshInstance3D
 var heights: PackedFloat32Array
@@ -42,6 +44,7 @@ func publish(job: Job, material: Material, contact_material: Material, water_mat
 		if surface != null:
 			water = MeshInstance3D.new()
 			water.mesh = surface
+			water_volume = job.water_mesh.volume()
 			water.material_override = water_material
 			water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(water)

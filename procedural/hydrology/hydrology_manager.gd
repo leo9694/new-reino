@@ -10,6 +10,7 @@ const Riverbed = preload("res://procedural/hydrology/riverbed_carving.gd")
 const CHUNK_SIZE: int = Settings.CHUNK_SIZE
 
 const SIM_STEP_SECONDS: float = 900.0
+const RUNOFF_RESPONSE_SECONDS: float = 420.0
 
 var cache := Cache.new()
 var grid_resolution: int = 128
@@ -25,6 +26,7 @@ var falls_visible: bool = true
 var compare_material: bool
 var simulated_s: float
 var groundwater: float = 0.88
+var runoff: float = 0.88
 var _settings: Settings
 var _worker := Thread.new()
 var _request: Vector2i
@@ -39,6 +41,7 @@ func configure(settings: Settings) -> void:
 	cache = Cache.new()
 	simulated_s = 0.0
 	groundwater = 0.88
+	runoff = 0.88
 	_elapsed = 0.0
 
 
@@ -50,7 +53,9 @@ func update(delta: float) -> void:
 			latest_ms = data.generation_ms
 	if paused:
 		return
-	_elapsed += delta * clock_scale
+	var simulated_delta: float = delta * clock_scale
+	runoff = lerpf(runoff, weather(), 1.0 - exp(-simulated_delta / RUNOFF_RESPONSE_SECONDS))
+	_elapsed += simulated_delta
 	var interval: float = maxf(1.0, simulation_interval)
 	if _elapsed >= interval:
 		var started: int = Time.get_ticks_usec()
@@ -105,7 +110,7 @@ func _simulate(seconds: float) -> void:
 		for id: int in region.lake_order:
 			var lake: Depressions.Lake = region.lakes[id]
 			var spring: float = region.baseflow[lake.spill]
-			var nominal: float = (region.discharge[lake.spill] - spring) * weather() + spring * groundwater
+			var nominal: float = (region.discharge[lake.spill] - spring) * runoff + spring * groundwater
 			var inflow: float = maxf(0.0, nominal - diverted[id]) + transferred[id]
 			var evap: float = lake.area_m2 * lerpf(0.00000010, 0.0000018, lake.aridity) * evaporation
 			var seep: float = lake.area_m2 * lerpf(0.00000012, 0.0000022, lake.aridity)
