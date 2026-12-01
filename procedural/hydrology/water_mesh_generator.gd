@@ -7,9 +7,11 @@ const Grid = preload("res://procedural/geometry/height_grid.gd")
 const Riverbed = preload("res://procedural/hydrology/riverbed_carving.gd")
 
 const SURFACE_OFFSET: float = 0.012
-const EDGE_TOLERANCE: float = 0.0001
+const SHORE_GRADE: float = 0.78
 
-enum Clip { FOOTPRINT, DEPTH, INSIDE_BASIN, OUTSIDE_BASIN, ABOVE_LAKE }
+const CONTACT_BIAS: float = 0.00002
+
+enum Clip { FOOTPRINT, DEPTH, COMPETITOR_BANK, OUTSIDE_COMPETITOR, ABOVE_COMPETITOR, SHORE, CORE }
 
 
 class Sample:
@@ -17,8 +19,8 @@ class Sample:
 	var ground: float
 	var margin: float
 	var design_depth: float
-	var basin_margin: float
-	var basin_depth: float
+	var competitor_bank: float
+	var competitor_depth: float
 	var flow := Vector2.ZERO
 	var pigment := Color(0, 0, 0, 0)
 
@@ -42,8 +44,7 @@ class Volume:
 		var index: int = cell.y * cells + cell.x
 		var result: float = 0.0
 		for i: int in range(ranges[index], ranges[index + 1], 3):
-			if columns[i * 3 + 2] > 0.5:
-				continue
+
 			var a: Vector3 = vertices[i]
 			var b: Vector3 = vertices[i + 1] - a
 			var c: Vector3 = vertices[i + 2] - a
@@ -65,7 +66,8 @@ class Volume:
 				if lake_color.b > 0.75 and rain < 0.7 and (
 						lake_color.g * rain + lake_color.r * groundwater - lake_color.b * 0.037 * evaporation < 0.015):
 					continue
-				drop = lakes[slot].level_drop()
+				var motion_scale: float = columns[i * 2 + 1] * w + columns[(i + 1) * 2 + 1] * u + columns[(i + 2) * 2 + 1] * v
+				drop = lakes[slot].level_drop() * motion_scale
 			else:
 				var ink: Color = pigments[i] * w + pigments[i + 1] * u + pigments[i + 2] * v
 				if not Balance.channel_wet((ink.g + ink.r) / 3.1, ink.b, rain, evaporation, ink.r / 3.1, groundwater):
@@ -77,9 +79,9 @@ class Volume:
 
 	func _drop(i: int, rain: float, groundwater: float, evaporation: float) -> float:
 		var pigment: Color = pigments[i]
-		var depth: float = columns[i * 3]
-		return depth - Balance.channel_depth(depth, (pigment.g + pigment.r) / 3.1, pigment.b, rain, evaporation,
-				pigment.r / 3.1, groundwater)
+		var depth: float = columns[i * 2]
+		return (depth - Balance.channel_depth(depth, (pigment.g + pigment.r) / 3.1, pigment.b, rain, evaporation,
+				pigment.r / 3.1, groundwater)) * columns[i * 2 + 1]
 
 
 var vertices := PackedVector3Array()
@@ -165,10 +167,12 @@ func _emit(a: int, b: int, c: int) -> void:
 		if river_present:
 			_polygon([ra, rb, rc], -1)
 		return
-	var river_parts: Array[Array] = []
+	var sources: Array[Array] = []
+	var slots: Array[int] = []
 	if river_present:
 		var river: Array[Sample] = [ra, rb, rc]
-		river_parts.append(river)
+		sources.append(river)
+		slots.append(-1)
 	var terrain: Array[int] = [a, b, c]
 	var emitted: Array[Depressions.Lake] = []
 	for index: int in terrain:
@@ -189,11 +193,10 @@ func _emit(a: int, b: int, c: int) -> void:
 			if member != null:
 				margin = member.lake_footprint if member.lake == basin.lake else -maxf(member.lake_footprint, 0.05)
 			lake.append(_sample(_grid.vertices[point], basin, margin))
-		_polygon(lake, slot, not river_present)
-		if not river_parts.is_empty():
-			river_parts = _exclude_basin(river_parts, lake)
-	for part: Array[Sample] in river_parts:
-		_polygon(part, -1)
+		sources.append(lake)
+		slots.append(slot)
+	for index: int in range(sources.size()):
+		_polygon(sources[index], slots[index], sources, index)
 
 
 func _lake_wet(i: int) -> bool:
@@ -218,94 +221,139 @@ static func _sample(point: Vector3, water: Riverbed.Surface, margin: float) -> S
 
 
 
-static func _exclude_basin(parts: Array[Array], lake: Array[Sample]) -> Array[Array]:
+static func _exclude_lower(parts: Array[Array], other: Array[Sample], bias: float) -> Array[Array]:
 	var result: Array[Array] = []
-	var origin: Vector2 = Vector2(lake[0].position.x, lake[0].position.z)
-	var edge_a: Vector2 = Vector2(lake[1].position.x, lake[1].position.z) - origin
-	var edge_b: Vector2 = Vector2(lake[2].position.x, lake[2].position.z) - origin
-	var determinant: float = edge_a.cross(edge_b)
+	var origin: Vector3 = other[0].position
+	var edge_a: Vector3 = other[1].position - origin
+	var edge_b: Vector3 = other[2].position - origin
+	var determinant: float = edge_a.x * edge_b.z - edge_a.z * edge_b.x
 	for part: Array[Sample] in parts:
+		var bank_min: float = INF
+		var bank_max: float = -INF
+		var depth_min: float = INF
+		var depth_max: float = -INF
 		for sample: Sample in part:
-			# Both liquids are clipped against the same affine footprint and bed fields.
-			var p: Vector2 = Vector2(sample.position.x, sample.position.z) - origin
-			var u: float = p.cross(edge_b) / determinant
-			var v: float = edge_a.cross(p) / determinant
-			sample.basin_margin = lake[0].margin * (1.0 - u - v) + lake[1].margin * u + lake[2].margin * v
-			sample.basin_depth = lake[0].clearance() * (1.0 - u - v) + lake[1].clearance() * u + lake[2].clearance() * v
-		var outside: Array[Sample] = _clip_field(part, Clip.OUTSIDE_BASIN)
+			var p: Vector3 = sample.position - origin
+			var u: float = (p.x * edge_b.z - p.z * edge_b.x) / determinant
+			var v: float = (edge_a.x * p.z - edge_a.z * p.x) / determinant
+			var w: float = 1.0 - u - v
+			var bed_clearance: float = sample.clearance() - bias
+			sample.competitor_bank = (other[0].margin * w + other[1].margin * u
+					+ other[2].margin * v) * SHORE_GRADE - bed_clearance
+			sample.competitor_depth = other[0].clearance() * w + other[1].clearance() * u \
+					+ other[2].clearance() * v - bed_clearance
+			bank_min = minf(bank_min, sample.competitor_bank)
+			bank_max = maxf(bank_max, sample.competitor_bank)
+			depth_min = minf(depth_min, sample.competitor_depth)
+			depth_max = maxf(depth_max, sample.competitor_depth)
+		# A competitor covers this surface only where both limits are higher.
+		if bank_max <= 0.0 or depth_max <= 0.0:
+			result.append(part)
+			continue
+		if bank_min > 0.0 and depth_min > 0.0:
+			continue
+		var outside: Array[Sample] = _clip_field(part, Clip.OUTSIDE_COMPETITOR)
 		if outside.size() >= 3:
 			result.append(outside)
-		var inside: Array[Sample] = _clip_field(part, Clip.INSIDE_BASIN)
+		var inside: Array[Sample] = _clip_field(part, Clip.COMPETITOR_BANK)
 		if inside.size() >= 3:
-			var unflooded: Array[Sample] = _clip_field(inside, Clip.ABOVE_LAKE)
-			if unflooded.size() >= 3:
-				result.append(unflooded)
+			var higher: Array[Sample] = _clip_field(inside, Clip.ABOVE_COMPETITOR)
+			if higher.size() >= 3:
+				result.append(higher)
 	return result
 
 
-func _polygon(points: Array[Sample], slot: int, close_wall: bool = true) -> void:
-	# Clip two independent fields on the actual terrain triangle. The water/ground
-	# intersection must never be interpolated from min(margin, clearance).
+func _polygon(points: Array[Sample], slot: int, sources: Array[Array] = [], owner: int = 0) -> void:
+	# Keep the nominal stage in the core. Where the mathematical footprint ends
+	# before the bank rises, taper the water column down to the actual bed.
 	var supported: Array[Sample] = _clip(points, true)
 	if supported.size() < 3:
 		return
 	var submerged: Array[Sample] = _clip(supported, false)
 	if submerged.size() < 3:
 		return
+	var shore: Array[Sample] = _clip_field(submerged, Clip.SHORE)
+	if shore.is_empty() and sources.size() < 2:
+		_surface(submerged, slot)
+		return
+	var core: Array[Sample] = submerged if shore.is_empty() else _clip_field(submerged, Clip.CORE)
+	var parts: Array[Array] = []
+	if core.size() >= 3:
+		parts.append(core)
+	if shore.size() >= 3:
+		var lowered: Array[Sample] = []
+		for sample: Sample in shore:
+			var edge := Sample.new()
+			edge.position = sample.position
+			edge.position.y = sample.ground + clampf(sample.margin * SHORE_GRADE, 0.0, maxf(sample.clearance(), 0.0))
+			edge.ground = sample.ground
+			edge.margin = sample.margin
+			edge.design_depth = sample.design_depth
+			edge.flow = sample.flow
+			edge.pigment = sample.pigment
+			lowered.append(edge)
+		parts.append(lowered)
+	for i: int in range(sources.size()):
+		if i != owner and not parts.is_empty():
+			# Deterministic ownership for exactly coplanar waters.
+			parts = _exclude_lower(parts, sources[i], CONTACT_BIAS if i < owner else -CONTACT_BIAS)
+	for part: Array[Sample] in parts:
+		_surface(part, slot, sources, owner)
+
+
+static func _motion_scale(sample: Sample, sources: Array[Array], owner: int) -> float:
+	var result: float = 1.0
+	for i: int in range(sources.size()):
+		if i == owner:
+			continue
+		var other: Array[Sample] = sources[i]
+		var origin: Vector3 = other[0].position
+		var first: Vector3 = other[1].position - origin
+		var second: Vector3 = other[2].position - origin
+		var p: Vector3 = sample.position - origin
+		var determinant: float = first.x * second.z - first.z * second.x
+		var u: float = (p.x * second.z - p.z * second.x) / determinant
+		var v: float = (first.x * p.z - first.z * p.x) / determinant
+		var w: float = 1.0 - u - v
+		var bank: float = (other[0].margin * w + other[1].margin * u + other[2].margin * v) * SHORE_GRADE
+		var stage: float = origin.y + first.y * u + second.y * v - sample.ground
+		var other_depth: float = minf(bank, stage)
+		if other_depth > 0.004:
+			# Both sides retain a common stage where their surfaces meet. The
+			# independent level changes and ripples return away from the contact.
+			result = minf(result, smoothstep(0.002, 0.30, absf(sample.clearance() - other_depth)))
+	return result
+
+
+func _surface(submerged: Array[Sample], slot: int, sources: Array[Array] = [], owner: int = 0) -> void:
 	for i: int in range(1, submerged.size() - 1):
 		var a: Sample = submerged[0]
 		var b: Sample = submerged[i]
 		var c: Sample = submerged[i + 1]
-		var normal: Vector3 = (c.position - a.position).cross(b.position - a.position)
+		var pa: Vector3 = a.position
+		var pb: Vector3 = b.position
+		var pc: Vector3 = c.position
+		var normal: Vector3 = (pc - pa).cross(pb - pa)
 		if normal.y <= 0.000001:
 			continue
-		maximum_volume_m3 += normal.y * (a.clearance() + b.clearance() + c.clearance()) / 6.0
+		var depth_sum: float = (pa.y - a.ground) + (pb.y - b.ground) + (pc.y - c.ground)
+		if depth_sum <= 0.00001:
+			continue
+		maximum_volume_m3 += normal.y * depth_sum / 6.0
 		var surface_normal: Vector3 = Vector3.UP.lerp(normal.normalized(), 0.59).normalized()
-		for corner: Sample in [a, b, c]:
-			_append_vertex(corner, slot, surface_normal, false, false)
-	if not close_wall:
-		return
-	var a: Sample = submerged.back()
-	for b: Sample in submerged:
-		if absf(a.margin) < EDGE_TOLERANCE and absf(b.margin) < EDGE_TOLERANCE:
-			_append_wall(a, b, slot)
-		a = b
+		_append_vertex(a, pa, slot, surface_normal, _motion_scale(a, sources, owner))
+		_append_vertex(b, pb, slot, surface_normal, _motion_scale(b, sources, owner))
+		_append_vertex(c, pc, slot, surface_normal, _motion_scale(c, sources, owner))
 
 
-func _append_wall(a: Sample, b: Sample, slot: int) -> void:
-	if maxf(a.clearance(), b.clearance()) < 0.025 or _on_chunk_edge(a.position, b.position):
-		return
-	var direction: Vector3 = b.position - a.position
-	var outward := Vector3(direction.z, 0.0, -direction.x)
-	if outward.length_squared() < 0.000001:
-		return
-	outward = outward.normalized()
-	if a.clearance() >= 0.001:
-		_append_vertex(a, slot, outward, true, false)
-		_append_vertex(a, slot, outward, true, true)
-		_append_vertex(b, slot, outward, true, false)
-	if b.clearance() >= 0.001:
-		_append_vertex(b, slot, outward, true, false)
-		_append_vertex(a, slot, outward, true, true)
-		_append_vertex(b, slot, outward, true, true)
-
-
-static func _on_chunk_edge(a: Vector3, b: Vector3) -> bool:
-	var size: float = Settings.CHUNK_SIZE
-	return (maxf(absf(a.x), absf(b.x)) < EDGE_TOLERANCE or maxf(absf(a.x - size), absf(b.x - size)) < EDGE_TOLERANCE
-			or maxf(absf(a.z), absf(b.z)) < EDGE_TOLERANCE or maxf(absf(a.z - size), absf(b.z - size)) < EDGE_TOLERANCE)
-
-
-func _append_vertex(sample: Sample, slot: int, normal: Vector3, wall: bool, bottom: bool) -> void:
-	var elevation: float = sample.ground + 0.002 if bottom else sample.position.y + SURFACE_OFFSET
-	vertices.append(Vector3(sample.position.x, elevation, sample.position.z))
+func _append_vertex(sample: Sample, point: Vector3, slot: int, normal: Vector3, motion_scale: float) -> void:
+	vertices.append(point + Vector3.UP * SURFACE_OFFSET)
 	normals.append(normal)
 	flow.append(sample.flow)
-	lake_slots.append(Vector2(slot + 1, maxf(sample.clearance(), 0.0)))
+	lake_slots.append(Vector2(slot + 1, maxf(point.y - sample.ground, 0.0)))
 	colors.append(sample.pigment)
 	columns.append(sample.design_depth)
-	columns.append(1.0 if bottom else 0.0)
-	columns.append(1.0 if wall else 0.0)
+	columns.append(motion_scale)
 
 
 static func _clip(points: Array[Sample], footprint: bool) -> Array[Sample]:
@@ -316,9 +364,11 @@ static func _field(sample: Sample, mode: Clip) -> float:
 	match mode:
 		Clip.FOOTPRINT: return sample.margin
 		Clip.DEPTH: return sample.clearance()
-		Clip.INSIDE_BASIN: return sample.basin_margin
-		Clip.OUTSIDE_BASIN: return -sample.basin_margin
-		_: return -sample.basin_depth
+		Clip.COMPETITOR_BANK: return sample.competitor_bank
+		Clip.OUTSIDE_COMPETITOR: return -sample.competitor_bank
+		Clip.ABOVE_COMPETITOR: return -sample.competitor_depth
+		Clip.SHORE: return sample.clearance() - sample.margin * SHORE_GRADE
+		_: return sample.margin * SHORE_GRADE - sample.clearance()
 
 
 static func _clip_field(points: Array[Sample], mode: Clip) -> Array[Sample]:
@@ -334,8 +384,8 @@ static func _clip_field(points: Array[Sample], mode: Clip) -> Array[Sample]:
 			edge.ground = lerpf(previous.ground, point.ground, t)
 			edge.margin = lerpf(previous.margin, point.margin, t)
 			edge.design_depth = lerpf(previous.design_depth, point.design_depth, t)
-			edge.basin_margin = lerpf(previous.basin_margin, point.basin_margin, t)
-			edge.basin_depth = lerpf(previous.basin_depth, point.basin_depth, t)
+			edge.competitor_bank = lerpf(previous.competitor_bank, point.competitor_bank, t)
+			edge.competitor_depth = lerpf(previous.competitor_depth, point.competitor_depth, t)
 			edge.flow = previous.flow.lerp(point.flow, t)
 			edge.pigment = previous.pigment.lerp(point.pigment, t)
 			result.append(edge)
@@ -371,6 +421,6 @@ func mesh() -> ArrayMesh:
 	arrays[Mesh.ARRAY_TEX_UV2] = lake_slots
 	arrays[Mesh.ARRAY_CUSTOM0] = columns
 	var geometry := ArrayMesh.new()
-	var format: int = Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	var format: int = Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 	geometry.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
 	return geometry

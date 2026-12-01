@@ -223,5 +223,5 @@ func lake_at(x: float, z: float, ground: float) -> Surface:
 	surface.aridity = region.lakes[region.lake_ids[cell]].aridity
 	surface.kind = 1
 	surface.lake = region.lakes[region.lake_ids[cell]]
-	surface.lake_footprint = (1.01 - sqrt(best_distance)) * region.step_m
+	surface.lake_footprint = (1.25 - sqrt(best_distance)) * region.step_m
 	return surface

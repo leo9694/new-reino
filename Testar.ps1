@@ -1,6 +1,10 @@
 param(
     [switch]$Grafico,
-    [switch]$Rapido
+    [switch]$Rapido,
+    [switch]$Hidrologia,
+    [long]$Seed,
+    [ValidatePattern('^-?\d+,-?\d+$')]
+    [string]$Chunk
 )
 
 $ErrorActionPreference = 'Stop'
@@ -8,7 +12,7 @@ $ErrorActionPreference = 'Stop'
 Assert-Godot
 
 function Invoke-GodotTest {
-    param([string]$Name, [switch]$Interactive)
+    param([string]$Name, [switch]$Interactive, [string[]]$UserArguments)
 
     $log = Join-Path ([IO.Path]::GetTempPath()) ("ProceduralWorld-test-{0}.log" -f [guid]::NewGuid())
     $arguments = @('--path', '.', '--log-file', ('"{0}"' -f $log), '--script', "res://tests/$Name")
@@ -18,7 +22,8 @@ function Invoke-GodotTest {
         $timeout = 95000
     } else {
         $arguments += @('--headless', '--fixed-fps', '60', '--max-fps', '0', '--quit-after', '10000')
-        if ($Rapido) { $arguments += @('--', '--quick-tests') }
+        if ($Rapido) { $UserArguments += '--quick-tests' }
+        if ($UserArguments) { $arguments += @('--') + $UserArguments }
     }
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $launch = @{
@@ -51,6 +56,18 @@ function Invoke-GodotTest {
         $process.Dispose()
         if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log }
     }
+}
+
+if ($Hidrologia) {
+    $filter = @()
+    if ($PSBoundParameters.ContainsKey('Seed')) { $filter += "--seed=$Seed" }
+    if ($PSBoundParameters.ContainsKey('Chunk')) { $filter += "--chunk=$Chunk" }
+    Invoke-GodotTest -Name 'test_hydrology_audit.gd' -UserArguments $filter
+    if ($Grafico) { Invoke-GodotTest -Name 'graphics_smoke.gd' -Interactive }
+    exit 0
+}
+if ($PSBoundParameters.ContainsKey('Seed') -or $PSBoundParameters.ContainsKey('Chunk')) {
+    throw 'Use -Hidrologia para escolher seed e chunk.'
 }
 
 $suite = [Diagnostics.Stopwatch]::StartNew()

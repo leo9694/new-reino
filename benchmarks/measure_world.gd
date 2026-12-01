@@ -614,7 +614,7 @@ func _capture_submerged(region: HydroRegion, lake: Depressions.Lake, height: flo
 		printerr("A câmera de teste não entrou no volume do lago.")
 		quit(1)
 		return false
-	return await _snapshot("volume_submerso")
+	return await _snapshot(_capture_prefix() + "submerso")
 
 
 func _capture_column(reach: Rivers.Reach) -> bool:
@@ -635,7 +635,7 @@ func _capture_column(reach: Rivers.Reach) -> bool:
 	var relative: Vector2 = target - Vector2(_demo.stream.anchor) * Job.SIZE
 	camera.global_position.y = maxf(bank + 0.58, height + 0.56)
 	camera.look_at(Vector3(relative.x + forward.x * 3.0, height + 0.04, relative.y + forward.y * 3.0))
-	return await _snapshot("volume_margem")
+	return await _snapshot(_capture_prefix() + "margem")
 
 
 func _water_view(reach: Rivers.Reach, caption: String) -> bool:
@@ -658,7 +658,7 @@ func _feature_view(aim: Vector2, eye: Vector2, height: float, caption: String) -
 	camera.global_position.y = maxf(camera.global_position.y, height + 1.5)
 	camera.look_at(Vector3(relative.x, height, relative.y))
 	await create_timer(0.35).timeout
-	if _capture and not await _snapshot("volume_" + caption):
+	if _capture and not await _snapshot(_capture_prefix() + caption):
 		return false
 	await _measure(caption, 4.0)
 	return true
@@ -666,7 +666,7 @@ func _feature_view(aim: Vector2, eye: Vector2, height: float, caption: String) -
 
 func _capture_prefix() -> String:
 	if _hydrology:
-		return "volume_"
+		return "margens_assentadas_"
 	if _biome_detail:
 		return "biomas_"
 	if _sky:

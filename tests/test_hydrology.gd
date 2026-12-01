@@ -282,20 +282,16 @@ func _check_water_column() -> void:
 	var c := WaterMesh.Sample.new()
 	c.position = Vector3(2.0, 5.0, 5.0)
 	c.ground = 4.75
-	c.margin = 1.0
+	a.margin = 3.0
+	b.margin = 3.0
+	c.margin = 3.0
 	a.pigment = Color(0.02, 0.52, 0.10, 0.35)
 	b.pigment = a.pigment
 	c.pigment = a.pigment
 	volume._polygon([a, b, c], -1)
 	check(is_equal_approx(volume.maximum_volume_m3, 3.8), "integra profundidade em metros cúbicos")
-	check(volume.vertices.size() == 9 and volume.normals.size() == 9 and volume.columns.size() == 27,
-			"a lateral molhada fecha a coluna até o leito")
-	var bottom: int = 0
-	for i: int in range(volume.vertices.size()):
-		if volume.columns[i * 3 + 1] > 0.5:
-			bottom += 1
-			check(volume.vertices[i].y < 4.36, "a face lateral termina junto ao fundo")
-	check(bottom == 3 and volume.mesh() != null, "a malha carrega a espessura da água")
+	check(volume.vertices.size() == 3 and volume.normals.size() == 3 and volume.columns.size() == 6
+			and volume.mesh() != null, "a superfície guarda a profundidade sem faces verticais")
 	var probe: WaterMesh.Volume = volume.volume()
 	probe.ranges[34] = volume.vertices.size()
 	check(probe.depth_at(Vector3(2.5, 4.5, 2.5), 1.0, 1.0, 1.0) > 0.38,
@@ -304,7 +300,17 @@ func _check_water_column() -> void:
 			and probe.depth_at(Vector3(2.5, 5.1, 2.5), 1.0, 1.0, 1.0) == 0.0
 			and probe.depth_at(Vector3(2.5, 4.5, 2.5), 0.0, 0.0, 1.0) == 0.0,
 			"fora da coluna e no leito seco a câmera fica fora da água")
-	check(WaterMesh._on_chunk_edge(Vector3(64, 9, 10), Vector3(64, 7, 15)), "a costura não cria uma parede interna")
+	a.margin = 0.0
+	b.margin = 0.0
+	var bank := WaterMesh.new(grid, Riverbed.new(), Vector2.ZERO, 32)
+	bank._polygon([a, b, c], -1)
+	var contacts: int = 0
+	for i: int in range(bank.vertices.size()):
+		if is_equal_approx(bank.vertices[i].z, a.position.z):
+			check(bank.lake_slots[i].y < 0.0001, "a margem artificial encontra o leito mesmo acima de uma encosta")
+			contacts += 1
+	check(contacts >= 2 and bank.maximum_volume_m3 > 0.0 and bank.maximum_volume_m3 < volume.maximum_volume_m3,
+			"o centro conserva água enquanto as bordas perdem profundidade")
 	var low: float = Balance.channel_depth(0.9, 0.18, 0.2, 0.42, 1.0)
 	var full: float = Balance.channel_depth(0.9, 0.18, 0.2, 2.0, 1.0)
 	check(low > 0.0 and low < full and is_equal_approx(full, 0.9), "nível do rio acompanha a vazão dentro da capacidade")
@@ -334,25 +340,38 @@ func _check_confluence_partition() -> void:
 		lake.append(basin)
 		var channel := WaterMesh.Sample.new()
 		channel.position = Vector3(point.x, 5, point.y)
-		channel.margin = 1.0
+		channel.margin = [2.0, 0.10, 0.68][i]
 		channel.ground = basin.ground
 		river.append(channel)
-	var bounds: Array[WaterMesh.Sample] = WaterMesh._clip(lake, true)
-	var flooded_lake: Array[WaterMesh.Sample] = WaterMesh._clip(bounds, false)
-	var candidates: Array[Array] = [river]
-	var remainder: Array[Array] = WaterMesh._exclude_basin(candidates, lake)
-	var lake_area: float = _projected_area(flooded_lake)
-	var river_area: float = 0.0
-	for part: Array[WaterMesh.Sample] in remainder:
-		river_area += _projected_area(part)
-	check(lake_area > 0.0 and river_area > 0.0 and is_equal_approx(lake_area + river_area, 6.0),
+	var grid := Grid.new(TestValley.new(), Vector2.ZERO, 32, 2.0, Grid.create_indices(32), true)
+	var mesh := WaterMesh.new(grid, Riverbed.new(), Vector2.ZERO, 32)
+	var sources: Array[Array] = [river, lake]
+	mesh._polygon(river, -1, sources, 0)
+	var river_end: int = mesh.vertices.size()
+	mesh._polygon(lake, 0, sources, 1)
+	var river_area: float = _projected_area(mesh.vertices, 0, river_end)
+	var lake_area: float = _projected_area(mesh.vertices, river_end, mesh.vertices.size())
+	check(lake_area > 0.0 and river_area > 0.0 and absf(lake_area + river_area - 6.0) < 0.001,
 			"a confluência divide a mesma área sem sobrepor duas superfícies")
 
+	var contacts: int = 0
+	for i: int in range(river_end):
+		for j: int in range(river_end, mesh.vertices.size()):
+			var a: Vector3 = mesh.vertices[i]
+			var b: Vector3 = mesh.vertices[j]
+			if Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z)) < 0.001:
+				check(absf(a.y - b.y) < 0.001, "encontro entre rio e lago sem degrau")
+				if minf(mesh.lake_slots[i].y, mesh.lake_slots[j].y) > 0.005:
+					check(maxf(mesh.columns[i * 2 + 1], mesh.columns[j * 2 + 1]) < 0.001,
+							"mudanças de nível independentes não abrem a junção molhada")
+					contacts += 1
+	check(contacts >= 2, "a confluência possui cotas compartilhadas")
 
-static func _projected_area(polygon: Array[WaterMesh.Sample]) -> float:
+
+static func _projected_area(vertices: PackedVector3Array, first: int, last: int) -> float:
 	var area: float = 0.0
-	for i: int in range(1, polygon.size() - 1):
-		area += (polygon[i + 1].position - polygon[0].position).cross(polygon[i].position - polygon[0].position).y * 0.5
+	for i: int in range(first, last, 3):
+		area += (vertices[i + 2] - vertices[i]).cross(vertices[i + 1] - vertices[i]).y * 0.5
 	return area
 
 

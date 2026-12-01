@@ -120,3 +120,33 @@ Medição em 01/12/2026 com Godot 4.7.2 Standard, Compatibility, Intel UHD OpenG
 O pior quadro da travessia levou 29,17 ms. Houve colisão nas 76 amostras. A região de referência levou 686,54 ms para ser gerada em segundo plano e o passo hídrico medido levou 1.262 µs com quatro regiões no cache. O pico de RAM residente foi de 376,1 MiB, ante 380,3 MiB.
 
 Na vista do rio, a água acrescentou cinco chamadas de desenho e 2.944 primitivas. O tempo médio de quadro foi de 8,34 ms com a água oculta e 8,38 ms com a água visível. As vistas da cachoeira e do lago registraram 117,86 e 118,85 FPS médios.
+
+## Margens assentadas e auditoria automática
+
+O limite matemático de um canal ou de uma bacia podia terminar antes que a superfície tocasse a encosta. A malha anterior fechava o volume com uma face vertical nesse ponto. Agora a coluna perde profundidade perto desse limite e termina no triângulo real do leito. A cota nominal continua no interior onde há margem suficiente. A transparência acompanha a espessura nos últimos centímetros, inclusive na vista submersa. A revisão 2 da seção também amplia discretamente o alcance das bacias para que o relevo fino defina a margem em mais pontos. O ajuste preserva o relevo, a drenagem regional e as seeds.
+
+Quando rio e lago compartilham um triângulo do terreno, o recorte usa o limite superior das profundidades permitidas. A troca de origem acontece onde as superfícies nominais se encontram na mesma cota. Nessa pequena faixa, a animação e as diferenças de nível se atenuam até a cota comum, e voltam gradualmente longe do contato. Isso preserva a junção visível enquanto cada lado responde à vazão e ao armazenamento. A auditoria geométrica verifica a seção nominal, e o teste de regressão da junção confirma a atenuação nos contatos molhados.
+
+A auditoria faz parte de `Testar.ps1` e não usa janela gráfica. Para executá-la sozinha, use `./Testar.ps1 -Hidrologia`. Para reproduzir um ponto específico, use `./Testar.ps1 -Hidrologia -Seed 28491 -Chunk '-6,3'`. Os alertas fornecem seed, chunk, posição global XZ e causa. O processo devolve um código de falha se encontrar alguma violação.
+
+- Na grade de produção, verifica se o caminho D8 chega a uma célula vizinha a jusante, sem ciclos, subidas nem vazão inválida. Também verifica o perfil dos canais.
+- Em seca, chuva forte e chuva normal, verifica a capacidade e a conservação de massa dos lagos, incluindo evaporação, infiltração e transbordamento.
+- Nas malhas, reconstrói o triângulo do leito para conferir cada coluna. Busca faces verticais, margens suspensas e degraus entre superfícies e compara a altura e a profundidade em pares de chunks a cada 25 cm ao longo da costura.
+
+A auditoria anterior à correção reproduziu faces verticais na seed 28491, no chunk (-6, 3), perto de XZ (-373, 204). Foram 2.892 alertas ao usar o gerador anterior. Uma única face pode provocar vários alertas. A revisão passou por 37 chunks, 13.428 faces, 10.467 bordas e 492 passos de lago em duas seeds, sem falhas. O teste direcionado ao chunk (-6, 3) passou em 1,25 s. A auditoria nas duas seeds levou 4,76 s e a suíte completa com `./Testar.ps1 -Grafico` passou em 54,38 s.
+
+- Margem baixa [antes](screenshots/volume_margem.png) · [depois](screenshots/margens_assentadas_margem.png)
+- Confluência [antes](screenshots/volume_rio.png) · [depois](screenshots/margens_assentadas_rio.png)
+- [Cachoeira](screenshots/margens_assentadas_cachoeira.png) · [vista submersa](screenshots/margens_assentadas_submerso.png)
+
+Medição em 01/12/2026 com Godot 4.7.2 Standard, Compatibility, Intel UHD OpenGL 3.3, perfil Leve a 1280 × 720, raio dois, sombras ativas e seed 28491. O comparativo usa a revisão `a8969dd` e o roteiro `./Medir.ps1 -Perfil Leve -Hidrologia -Capturar`. Havia outra janela do jogo aberta.
+
+| Cena | FPS médio anterior → atual | Quadro médio (ms) | p99 (ms) |
+| --- | ---: | ---: | ---: |
+| Floresta | 119,28 → 107,42 | 8,38 → 9,31 | 12,55 → 19,60 |
+| Deserto | 119,06 → 120,24 | 8,40 → 8,32 | 13,31 → 9,58 |
+| Transição | 119,69 → 119,08 | 8,36 → 8,40 | 9,62 → 12,78 |
+| Travessia de 128 m | 116,88 → 116,75 | 8,56 → 8,57 | 16,03 → 15,87 |
+| Rio | 119,37 → 117,68 | 8,38 → 8,50 | 10,40 → 16,86 |
+
+Na travessia, houve colisão nas 76 amostras e o pior quadro levou 30,34 ms. A região de referência ficou pronta em 627 ms em segundo plano, com 73 trechos, 20 lagos e três quedas. O passo hídrico medido levou 551 µs com quatro regiões no cache. O pico de RAM residente ficou em 395,1 MiB, ante 376,1 MiB.
