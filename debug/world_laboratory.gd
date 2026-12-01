@@ -1,6 +1,7 @@
 extends "res://debug/laboratory.gd"
 
 signal graphics_requested
+signal composition_requested(scale_variation: float, clustering: float)
 signal region_requested(region: Climate.Region)
 signal edges_requested(enabled: bool)
 
@@ -17,6 +18,10 @@ var _geography: SpinBox
 var _biomes: SpinBox
 var _transition: SpinBox
 var _trees: SpinBox
+var _shrubs: SpinBox
+var _flowers: SpinBox
+var _tree_scale: SpinBox
+var _clustering: SpinBox
 var _grass: SpinBox
 var _rocks: SpinBox
 var _radius: SpinBox
@@ -24,6 +29,7 @@ var _near: SpinBox
 var _far: SpinBox
 var _shadows: CheckBox
 var _plants: CheckBox
+var _secondary: CheckBox
 var _lod: CheckBox
 var _resolution: OptionButton
 var _map_modes: OptionButton
@@ -45,6 +51,7 @@ func _ready() -> void:
 	_build_graphics(_tab(tabs, "Gráficos"))
 	_build_data(_tab(tabs, "Dados"))
 	_build_map(_tab(tabs, "Mapa"))
+	_build_vegetation(_tab(tabs, "Vegetação"))
 	_body = base
 	tabs.tab_changed.connect(func(index: int) -> void:
 		if index == 3:
@@ -87,8 +94,6 @@ func _build_graphics(content: VBoxContainer) -> void:
 	presets.item_selected.connect(_choose_profile)
 	_resolution = _select("Resolução interna", ["720p", "900p", "1080p"])
 	_radius = _field("Raio de renderização", 1, Manager.MAX_RADIUS, 1)
-	_trees = _field("Densidade de árvores e arbustos", 0, 1, 0.05)
-	_grass = _field("Densidade de grama", 0, 1, 0.05)
 	_rocks = _field("Densidade de rochas", 0, 1, 0.05)
 	_near = _field("LOD próximo (m)", 8, 60, 1)
 	_far = _field("LOD intermediário (m)", 62, 170, 1)
@@ -96,10 +101,32 @@ func _build_graphics(content: VBoxContainer) -> void:
 	content.add_child(flags)
 	_shadows = _check("Sombras", flags)
 	_plants = _check("Vegetação", flags)
-	_lod = _check("LOD", flags)
-	for toggle: CheckBox in [_shadows, _plants, _lod]:
+	for toggle: CheckBox in [_shadows, _plants]:
 		toggle.toggled.connect(func(_enabled: bool) -> void: _apply_graphics())
 	_button("Aplicar ajustes gráficos", _apply_graphics)
+
+
+func _build_vegetation(content: VBoxContainer) -> void:
+	_body = content
+	_trees = _field("Densidade de árvores e cactos", 0, 1, 0.01)
+	_shrubs = _field("Densidade de arbustos", 0, 1, 0.01)
+	_flowers = _field("Densidade de flores", 0, 1, 0.01)
+	_grass = _field("Densidade de vegetação baixa", 0, 1, 0.01)
+	_secondary = _check("Vegetação secundária", content)
+	_lod = _check("LOD da vegetação", content)
+	for toggle: CheckBox in [_secondary, _lod]:
+		toggle.toggled.connect(func(_enabled: bool) -> void: _apply_graphics())
+	_button("Aplicar densidades", _apply_graphics)
+	content.add_child(HSeparator.new())
+	_tree_scale = _field("Variação de escala das árvores", 0, 1, 0.01)
+	_clustering = _field("Intensidade de agrupamento", 0, 1, 0.01)
+	_button("Regenerar composição vegetal", _apply_composition)
+
+
+func _apply_composition() -> void:
+	_tree_scale.apply()
+	_clustering.apply()
+	composition_requested.emit(_tree_scale.value, _clustering.value)
 
 
 func _build_data(content: VBoxContainer) -> void:
@@ -137,11 +164,13 @@ func sync_fields(settings: Settings) -> void:
 	_geography.value = settings.geography_scale
 	_biomes.value = settings.biome_scale
 	_transition.value = settings.transition_width
+	_tree_scale.value = settings.tree_scale_variation
+	_clustering.value = settings.plant_clustering
 
 
 func _commit_editor_values() -> void:
 	super()
-	for input: SpinBox in [_geography, _biomes, _transition]:
+	for input: SpinBox in [_geography, _biomes, _transition, _tree_scale, _clustering]:
 		input.apply()
 
 
@@ -150,6 +179,8 @@ func _settings_from_fields() -> Settings:
 	next.geography_scale = _geography.value
 	next.biome_scale = _biomes.value
 	next.transition_width = _transition.value
+	next.tree_scale_variation = _tree_scale.value
+	next.plant_clustering = _clustering.value
 	return next
 
 
@@ -185,27 +216,33 @@ func _sync_graphics() -> void:
 	_resolution.select(2 if _options.height == 1080 else (1 if _options.height == 900 else 0))
 	_radius.value = _options.radius
 	_trees.value = _options.trees
+	_shrubs.value = _options.shrubs
+	_flowers.value = _options.flowers
 	_grass.value = _options.grass
 	_rocks.value = _options.rocks
 	_near.value = _options.near_detail
 	_far.value = _options.far_detail
 	_shadows.set_pressed_no_signal(_options.shadows)
 	_plants.set_pressed_no_signal(_options.vegetation)
+	_secondary.set_pressed_no_signal(_options.secondary_vegetation)
 	_lod.set_pressed_no_signal(_options.lod)
 
 
 func _apply_graphics() -> void:
-	for input: SpinBox in [_radius, _trees, _grass, _rocks, _near, _far]:
+	for input: SpinBox in [_radius, _trees, _shrubs, _flowers, _grass, _rocks, _near, _far]:
 		input.apply()
 	_options.radius = int(_radius.value)
 	_options.height = 720 + 180 * _resolution.selected
 	_options.trees = _trees.value
+	_options.shrubs = _shrubs.value
+	_options.flowers = _flowers.value
 	_options.grass = _grass.value
 	_options.rocks = _rocks.value
 	_options.near_detail = _near.value
 	_options.far_detail = _far.value
 	_options.shadows = _shadows.button_pressed
 	_options.vegetation = _plants.button_pressed
+	_options.secondary_vegetation = _secondary.button_pressed
 	_options.lod = _lod.button_pressed
 	graphics_requested.emit()
 

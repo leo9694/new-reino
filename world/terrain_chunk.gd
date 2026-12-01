@@ -1,5 +1,6 @@
 extends Node3D
 
+const Options = preload("res://core/configuration/visual_settings.gd")
 const Nature = preload("res://rendering/chunk_nature.gd")
 const Library = preload("res://rendering/nature_library.gd")
 const Job = preload("res://world/chunk_job.gd")
@@ -55,11 +56,11 @@ func set_collision(enabled: bool) -> void:
 	add_child(ground)
 
 
-func grow(bank: Library) -> void:
+func grow(bank: Library, options: Options, gap: float) -> void:
 	if pending.is_empty():
 		return
 	var kind: int = pending.pop_front()
-	nature.create(self, bank, kind, groups[kind])
+	nature.create(self, bank, kind, groups[kind], options, gap)
 	groups.erase(kind)
 
 

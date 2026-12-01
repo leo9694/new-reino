@@ -9,3 +9,6 @@ Capturas produzidas pelo renderizador Compatibility no perfil Leve a 1280 × 720
 - [Floresta baixa](screenshots/floresta.png)
 - [Deserto](screenshots/deserto.png)
 - [Transição](screenshots/transicao.png)
+
+
+O refinamento das formas, materiais e composições de vegetação está documentado com novas capturas. [Vegetação](VEGETACAO.md)

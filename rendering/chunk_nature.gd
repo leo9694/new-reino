@@ -7,75 +7,96 @@ const Scatter = preload("res://procedural/biomes/scatter.gd")
 var batches: Dictionary[int, MultiMeshInstance3D] = {}
 
 
-func create(parent: Node3D, bank: Library, kind: int, placements: Array) -> void:
+func create(parent: Node3D, bank: Library, batch: int, placements: Array, options: Options, gap: float) -> void:
+	var kind: int = Scatter.kind_of(batch)
+	var tier: int = _tier(options, gap, -1, kind)
 	var node := MultiMeshInstance3D.new()
 	var instances := MultiMesh.new()
 	instances.transform_format = MultiMesh.TRANSFORM_3D
-	instances.mesh = bank.mesh_for(kind)
-	instances.custom_aabb = _bounds(placements, instances.mesh.get_aabb())
+	instances.use_colors = not Scatter.is_rock(kind)
+	instances.mesh = bank.mesh_for(kind, tier, Scatter.variant_of(batch))
+	instances.custom_aabb = _bounds(placements, instances.mesh.get_aabb(), kind)
 	placements.sort_custom(func(a: Scatter.Placement, b: Scatter.Placement) -> bool: return a.rank < b.rank)
 	instances.instance_count = placements.size()
 	for index: int in range(placements.size()):
 		var placement: Scatter.Placement = placements[index]
 		instances.set_instance_transform(index, placement.transform)
+		if instances.use_colors:
+			instances.set_instance_color(index, placement.tint)
 	node.multimesh = instances
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	match kind:
-		Scatter.Kind.GRASS, Scatter.Kind.FLOWER:
-			node.visibility_range_end = 52.0
-		Scatter.Kind.SHRUB, Scatter.Kind.DRY:
-			node.visibility_range_end = 118.0
-		_:
-			node.visibility_range_end = 180.0
-	batches[kind] = node
+	node.set_meta(&"tier", tier)
+	batches[batch] = node
+	_update_batch(node, bank, batch, options, gap)
 	parent.add_child(node)
 
 
-static func _bounds(placements: Array, local: AABB) -> AABB:
+static func _bounds(placements: Array, local: AABB, kind: int) -> AABB:
 	var first: Scatter.Placement = placements[0]
 	var result: AABB = first.transform * local
 	for i: int in range(1, placements.size()):
 		var item: Scatter.Placement = placements[i]
 		result = result.merge(item.transform * local)
-	return result.grow(0.8)
+	var margin: float = 3.3 if kind == Scatter.Kind.TREE else 0.85
+	return result.grow(margin)
+
+
+static func _tier(options: Options, gap: float, previous: int, kind: int) -> int:
+	if not options.lod and not Scatter.is_rock(kind):
+		return 0
+	if gap > options.far_detail + (-6.0 if previous == 2 else 6.0):
+		return 2
+	if options.profile == Options.Profile.ULTRA or gap > options.near_detail + (4.0 if previous == 0 else -4.0):
+		return 1
+	return 0
 
 
 func apply(bank: Library, options: Options, gap: float) -> void:
-	for kind: int in batches:
-		var node: MultiMeshInstance3D = batches[kind]
-		var is_rock: bool = kind in [Scatter.Kind.FOREST_ROCK, Scatter.Kind.DESERT_ROCK]
-		var is_ground: bool = kind in [Scatter.Kind.GRASS, Scatter.Kind.FLOWER]
-		var current_tier: int = int(node.get_meta(&"tier", -1))
-		var margin: float = 4.0 if current_tier == 0 else -4.0
-		var tier: int = 0
-		if options.lod:
-			if gap > options.far_detail + (6.0 if current_tier < 2 else -6.0):
-				tier = 2
-			elif gap > options.near_detail + margin:
-				tier = 1
-			if options.profile == Options.Profile.ULTRA:
-				tier = maxi(1, tier)
-		var limit: float = options.trees
-		if is_ground:
+	for batch: int in batches:
+		_update_batch(batches[batch], bank, batch, options, gap)
+
+
+func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options: Options, gap: float) -> void:
+	var kind: int = Scatter.kind_of(batch)
+	var variant: int = Scatter.variant_of(batch)
+	var rock: bool = Scatter.is_rock(kind)
+	var canopy: bool = Scatter.is_canopy(kind)
+	var ground_cover: bool = kind in [Scatter.Kind.GRASS, Scatter.Kind.FLOWER] or (kind == Scatter.Kind.DRY and variant == 1)
+	var previous: int = int(node.get_meta(&"tier", -1))
+	var next: int = _tier(options, gap, previous, kind)
+	if previous != next:
+		node.multimesh.mesh = bank.mesh_for(kind, next, variant)
+		node.set_meta(&"tier", next)
+	var limit: float
+	match kind:
+		Scatter.Kind.FLOWER:
+			limit = options.flowers
+		Scatter.Kind.GRASS:
 			limit = options.grass
-			node.visibility_range_end = 36.0 + options.grass * 36.0
-		elif is_rock:
-			limit = options.rocks
-			node.visibility_range_end = 75.0 + 37.0 * options.radius
-		else:
-			node.visibility_range_end = 70.0 + 34.0 * options.radius
-		if current_tier != tier:
-			node.multimesh.mesh = bank.mesh_for(kind, tier)
-			node.set_meta(&"tier", tier)
-		node.multimesh.visible_instance_count = ceili(limit * node.multimesh.instance_count)
-		node.visible = (options.vegetation or is_rock) and limit > 0.0
-		node.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if options.shadows and not is_ground
-				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		Scatter.Kind.DRY:
+			limit = options.grass if ground_cover else options.shrubs
+		Scatter.Kind.SHRUB:
+			limit = options.shrubs
+		_:
+			limit = options.rocks if rock else options.trees
+	var range_end: float = 70.0 + 34.0 * options.radius
+	if rock:
+		range_end = 75.0 + 37.0 * options.radius
+	elif ground_cover:
+		range_end = 32.0 + 26.0 * limit
+	elif not canopy:
+		range_end = 72.0 + 14.0 * options.radius
+	node.visibility_range_end = range_end
+	var count: int = roundi(limit * node.multimesh.instance_count)
+	if count != node.multimesh.visible_instance_count:
+		node.multimesh.visible_instance_count = count
+	node.visible = count > 0 and (rock or (options.vegetation and (canopy or options.secondary_vegetation)))
+	node.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if options.shadows and (rock or canopy)
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 
 func count_active() -> int:
 	var count: int = 0
 	for node: MultiMeshInstance3D in batches.values():
 		if node.visible:
-			count += node.multimesh.visible_instance_count if node.multimesh.visible_instance_count >= 0 else node.multimesh.instance_count
+			count += node.multimesh.visible_instance_count
 	return count

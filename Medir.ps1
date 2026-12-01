@@ -2,7 +2,8 @@ param(
     [ValidateSet('Ultra', 'Leve', 'Equilibrado')]
     [string]$Perfil = 'Leve',
     [switch]$Referencia,
-    [switch]$Capturar
+    [switch]$Capturar,
+    [switch]$Vegetacao
 )
 
 $ErrorActionPreference = 'Stop'
@@ -10,11 +11,12 @@ $ErrorActionPreference = 'Stop'
 Assert-Godot
 $log = Join-Path $env:TEMP "ProceduralWorld-benchmark-$PID.log"
 $script = if ($Referencia) { 'res://benchmarks/measure.gd' } else { 'res://benchmarks/measure_world.gd' }
-$arguments = @('--path', '.', '--resolution', '1280x720', '--log-file', ('"{0}"' -f $log),
+$arguments = @('--path', '.', '--audio-driver', 'Dummy', '--resolution', '1280x720', '--log-file', ('"{0}"' -f $log),
     '--script', $script, '--', '--benchmark')
 if ($Perfil -eq 'Ultra') { $arguments += '--ultra' }
 if ($Perfil -eq 'Equilibrado') { $arguments += '--balanced' }
 if ($Capturar -and -not $Referencia) { $arguments += '--capture' }
+if ($Vegetacao -and -not $Referencia) { $arguments += '--vegetation' }
 $process = Start-Process -FilePath $GodotGui -WorkingDirectory $ProjectPath -ArgumentList $arguments -PassThru
 $peakWorkingSet = 0L
 try {

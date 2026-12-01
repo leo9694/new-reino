@@ -16,3 +16,6 @@ var octaves: int = DEFAULT_OCTAVES
 var geography_scale: float = 1.0
 var biome_scale: float = 1.0
 var transition_width: float = 0.17
+
+var tree_scale_variation: float = 0.72
+var plant_clustering: float = 0.70

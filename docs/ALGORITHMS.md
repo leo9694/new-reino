@@ -17,6 +17,6 @@
 
 Cada célula pertence a um único chunk. A posição do objeto fica no interior da célula e a altura é interpolada no mesmo triângulo usado para renderização e colisão. Pedras e flora são decorativas. A máscara climática define árvores verdes somente em pontos com peso florestal positivo. A busca por regiões percorre anéis de candidatos em ordem determinística e retorna o ponto de melhor aproximação se o peso alvo não ocorrer no raio pesquisado.
 
-A árvore representativa tem 381 triângulos perto, 158 na faixa intermediária e 69 à distância. O banco reúne até 24 combinações de categoria e LOD, geradas sob demanda em memória.
+O banco gera até 57 malhas em memória, com cinco formas de árvore, três tipos de cacto e variantes de apoio em três níveis. O mundo permanece na v2. A distribuição vegetal usa v3. [Detalhes da vegetação](VEGETACAO.md)
 
 A garantia de reprodução se aplica à mesma seed, parâmetros, versão do algoritmo e build da Godot. A comparação binária entre versões ou arquiteturas distintas depende da precisão e da implementação nativa. [FastNoiseLite](https://docs.godotengine.org/en/4.7/classes/class_fastnoiselite.html)

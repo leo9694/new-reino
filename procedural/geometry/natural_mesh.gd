@@ -32,7 +32,23 @@ func triangle(a: Vector3, b: Vector3, c: Vector3, outward: Vector3, shade: Color
 		_colors.append(Color(clampf(shade.r + amount, 0.0, 1.0), clampf(shade.g + amount, 0.0, 1.0), clampf(shade.b + amount, 0.0, 1.0)))
 
 
-func tube(centers: PackedVector3Array, radii: PackedFloat32Array, sides: int, color: Color) -> void:
+func painted_triangle(a: Vector3, b: Vector3, c: Vector3, normals: PackedVector3Array,
+		colors: PackedColorArray, smooth_weight: float) -> void:
+	var normal: Vector3 = (c - a).cross(b - a).normalized()
+	var outward: Vector3 = normals[0] + normals[1] + normals[2]
+	var flipped: bool = normal.dot(outward) < 0.0
+	if flipped:
+		normal = -normal
+	var points: Array[Vector3] = [a, b, c]
+	for i: int in ([0, 2, 1] if flipped else [0, 1, 2]):
+		var safe_weight: float = smooth_weight if normal.dot(normals[i]) > 0.12 else 0.0
+		_vertices.append(points[i])
+		_normals.append(normal.lerp(normals[i], safe_weight).normalized())
+		_colors.append(colors[i])
+
+
+func tube(centers: PackedVector3Array, radii: PackedFloat32Array, sides: int, color: Color,
+		smooth_weight: float = 0.0, rib: float = 0.0) -> void:
 	var rings: Array[PackedVector3Array] = []
 	for i: int in range(centers.size()):
 		var along: Vector3 = (centers[mini(i + 1, centers.size() - 1)] - centers[maxi(0, i - 1)]).normalized()
@@ -41,7 +57,8 @@ func tube(centers: PackedVector3Array, radii: PackedFloat32Array, sides: int, co
 		var ring := PackedVector3Array()
 		for k: int in range(sides):
 			var t: float = TAU * k / sides
-			ring.append(centers[i] + (lateral * cos(t) + crosswise * sin(t)) * radii[i])
+			var contour: float = 1.0 + rib * cos(t * (sides / 2.0))
+			ring.append(centers[i] + (lateral * cos(t) + crosswise * sin(t)) * radii[i] * contour)
 		rings.append(ring)
 	for i: int in range(centers.size() - 1):
 		for j: int in range(sides):
@@ -50,10 +67,17 @@ func tube(centers: PackedVector3Array, radii: PackedFloat32Array, sides: int, co
 			var b: Vector3 = rings[i][next]
 			var c: Vector3 = rings[i + 1][j]
 			var d: Vector3 = rings[i + 1][next]
-			var outward: Vector3 = a + b - centers[i] * 2.0
-			var tint: Color = color.lightened(0.12 * float(j % 3) / 2.0)
-			triangle(a, b, c, outward, tint, 0.007)
-			triangle(b, d, c, outward, tint, 0.007)
+			var n0: Vector3 = (a - centers[i]).normalized()
+			var n1: Vector3 = (b - centers[i]).normalized()
+			var n2: Vector3 = (c - centers[i + 1]).normalized()
+			var n3: Vector3 = (d - centers[i + 1]).normalized()
+			var tint: Color = color.lightened(0.09 * float(j % 3) / 2.0)
+			var lower: Color = tint.darkened(0.15) if i == 0 else tint
+			var upper: Color = tint.lightened(0.03 + 0.032 * i)
+			painted_triangle(a, b, c, PackedVector3Array([n0, n1, n2]),
+					PackedColorArray([lower, lower, upper]), smooth_weight)
+			painted_triangle(b, d, c, PackedVector3Array([n1, n3, n2]),
+					PackedColorArray([lower, upper, upper]), smooth_weight)
 	var top: int = rings.size() - 1
 	var outward: Vector3 = centers[top] - centers[top - 1]
 	for k: int in range(sides):

@@ -4,11 +4,14 @@ const Demo = preload("res://scenes/world_demo.gd")
 const SCENE = preload("res://scenes/world_demo.tscn")
 const Climate = preload("res://procedural/biomes/climate.gd")
 const Options = preload("res://core/configuration/visual_settings.gd")
+const Scatter = preload("res://procedural/biomes/scatter.gd")
+const ChunkNature = preload("res://rendering/chunk_nature.gd")
 const Job = preload("res://world/chunk_job.gd")
 
 const NAMES: Array[String] = ["floresta", "deserto", "transicao"]
 var _demo: Demo
 var _capture: bool
+var _vegetation: bool
 
 
 func _initialize() -> void:
@@ -22,6 +25,7 @@ func _run() -> void:
 		return
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	_capture = args.has("--capture")
+	_vegetation = args.has("--vegetation")
 	var profile: Options.Profile = Options.Profile.LIGHT
 	if args.has("--ultra"):
 		profile = Options.Profile.ULTRA
@@ -52,9 +56,12 @@ func _run() -> void:
 		await create_timer(0.8).timeout
 		print("%s chunk=%s peso_deserto=%.3f" % [NAMES[i], keys[i],
 			climate.desert_weight(_demo.global_flat().x, _demo.global_flat().y)])
-		if _capture and not await _snapshot(NAMES[i]):
+		if _capture and not await _snapshot(("vegetacao_" if _vegetation else "") + NAMES[i]):
 			return
 		await _measure(NAMES[i], 4.0)
+		if _capture and _vegetation and i < 2:
+			if not await _capture_detail(i):
+				return
 	var origin: Vector2 = Vector2(keys[0]) * Job.SIZE + Vector2(32, 32)
 	var finish: Vector2 = Vector2(keys[1]) * Job.SIZE + Vector2(32, 32)
 	_demo.travel_to(keys[0], Vector2(32, 32), 7.0)
@@ -67,7 +74,31 @@ func _run() -> void:
 	print("geracao chunks=%d media_ms=%.3f maior_fatia_ms=%.3f maior_tick_stream_ms=%.3f retidos_final=%d" % [
 		_demo.stream.completed, _demo.stream.build_total_ms / maxi(_demo.stream.completed, 1),
 		_demo.stream.max_slice_ms, _demo.stream.max_stream_ms, _demo.stream.chunks.size()])
+	if _vegetation and not await _compare_layers(keys):
+		return
 	quit()
+
+
+func _compare_layers(keys: Array[Vector2i]) -> bool:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	print("Comparação de camadas, modo VSync reportado: ", DisplayServer.window_get_vsync_mode())
+	var options: Options = _demo.stream.options
+	for region: int in range(2):
+		_demo.travel_to(keys[region], Vector2(32, 32), 4.0)
+		if not await _settle():
+			return false
+		_orient(keys[region], region)
+		for phase: int in range(3):
+			options.vegetation = phase < 2
+			options.secondary_vegetation = phase == 0
+			_demo.apply_graphics()
+			await create_timer(0.65).timeout
+			var phase_name: String = ["completo", "copas", "sem_vegetacao"][phase]
+			await _measure(NAMES[region] + "_" + phase_name, 4.0)
+		options.vegetation = true
+		options.secondary_vegetation = true
+		_demo.apply_graphics()
+	return true
 
 
 func _settle() -> bool:
@@ -102,6 +133,41 @@ func _orient(key: Vector2i, region: int) -> void:
 	var y: float = _demo.stream.field.height(target.x, target.y)
 	var point: Vector3 = camera.global_position
 	camera.look_at(Vector3(point.x + forward.x * 38.0, y + 1.8, point.z + forward.y * 38.0))
+
+
+func _capture_detail(region: int) -> bool:
+	var camera: Camera3D = _demo.explorer.camera
+	var original: Transform3D = camera.global_transform
+	var target_kind: int = Scatter.Kind.TREE if region == 0 else Scatter.Kind.CACTUS
+	var target: AABB
+	var best: float = INF
+	for key: Vector2i in _demo.stream.active_keys():
+		var nature: ChunkNature = _demo.stream.chunks[key].nature
+		for batch: int in nature.batches:
+			if Scatter.kind_of(batch) != target_kind:
+				continue
+			var node: MultiMeshInstance3D = nature.batches[batch]
+			if not node.visible:
+				continue
+			var mesh: MultiMesh = node.multimesh
+			for i: int in range(mesh.visible_instance_count):
+				var bounds: AABB = (node.global_transform * mesh.get_instance_transform(i)) * mesh.mesh.get_aabb()
+				var position: Vector3 = bounds.get_center()
+				var score: float = camera.global_position.distance_to(position) - bounds.size.y * (1.6 if region == 0 else 3.0)
+				if score < best:
+					best = score
+					target = bounds
+	if best == INF:
+		printerr("Nenhum exemplar disponível para captura de perto.")
+		quit(1)
+		return false
+	var center: Vector3 = target.get_center()
+	var clearance: float = maxf(target.size.y * 1.55, target.size.x * 1.35)
+	camera.global_position = center + Vector3(-0.48, 0.03, 0.88) * clearance
+	camera.look_at(center)
+	var captured: bool = await _snapshot("vegetacao_detalhe_" + NAMES[region])
+	camera.global_transform = original
+	return captured
 
 
 func _snapshot(name: String) -> bool:
@@ -164,6 +230,34 @@ func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, fini
 		samples[ceili(samples.size() * 0.95) - 1], samples[ceili(samples.size() * 0.99) - 1],
 		worst, total_draws / ticks, total_primitives / ticks, total_render_objects / ticks, float(total_instances) / ticks,
 		peak_retained, peak_pending, missed_ground, ticks, str(climates.keys())])
+	if _vegetation:
+		var visible: Vector2i = _visible_vegetation()
+		print("%s visiveis_estimados copas=%d secundarios=%d" % [label, visible.x, visible.y])
+
+
+func _visible_vegetation() -> Vector2i:
+	var count := Vector2i.ZERO
+	var camera: Camera3D = _demo.explorer.camera
+	for key: Vector2i in _demo.stream.active_keys():
+		var nature: ChunkNature = _demo.stream.chunks[key].nature
+		for batch: int in nature.batches:
+			var kind: int = Scatter.kind_of(batch)
+			var node: MultiMeshInstance3D = nature.batches[batch]
+			if not node.visible or Scatter.is_rock(kind):
+				continue
+			var mesh: MultiMesh = node.multimesh
+			var aabb_center: Vector3 = node.to_global(mesh.custom_aabb.get_center())
+			if node.visibility_range_end > 0.0 and camera.global_position.distance_to(aabb_center) >= node.visibility_range_end:
+				continue
+			var local_center: Vector3 = mesh.mesh.get_aabb().get_center()
+			for i: int in range(mesh.visible_instance_count):
+				var point: Vector3 = node.to_global(mesh.get_instance_transform(i) * local_center)
+				if camera.is_position_in_frustum(point):
+					if Scatter.is_canopy(kind):
+						count.x += 1
+					else:
+						count.y += 1
+	return count
 
 
 func _steer(point: Vector2, direction: Vector2) -> void:

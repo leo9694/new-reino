@@ -28,6 +28,7 @@ func _ready() -> void:
 	laboratory.apply_requested.connect(request_generation)
 	laboratory.flight_requested.connect(toggle_flight)
 	laboratory.graphics_requested.connect(apply_graphics)
+	laboratory.composition_requested.connect(regenerate_vegetation)
 	laboratory.region_requested.connect(locate_region)
 	laboratory.edges_requested.connect(stream.set_edges)
 	laboratory.sync_fields(settings)
@@ -44,6 +45,15 @@ func request_generation(next: Settings) -> void:
 	stream.configure(next)
 	travel_to(stream.field.climate.locate(Climate.Region.FOREST, Vector2i.ZERO))
 	laboratory.world_changed(global_flat())
+
+
+func regenerate_vegetation(scale_variation: float, clustering: float) -> void:
+	settings.tree_scale_variation = scale_variation
+	settings.plant_clustering = clustering
+	stream.configure(settings)
+	explorer.set_physics_process(false)
+	waiting = true
+	laboratory.set_generating(true)
 
 
 func travel_to(key: Vector2i, offset: Vector2 = Vector2(32, 32), altitude_offset: float = 0.0) -> void:

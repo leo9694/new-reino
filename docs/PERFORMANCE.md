@@ -45,3 +45,6 @@ O maior aumento de carga apareceu no Equilibrado, que combina raio maior, mais i
 Os testes com cinco seeds verificaram reprodução, costuras em dois eixos, clima, malhas decorativas, distribuição, ausência de duplicação, descarregamento e regeneração após voltar a um local. A varredura headless incluiu 20 mudanças adicionais de centro, recentralização após mais de um quilômetro e verificação de limite de chunks e de memória estática. O teste gráfico cobre movimento real do controlador, salto, colisão após cruzar uma borda, teleporte, mapa e mudança de perfil.
 
 Os ensaios gráficos de comparação usam 720p, inclusive no perfil Equilibrado. Memória gráfica compartilhada e sessões de longa duração ficaram fora das medições. O terreno mantém a mesma topologia em toda a janela ativa. O custo de geração por chunk e os contadores de renderização são medidos separadamente. [Performance da Godot](https://docs.godotengine.org/en/4.7/classes/class_performance.html)
+
+
+A revisão de 01/12/2026 tem uma comparação própria, incluindo o custo por camada nos três perfis. [Benchmark da vegetação](VEGETACAO_DESEMPENHO.md)

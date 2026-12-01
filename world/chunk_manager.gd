@@ -62,7 +62,7 @@ func configure(settings: Settings) -> void:
 	queue.clear()
 	_job = null
 	field = Field.new(settings)
-	_flora = Scatter.new(settings.world_seed)
+	_flora = Scatter.new(settings.world_seed, settings.tree_scale_variation, settings.plant_clustering)
 	_amplitude = settings.amplitude
 	completed = 0
 	last_build_ms = 0.0
@@ -104,8 +104,7 @@ func stream(local: Vector3, direction: Vector3) -> void:
 		_dirty = false
 	var started: int = Time.get_ticks_usec()
 	_build_slice()
-	if Time.get_ticks_usec() - started < BUDGET_USEC:
-		_grow_one()
+	_grow_pending(started + BUDGET_USEC)
 	if _visuals_dirty or _view.distance_squared_to(_last_view) > 64.0:
 		_refresh_visuals()
 	max_stream_ms = maxf(max_stream_ms, (Time.get_ticks_usec() - frame_start) / 1000.0)
@@ -181,7 +180,9 @@ func _place(chunk: Chunk, key: Vector2i) -> void:
 	chunk.position = Vector3(origin.x, 0, origin.y)
 
 
-func _grow_one() -> void:
+func _grow_pending(deadline: int) -> void:
+	if Time.get_ticks_usec() >= deadline:
+		return
 	var best: Chunk
 	var best_priority: int = 10000
 	for key: Vector2i in chunks:
@@ -191,9 +192,11 @@ func _grow_one() -> void:
 			if priority < best_priority:
 				best = chunk
 				best_priority = priority
-	if best != null:
-		best.grow(_nature)
-		_apply_chunk_options(best)
+	if best == null:
+		return
+	var gap: float = _chunk_gap(best)
+	while not best.pending.is_empty() and Time.get_ticks_usec() < deadline:
+		best.grow(_nature, options, gap)
 
 
 func graphics_changed() -> void:
@@ -246,6 +249,9 @@ func _refresh_visuals() -> void:
 
 
 func _apply_chunk_options(chunk: Chunk) -> void:
+	chunk.nature.apply(_nature, options, _chunk_gap(chunk))
+
+
+func _chunk_gap(chunk: Chunk) -> float:
 	var relative: Vector3 = chunk.position + Vector3(Job.SIZE * 0.5, 0, Job.SIZE * 0.5) - _view
-	var gap: float = Vector2(relative.x, relative.z).length()
-	chunk.nature.apply(_nature, options, gap)
+	return Vector2(relative.x, relative.z).length()

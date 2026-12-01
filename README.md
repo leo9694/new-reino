@@ -15,7 +15,7 @@ Abra **Iniciar.cmd** com dois cliques. Em outro computador, execute `tools\Prepa
 | F2 | Alternar a câmera livre |
 | Espaço e Ctrl em voo | Subir e descer |
 
-No laboratório, **Mundo** altera seed e geração, **Gráficos** troca perfis e detalhes, **Dados** exibe métricas e localiza biomas, e **Mapa** amostra as máscaras ambientais. Para testar os dois biomas na mesma seed, abra **F1 → Dados** e escolha **Floresta**, **Deserto** ou **Transição**. Ao regenerar, o explorador retorna a um ponto de floresta determinado pela seed.
+No laboratório, **Mundo** altera seed e geração, **Gráficos** troca perfis e detalhes, **Dados** exibe métricas e localiza biomas, e **Mapa** amostra as máscaras ambientais. Em **Vegetação**, controle as densidades, o LOD e a composição de bosques e clareiras. Para testar os dois biomas na mesma seed, abra **F1 → Dados** e escolha **Floresta**, **Deserto** ou **Transição**. Ao regenerar, o explorador retorna a um ponto de floresta determinado pela seed.
 
 ## Desenvolvimento
 
@@ -31,9 +31,10 @@ No laboratório, **Mundo** altera seed e geração, **Gráficos** troca perfis e
 | `.\Medir.ps1` | Medir o mundo no perfil Leve a 720p |
 | `.\Medir.ps1 -Perfil Ultra` | Medir o perfil Ultra Leve a 720p |
 | `.\Medir.ps1 -Perfil Equilibrado` | Medir o perfil Equilibrado a 720p |
-| `.\Medir.ps1 -Capturar` | Medir e salvar três capturas reais |
+| `.Medir.ps1 -Capturar` | Medir e salvar três capturas reais |
+| `.Medir.ps1 -Vegetacao -Capturar` | Medir por camada e salvar paisagens e detalhes da vegetação |
 | `.\Medir.ps1 -Referencia` | Repetir o benchmark da cena finita |
 
 O modo rápido mantém as verificações com cinco seeds, costuras, vegetação, colisão e recriação de chunks. A suíte completa acrescenta 20 mudanças de centro para verificar retenção e memória. As duas usam passos simulados fixos no modo headless e mostram a duração real de cada teste. A opção `-Grafico` acrescenta o teste em janela no relógio real e pode ser combinada com qualquer modo.
 
-[Arquitetura](docs/ARCHITECTURE.md) · [Algoritmos](docs/ALGORITHMS.md) · [Direção artística](docs/ART_DIRECTION.md) · [Desempenho](docs/PERFORMANCE.md) · [Roadmap](docs/ROADMAP.md)
+[Arquitetura](docs/ARCHITECTURE.md) · [Algoritmos](docs/ALGORITHMS.md) · [Direção artística](docs/ART_DIRECTION.md) · [Desempenho](docs/PERFORMANCE.md) · [Roadmap](docs/ROADMAP.md) · [Vegetação](docs/VEGETACAO.md)

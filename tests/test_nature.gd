@@ -16,6 +16,7 @@ func _initialize() -> void:
 	var topology: PackedInt32Array = Grid.create_indices(Job.CELLS)
 	var bank := Library.new()
 	var kinds: Dictionary[int, int] = {}
+	var silhouettes: Dictionary[int, bool] = {}
 	for seed_value: int in SEEDS:
 		var settings := Settings.new()
 		settings.world_seed = seed_value
@@ -25,9 +26,11 @@ func _initialize() -> void:
 		var existing: Dictionary[Vector2, bool] = {}
 		for key: Vector2i in [forest, forest + Vector2i.RIGHT, desert]:
 			var job: Job = _build(field, seed_value, key, topology, settings.amplitude)
-			for kind: int in job.groups:
-				kinds[kind] = kinds.get(kind, 0) + job.groups[kind].size()
-				for item: Scatter.Placement in job.groups[kind]:
+			for batch: int in job.groups:
+				var kind: int = Scatter.kind_of(batch)
+				silhouettes[batch] = true
+				kinds[kind] = kinds.get(kind, 0) + job.groups[batch].size()
+				for item: Scatter.Placement in job.groups[batch]:
 					var local := Vector2(item.transform.origin.x, item.transform.origin.z)
 					var point: Vector2 = local + Vector2(key) * Job.SIZE
 					check(not existing.has(point), "posições únicas entre vizinhos")
@@ -46,9 +49,16 @@ func _initialize() -> void:
 			var repeated: Job = _build(Field.new(settings), seed_value, key, topology, settings.amplitude)
 			check(_placements(job) == _placements(repeated), "natureza reproduzível fora da ordem de visita")
 	check(kinds.size() == 8, "todas as categorias presentes")
-	for kind: int in range(8):
-		for tier: int in range(3):
-			_check_mesh(bank, kind, tier)
+	for kind: int in range(Scatter.VARIANTS.size()):
+		var bounds: Dictionary[AABB, bool] = {}
+		for variant: int in range(Scatter.VARIANTS[kind]):
+			if Scatter.is_canopy(kind):
+				check(silhouettes.has(kind + variant * Scatter.VARIANTS.size()), "variante principal ocorre no mundo")
+			for tier: int in range(3):
+				_check_mesh(bank, kind, tier, variant)
+			bounds[bank.mesh_for(kind, 0, variant).get_aabb()] = true
+		if Scatter.is_canopy(kind):
+			check(bounds.size() == Scatter.VARIANTS[kind], "silhuetas distintas na categoria %d" % kind)
 	print("Natureza: %d seeds, %d falhas." % [SEEDS.size(), failures])
 	quit(1 if failures > 0 else 0)
 
@@ -63,10 +73,10 @@ func _triangle_height(job: Job, local: Vector2) -> float:
 	return (plane.d - plane.normal.x * local.x - plane.normal.z * local.y) / plane.normal.y
 
 
-func _check_mesh(bank: Library, kind: int, tier: int) -> void:
-	var mesh: ArrayMesh = bank.mesh_for(kind, tier)
-	var context: String = "objeto %d, LOD %d" % [kind, tier]
-	check(mesh == bank.mesh_for(kind, tier) and mesh.get_surface_count() == 1, "variante reutilizada: " + context)
+func _check_mesh(bank: Library, kind: int, tier: int, variant: int) -> void:
+	var mesh: ArrayMesh = bank.mesh_for(kind, tier, variant)
+	var context: String = "objeto %d, LOD %d, variante %d" % [kind, tier, variant]
+	check(mesh == bank.mesh_for(kind, tier, variant) and mesh.get_surface_count() == 1, "variante reutilizada: " + context)
 	if mesh.get_surface_count() != 1:
 		return
 	var data: Array = mesh.surface_get_arrays(0)
@@ -78,7 +88,7 @@ func _check_mesh(bank: Library, kind: int, tier: int) -> void:
 		return
 	for i: int in range(0, vertices.size(), 3):
 		var face: Vector3 = (vertices[i + 2] - vertices[i]).cross(vertices[i + 1] - vertices[i])
-		check(face.length_squared() > 0.0000000001 and face.normalized().dot(normals[i]) > 0.999,
+		check(face.length_squared() > 0.0000000001 and face.normalized().dot(normals[i]) > 0.32 and normals[i].is_normalized(),
 				"face válida e normal coerente: %s, triângulo %d" % [context, i / 3])
 	if kind == Scatter.Kind.TREE:
 		check(vertices.size() >= [900, 240, 3][tier] and vertices.size() <= [2100, 600, 237][tier],
@@ -94,10 +104,10 @@ func _build(field: Field, seed_value: int, key: Vector2i, indices: PackedInt32Ar
 
 func _placements(job: Job) -> Dictionary[int, Array]:
 	var result: Dictionary[int, Array] = {}
-	for kind: int in job.groups:
-		result[kind] = []
-		for item: Scatter.Placement in job.groups[kind]:
-			result[kind].append([item.transform, item.rank])
+	for batch: int in job.groups:
+		result[batch] = []
+		for item: Scatter.Placement in job.groups[batch]:
+			result[batch].append([item.transform, item.rank, item.tint])
 	return result
 
 

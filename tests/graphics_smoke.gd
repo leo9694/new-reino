@@ -55,6 +55,27 @@ func _run() -> void:
 	var map: Control = _demo.laboratory.find_children("*", "Control", true, false).filter(
 			func(node: Node) -> bool: return node.get_script() == preload("res://debug/inspection_map.gd")).front()
 	check(map.is_visible_in_tree() and not map.is_processing() and map.get("_texture") != null, "mapa sob demanda")
+	tabs.current_tab = 4
+	for node: Node in tabs.get_tab_control(4).find_children("*", "CheckBox", true, false):
+		var toggle := node as CheckBox
+		toggle.button_pressed = false
+	check(not _demo.stream.options.secondary_vegetation and not _demo.stream.options.lod, "controles independentes da vegetação")
+	var inputs: Array[Node] = tabs.get_tab_control(4).find_children("*", "SpinBox", true, false)
+	check(inputs.size() == 6, "campos da composição vegetal")
+	if inputs.size() == 6:
+		var scale: SpinBox = inputs[4]
+		var grouping: SpinBox = inputs[5]
+		scale.get_line_edit().text = "0.25"
+		grouping.get_line_edit().text = "0.90"
+		var before: Vector2 = _demo.global_flat()
+		var old_seed: int = _demo.settings.world_seed
+		_press("Regenerar composição vegetal")
+		if not await _settle():
+			return
+		check(is_equal_approx(_demo.settings.tree_scale_variation, 0.25) and
+				is_equal_approx(_demo.settings.plant_clustering, 0.90), "campos de composição aplicados")
+		check(before.distance_to(_demo.global_flat()) < 0.1 and _demo.settings.world_seed == old_seed,
+				"regeneração vegetal mantém posição lógica e seed")
 	tabs.current_tab = 1
 	var profile: OptionButton = _demo.laboratory.find_children("*", "OptionButton", true, false).front()
 	profile.select(Options.Profile.ULTRA)
