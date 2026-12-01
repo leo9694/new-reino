@@ -34,7 +34,11 @@ func _initialize() -> void:
 					existing[point] = true
 					check(local.x > 0.0 and local.x < Job.SIZE and local.y > 0.0 and local.y < Job.SIZE,
 							"célula inteira possui um único chunk")
-					check(item.transform.origin.y <= job.surface_at(local).x + 0.0001, "posição segue malha")
+					var gap: float = _triangle_height(job, local) - item.transform.origin.y
+					var rock: bool = kind in [Scatter.Kind.FOREST_ROCK, Scatter.Kind.DESERT_ROCK]
+					var valid_depth: bool = gap >= 0.015 and gap <= 0.30 if rock else absf(gap - 0.045) < 0.002
+					check(valid_depth, "apoio no triângulo em seed %d, objeto %d, %s (distância %.4f)" % [
+						seed_value, kind, point, gap])
 					if kind == Scatter.Kind.TREE:
 						check(field.climate.desert_weight(point.x, point.y) < 1.0, "árvore fora de deserto puro")
 			if key != forest:
@@ -43,16 +47,42 @@ func _initialize() -> void:
 			check(_placements(job) == _placements(repeated), "natureza reproduzível fora da ordem de visita")
 	check(kinds.size() == 8, "todas as categorias presentes")
 	for kind: int in range(8):
-		var mesh: ArrayMesh = bank.mesh_for(kind)
-		check(mesh == bank.mesh_for(kind) and mesh.get_surface_count() == 1, "variantes reutilizadas")
-		var data: Array = mesh.surface_get_arrays(0)
-		var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
-		var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
-		for i: int in range(0, vertices.size(), 3):
-			check((vertices[i + 2] - vertices[i]).cross(vertices[i + 1] - vertices[i]).length_squared() > 0.0000000001
-					and normals[i].is_normalized(), "faces decorativas válidas")
+		for tier: int in range(3):
+			_check_mesh(bank, kind, tier)
 	print("Natureza: %d seeds, %d falhas." % [SEEDS.size(), failures])
 	quit(1 if failures > 0 else 0)
+
+
+func _triangle_height(job: Job, local: Vector2) -> float:
+	var scaled: Vector2 = local / Job.STEP
+	var cell: Vector2i = Vector2i(scaled.floor())
+	var relative: Vector2 = scaled - Vector2(cell)
+	var at: int = (cell.y * Job.CELLS + cell.x) * 6 + (0 if relative.x + relative.y <= 1.0 else 3)
+	var plane := Plane(job.grid.vertices[job.grid.indices[at]],
+			job.grid.vertices[job.grid.indices[at + 1]], job.grid.vertices[job.grid.indices[at + 2]])
+	return (plane.d - plane.normal.x * local.x - plane.normal.z * local.y) / plane.normal.y
+
+
+func _check_mesh(bank: Library, kind: int, tier: int) -> void:
+	var mesh: ArrayMesh = bank.mesh_for(kind, tier)
+	var context: String = "objeto %d, LOD %d" % [kind, tier]
+	check(mesh == bank.mesh_for(kind, tier) and mesh.get_surface_count() == 1, "variante reutilizada: " + context)
+	if mesh.get_surface_count() != 1:
+		return
+	var data: Array = mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
+	var valid: bool = vertices.size() == normals.size() and vertices.size() > 0 and vertices.size() % 3 == 0
+	check(valid, "atributos de malha: " + context)
+	if not valid:
+		return
+	for i: int in range(0, vertices.size(), 3):
+		var face: Vector3 = (vertices[i + 2] - vertices[i]).cross(vertices[i + 1] - vertices[i])
+		check(face.length_squared() > 0.0000000001 and face.normalized().dot(normals[i]) > 0.999,
+				"face válida e normal coerente: %s, triângulo %d" % [context, i / 3])
+	if kind == Scatter.Kind.TREE:
+		check(vertices.size() >= [900, 240, 3][tier] and vertices.size() <= [2100, 600, 237][tier],
+				"orçamento de faces: " + context)
 
 
 func _build(field: Field, seed_value: int, key: Vector2i, indices: PackedInt32Array, amplitude: float) -> Job:

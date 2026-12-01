@@ -3,7 +3,6 @@ extends SceneTree
 const Settings = preload("res://core/configuration/terrain_settings.gd")
 const Field = preload("res://procedural/terrain/world_field.gd")
 const Climate = preload("res://procedural/biomes/climate.gd")
-const Palette = preload("res://rendering/world_palette.gd")
 const Job = preload("res://world/chunk_job.gd")
 const Grid = preload("res://procedural/geometry/height_grid.gd")
 
@@ -13,11 +12,15 @@ var failures: int
 
 func _initialize() -> void:
 	var topology: PackedInt32Array = Grid.create_indices(Job.CELLS)
-	for seed_value: int in SEEDS:
+	var sites: Array[Vector2i] = [Vector2i(-1, -1), Vector2i.ZERO, Vector2i(-2, -3),
+			Vector2i(2047, -2048), Vector2i(-98, 117)]
+	for case_index: int in range(SEEDS.size()):
+		var seed_value: int = SEEDS[case_index]
 		var settings := Settings.new()
 		settings.world_seed = seed_value
 		var field := Field.new(settings)
-		var key := Vector2i(-2, -3)
+		var key: Vector2i = sites[case_index]
+		var context: String = "seed %d, chunk %s" % [seed_value, key]
 		var main: Job = build(field, key, topology, settings.amplitude)
 		var east: Job = build(field, key + Vector2i.RIGHT, topology, settings.amplitude)
 		var south: Job = build(field, key + Vector2i.DOWN, topology, settings.amplitude)
@@ -25,8 +28,8 @@ func _initialize() -> void:
 		check(main.grid.vertices == repeated.grid.vertices and main.colors == repeated.colors, "reprodução do terreno v2")
 		var line: int = Job.CELLS + 1
 		for i: int in range(line):
-			_same_edge(main, i * line + Job.CELLS, east, i * line)
-			_same_edge(main, Job.CELLS * line + i, south, i)
+			_same_edge(main, i * line + Job.CELLS, east, i * line, context + " leste")
+			_same_edge(main, Job.CELLS * line + i, south, i, context + " sul")
 		var forest: Vector2 = _locate(field, Climate.Region.FOREST)
 		var desert: Vector2 = _locate(field, Climate.Region.DESERT)
 		var transition: Vector2 = _locate(field, Climate.Region.TRANSITION)
@@ -39,9 +42,9 @@ func _initialize() -> void:
 	quit(1 if failures > 0 else 0)
 
 
-func _same_edge(a: Job, i: int, b: Job, j: int) -> void:
+func _same_edge(a: Job, i: int, b: Job, j: int, context: String) -> void:
 	check(a.grid.vertices[i].y == b.grid.vertices[j].y and a.grid.normals[i] == b.grid.normals[j]
-			and a.colors[i] == b.colors[j] and a.grid.tint[i] == b.grid.tint[j], "borda do mundo v2")
+			and a.colors[i] == b.colors[j] and a.grid.tint[i] == b.grid.tint[j], "borda v2: %s, vértice %d" % [context, i])
 
 
 func _locate(field: Field, region: Climate.Region) -> Vector2:

@@ -25,12 +25,15 @@ No laboratório, **Mundo** altera seed e geração, **Gráficos** troca perfis e
 | `.\Iniciar.ps1 -Resolucao 960x540` | Abrir com resolução interna e de janela explícitas |
 | `.\Iniciar.ps1 -Finito` | Abrir a demonstração da Fase 01 |
 | `.\tools\Verificar.ps1` | Conferir ambiente e ferramentas |
-| `.\Testar.ps1` | Rodar os testes automatizados |
+| `.Testar.ps1 -Rapido` | Rodar os testes de regressão a cada ajuste |
+| `.Testar.ps1` | Rodar a suíte completa, incluindo a varredura prolongada de streaming |
 | `.\Testar.ps1 -Grafico` | Incluir teste de navegação, laboratório e mapa em janela |
 | `.\Medir.ps1` | Medir o mundo no perfil Leve a 720p |
 | `.\Medir.ps1 -Perfil Ultra` | Medir o perfil Ultra Leve a 720p |
 | `.\Medir.ps1 -Perfil Equilibrado` | Medir o perfil Equilibrado a 720p |
 | `.\Medir.ps1 -Capturar` | Medir e salvar três capturas reais |
 | `.\Medir.ps1 -Referencia` | Repetir o benchmark da cena finita |
+
+O modo rápido mantém as verificações com cinco seeds, costuras, vegetação, colisão e recriação de chunks. A suíte completa acrescenta 20 mudanças de centro para verificar retenção e memória. As duas usam passos simulados fixos no modo headless e mostram a duração real de cada teste. A opção `-Grafico` acrescenta o teste em janela no relógio real e pode ser combinada com qualquer modo.
 
 [Arquitetura](docs/ARCHITECTURE.md) · [Algoritmos](docs/ALGORITHMS.md) · [Direção artística](docs/ART_DIRECTION.md) · [Desempenho](docs/PERFORMANCE.md) · [Roadmap](docs/ROADMAP.md)
