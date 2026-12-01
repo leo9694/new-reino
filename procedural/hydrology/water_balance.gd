@@ -1,0 +1,32 @@
+extends RefCounted
+## All fluxes are m³/s. Storage is m³ and simulated time is in seconds.
+
+
+class Balance:
+	var volume: float
+	var inflow: float
+	var evaporation: float
+	var infiltration: float
+	var overflow: float
+
+
+static func step(volume: float, capacity: float, inflow: float, evaporation: float,
+		infiltration: float, seconds: float) -> Balance:
+	var result := Balance.new()
+	result.inflow = maxf(inflow, 0.0)
+	result.volume = maxf(volume, 0.0)
+	if seconds <= 0.0:
+		return result
+	var supplied: float = result.volume / seconds + result.inflow
+	result.evaporation = minf(supplied, maxf(evaporation, 0.0))
+	result.infiltration = minf(supplied - result.evaporation, maxf(infiltration, 0.0))
+	result.volume = (supplied - result.evaporation - result.infiltration) * seconds
+	result.overflow = maxf(0.0, result.volume - maxf(capacity, 0.0)) / seconds
+	result.volume -= result.overflow * seconds
+	return result
+
+
+static func runoff(area_m2: float, humidity: float, aridity: float) -> float:
+	var rainfall_mm_hour: float = lerpf(0.48, 13.5, humidity) * lerpf(1.0, 0.19, aridity)
+	var infiltration_fraction: float = lerpf(0.38, 0.84, aridity)
+	return area_m2 * rainfall_mm_hour * (1.0 - infiltration_fraction) / 3600000.0

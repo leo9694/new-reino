@@ -1,0 +1,7 @@
+# Hidrologia procedural
+
+O núcleo consulta a superfície original em regiões de 1.024 m. A grade padrão tem 128 × 128 células, a 8 m de espaçamento. O Priority-Flood começa num portal escolhido pela rede regional ou no fundo de uma bacia terminal. Um segundo passe escolhe a maior descida D8 sempre que possível. Em áreas planas, a ordem da fila resolve o empate sem ciclos. A acumulação percorre a ordem inversa e mantém cotas originais separadas das cotas de roteamento. [Barnes, Lehman e Mulla sobre Priority-Flood](https://arxiv.org/abs/1511.04463)
+
+Cada região pode drenar para um vizinho cardinal de menor altitude média. Um portal é escolhido de forma determinística ao longo da aresta e sua cota, largura e vazão nominal são compartilhadas pelas duas regiões. Quando duas saídas consecutivas subiriam, a primeira conexão é descartada e a região torna-se terminal. As demais arestas são fechadas. Isso limita o cálculo ao entorno, com vazão de contorno aproximada, e evita depender da ordem de carregamento. O cache publicado na thread principal retém até 12 regiões e um trabalhador gera uma por vez.
+
+Células afundadas com nível de enchimento aproximadamente igual formam depressões locais. A soma das profundidades fornece a capacidade no vertedouro. Depressões extensas, de borda ou com pouca alimentação no deserto permanecem fora da representação gráfica inicial. A grade representa bacias e portais em resolução regional, com a direção de fluxo separada das malhas dos chunks.

@@ -1,0 +1,107 @@
+extends RefCounted
+
+const Direction = preload("res://procedural/hydrology/flow_direction.gd")
+const Watersheds = preload("res://procedural/hydrology/watershed_generator.gd")
+const CHUNK_SIZE: int = 64
+const MIN_DRAINAGE_M2: float = 5504.0
+
+
+class Reach:
+	var a: Vector2
+	var b: Vector2
+	var stage_a: float
+	var stage_b: float
+	var width: float
+	var depth: float
+	var discharge: float
+	var aridity: float
+	var speed: float
+	var falls: bool
+	var boundary: bool
+
+
+static func form(key: Vector2i, flow: Direction, heights: PackedFloat32Array, accumulation: PackedFloat32Array,
+		discharge: PackedFloat32Array, aridity: PackedFloat32Array, side: int,
+		links: Array[Watersheds.Link], lake_levels: PackedFloat32Array) -> Array[Reach]:
+	var result: Array[Reach] = []
+	var step_m: float = float(Watersheds.REGION_METERS) / side
+	var forced := PackedByteArray()
+	forced.resize(heights.size())
+	var stages := PackedFloat32Array()
+	stages.resize(heights.size())
+	var caps := PackedFloat32Array()
+	caps.resize(heights.size())
+	caps.fill(INF)
+	var outlet_level: float = -INF
+	for link: Watersheds.Link in links:
+		if link.source == key:
+			outlet_level = link.level
+			continue
+		var current: int = gate_cell(key, link.point, side)
+		while current >= 0:
+			forced[current] = 1
+			caps[current] = minf(caps[current], link.level)
+			current = flow.downstream[current]
+	for cell: int in flow.order:
+		var receiver: int = flow.downstream[cell]
+		var floor_level: float = stages[receiver] if receiver >= 0 else outlet_level
+		var preferred: float = minf(heights[cell] - 0.27, caps[cell])
+		if lake_levels[cell] > -INF:
+			preferred = lake_levels[cell]
+		stages[cell] = maxf(preferred, floor_level)
+	for cell: int in flow.order:
+		var receiver: int = flow.downstream[cell]
+		if receiver < 0 or (not forced[cell] and accumulation[cell] < MIN_DRAINAGE_M2):
+			continue
+		if lake_levels[cell] > -INF and lake_levels[receiver] > -INF:
+			continue
+		var a: Vector2 = position(key, cell, side)
+		var b: Vector2 = position(key, receiver, side)
+		var amount: float = discharge[cell]
+		var piece: Reach = _make(a, b, stages[cell], stages[receiver], amount, aridity[cell])
+		# Full catchment approximation can run through a lake or ridge. A capped cut keeps the terrain sane.
+		if maxf(heights[cell] - stages[cell], heights[receiver] - stages[receiver]) > 8.0:
+			piece.discharge = 0.0
+		result.append(piece)
+	for link: Watersheds.Link in links:
+		var cell: int = gate_cell(key, link.point, side)
+		var point: Vector2 = position(key, cell, side)
+		var stage: float = stages[cell]
+		var piece: Reach
+		if link.source == key:
+			piece = _make(point, link.point, stage, link.level, link.discharge, aridity[cell])
+		else:
+			piece = _make(link.point, point, link.level, minf(stage, link.level), link.discharge, aridity[cell])
+		piece.boundary = true
+		result.append(piece)
+	return result
+
+
+static func position(key: Vector2i, index: int, side: int) -> Vector2:
+	@warning_ignore("integer_division")
+	var cell := Vector2(index % side, index / side)
+	return Vector2(key) * Watersheds.REGION_METERS + (cell + Vector2(0.5, 0.5)) * Watersheds.REGION_METERS / side
+
+
+static func gate_cell(key: Vector2i, point: Vector2, side: int) -> int:
+	var local: Vector2 = point - Vector2(key) * Watersheds.REGION_METERS
+	var cell := Vector2i((local * side / Watersheds.REGION_METERS).floor())
+	cell = cell.clamp(Vector2i.ZERO, Vector2i(side - 1, side - 1))
+	return cell.y * side + cell.x
+
+
+static func _make(a: Vector2, b: Vector2, level_a: float, level_b: float, discharge: float, dry: float) -> Reach:
+	var reach := Reach.new()
+	reach.a = a
+	reach.b = b
+	reach.stage_a = maxf(level_a, level_b)
+	reach.stage_b = level_b
+	reach.width = clampf(1.9 + sqrt(discharge) * 6.3, 1.9, 11.0)
+	reach.depth = clampf(0.33 + sqrt(discharge) * 0.58, 0.33, 1.50)
+	reach.discharge = discharge
+	reach.aridity = dry
+	var slope: float = maxf((reach.stage_a - level_b) / a.distance_to(b), 0.0004)
+	var hydraulic_radius: float = reach.width * reach.depth / (reach.width + 2.0 * reach.depth)
+	reach.speed = clampf(pow(hydraulic_radius, 0.6667) * sqrt(slope) / 0.055, 0.16, 5.6)
+	reach.falls = reach.stage_a - level_b > 2.2 and discharge > lerpf(0.11, 0.56, dry)
+	return reach
