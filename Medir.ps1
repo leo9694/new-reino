@@ -34,7 +34,7 @@ if ($Ceu -and -not $Referencia) { $arguments += '--sky' }
 $process = Start-Process -FilePath $GodotGui -WorkingDirectory $ProjectPath -ArgumentList $arguments -PassThru
 $peakWorkingSet = 0L
 try {
-    $timeout = if ($Materiais) { 165 } else { 110 }
+    $timeout = if ($Materiais -or ($Ceu -and $Capturar)) { 165 } else { 110 }
     $deadline = [DateTime]::UtcNow.AddSeconds($timeout)
     while (-not $process.HasExited -and [DateTime]::UtcNow -lt $deadline) {
         $process.Refresh()

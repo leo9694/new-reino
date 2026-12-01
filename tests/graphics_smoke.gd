@@ -31,18 +31,18 @@ func _run() -> void:
 	Input.action_release("forward")
 	check(_demo.global_flat().y < initial.y - 3.3 and _demo.stream.center != start, "corrida cruza a borda")
 	check(_demo.stream.ready_to_walk(_demo.explorer.position), "colisão durante travessia")
-	var sky_material: ShaderMaterial = _demo.painted_sky.material_override as ShaderMaterial
-	check(sky_material != null, "material das nuvens disponível")
-	if sky_material != null:
-		var cloud_tile: Texture2D = sky_material.get_shader_parameter(&"cloud_tile")
-		check(cloud_tile != null and cloud_tile.get_width() == 384 and cloud_tile.get_image().has_mipmaps(),
-				"textura procedural das nuvens com mipmaps")
-		var sky_offset: Vector2 = sky_material.get_shader_parameter(&"cloud_offset")
+	var clouds: MeshInstance3D = _demo.painted_sky.cloud_layer
+	check(clouds != null, "camada de nuvens disponível")
+	if clouds != null:
+		var cloud_material: ShaderMaterial = clouds.material_override as ShaderMaterial
+		var atlas: Texture2D = cloud_material.get_shader_parameter(&"cloud_atlas")
+		check(atlas != null and atlas.get_size() == Vector2(512, 256) and atlas.get_image().has_mipmaps(),
+				"atlas procedural das nuvens com mipmaps")
+		var previous_wind: Basis = clouds.basis
 		await create_timer(0.15).timeout
-		var advanced_offset: Vector2 = sky_material.get_shader_parameter(&"cloud_offset")
-		check(not advanced_offset.is_equal_approx(sky_offset)
+		check(not clouds.basis.is_equal_approx(previous_wind)
 				and _demo.painted_sky.global_position.is_equal_approx(_demo.explorer.camera.global_position),
-				"o vento move as nuvens e a cúpula acompanha a câmera")
+				"o vento move o campo de nuvens e o céu acompanha a câmera")
 	await create_timer(0.22).timeout
 	var y: float = _demo.explorer.position.y
 	Input.action_press("jump")

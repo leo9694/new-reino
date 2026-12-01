@@ -380,7 +380,7 @@ func _compare_layers(keys: Array[Vector2i]) -> bool:
 
 
 func _settle() -> bool:
-	var limit_ms: int = 24000 if _materials else 14000
+	var limit_ms: int = 24000 if _materials or _sky else 14000
 	var deadline: int = Time.get_ticks_msec() + limit_ms
 	while _demo.waiting or _demo.stream.busy():
 		await process_frame
@@ -499,7 +499,7 @@ func _capture_cloud_motion(key: Vector2i) -> bool:
 	_orient(key, 0)
 	_demo.explorer.camera.rotate_object_local(Vector3.RIGHT, 0.28)
 	for i: int in range(2):
-		if not await _snapshot("ceu_movimento_%d" % (i + 1)):
+		if not await _snapshot("nuvens_movimento_%d" % (i + 1)):
 			return false
 		if i == 0:
 			await create_timer(12.0).timeout
@@ -508,7 +508,7 @@ func _capture_cloud_motion(key: Vector2i) -> bool:
 
 func _capture_prefix() -> String:
 	if _sky:
-		return "ceu_"
+		return "nuvens_"
 	if _materials:
 		return "materiais_1_1_"
 	if _fields:

@@ -1,82 +1,92 @@
 extends MeshInstance3D
-## Cloud pigment, thickness and sunward edge are baked once into a repeating tile.
 
-const NoiseFactory = preload("res://procedural/noise/natural_noise.gd")
-
-const TILE_SIZE: int = 384
+const CloudShapes = preload("res://procedural/sky/cloud_shapes.gd")
 const NEAR_RIDGE := Color("#6187b8")
+const DOME_RADIUS: float = 3420.0
+const CLOUD_RADIUS: float = 3220.0
+const CLOUD_COUNT: int = 64
+const GOLDEN_ANGLE: float = 2.3999632297
 
-static var _tile: ImageTexture
+static var _atlas: ImageTexture
+static var _cloud_mesh: ArrayMesh
 
-var _material := ShaderMaterial.new()
+var cloud_layer: MeshInstance3D
+var _cloud_material: ShaderMaterial
 var _elapsed: float
-var _travel: float
-var _upper_travel: float
+var _wind_angle: float
 
 
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	var dome := SphereMesh.new()
-	dome.radius = 3420.0
-	dome.height = dome.radius * 2.0
+	dome.radius = DOME_RADIUS
+	dome.height = DOME_RADIUS * 2.0
 	dome.radial_segments = 32
 	dome.rings = 16
 	mesh = dome
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_material.shader = preload("res://rendering/painted_sky.gdshader")
-	if _tile == null:
-		_tile = ImageTexture.create_from_image(bake_clouds())
-	_material.set_shader_parameter(&"cloud_tile", _tile)
-	material_override = _material
+	var background := ShaderMaterial.new()
+	background.shader = preload("res://rendering/painted_sky.gdshader")
+	background.render_priority = -20
+	material_override = background
+
+	if _atlas == null:
+		_atlas = ImageTexture.create_from_image(CloudShapes.bake_atlas())
+		_cloud_mesh = _build_cloud_mesh()
+	_cloud_material = ShaderMaterial.new()
+	_cloud_material.shader = preload("res://rendering/painted_clouds.gdshader")
+	_cloud_material.render_priority = -19
+	_cloud_material.set_shader_parameter(&"cloud_atlas", _atlas)
+	cloud_layer = MeshInstance3D.new()
+	cloud_layer.mesh = _cloud_mesh
+	cloud_layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cloud_layer.material_override = _cloud_material
+	add_child(cloud_layer)
 
 
 func follow(camera: Camera3D, delta: float) -> void:
-	if mesh == null:
+	if cloud_layer == null:
 		return
 	global_position = camera.global_position
-	_elapsed += delta
-	# Integrate a prevailing wind with gentle, periodic gusts and shear aloft.
-	var gust: float = sin(_elapsed * 0.33) * 0.24 + sin(_elapsed * 0.71) * 0.08
-	_travel = fposmod(_travel + delta * (0.0036 + gust * 0.0017), 1.0)
-	_upper_travel = fposmod(_upper_travel + delta * (0.0050 + gust * 0.0019), 1.0)
-	_material.set_shader_parameter(&"cloud_offset", Vector2(_travel, _upper_travel))
-	_material.set_shader_parameter(&"gust", sin(_elapsed * 0.19) * 0.67 + gust)
+	_elapsed = fposmod(_elapsed + delta, TAU * 20.0)
+	# The whole field follows one wind. Small gusts change drift and flex the crowns.
+	var gust: float = sin(_elapsed * 0.35) * 0.26 + sin(_elapsed * 0.75) * 0.09
+	_wind_angle = fposmod(_wind_angle + delta * (0.0105 + gust * 0.006), TAU)
+	cloud_layer.basis = Basis(Vector3.UP, _wind_angle)
+	_cloud_material.set_shader_parameter(&"flow_phase", _elapsed * 0.35)
+	_cloud_material.set_shader_parameter(&"gust", gust)
 
 
-static func bake_clouds() -> Image:
-	var rolls: FastNoiseLite = NoiseFactory.create(385, "massas_nuvem", 1.0, 4)
-	var edge: FastNoiseLite = NoiseFactory.create(478, "contorno_nuvem", 1.0, 3)
-	var density := PackedFloat32Array()
-	density.resize(TILE_SIZE * TILE_SIZE)
-	var channels := PackedByteArray()
-	channels.resize(TILE_SIZE * TILE_SIZE * 3)
-	for y: int in range(TILE_SIZE):
-		for x: int in range(TILE_SIZE):
-			var uv := Vector2(float(x) / TILE_SIZE, float(y) / TILE_SIZE)
-			var fold: float = _periodic(rolls, uv + Vector2(0.28, 0.53), Vector2(3.8, 4.2))
-			var ragged: float = _periodic(edge, uv, Vector2(17.0, 22.0))
-			var body: float = _periodic(rolls, uv + Vector2(fold, ragged) * 0.046, Vector2(5.7, 7.4))
-			var spread: float = body + fold * 0.39 + ragged * 0.23
-			density[y * TILE_SIZE + x] = clampf(0.43 + spread * 0.91, 0.0, 1.0)
-	for y: int in range(TILE_SIZE):
-		for x: int in range(TILE_SIZE):
-			var p: int = y * TILE_SIZE + x
-			var cover: float = density[p]
-			var toward_sun: float = density[posmod(y + 4, TILE_SIZE) * TILE_SIZE + posmod(x - 6, TILE_SIZE)]
-			channels[p * 3] = roundi(cover * 255.0)
-			channels[p * 3 + 1] = roundi(clampf(0.49 + (cover - toward_sun) * 1.45, 0.0, 1.0) * 255.0)
-			channels[p * 3 + 2] = roundi(smoothstep(0.33, 0.83, cover) * 255.0)
-	var image := Image.create_from_data(TILE_SIZE, TILE_SIZE, false, Image.FORMAT_RGB8, channels)
-	image.generate_mipmaps()
-	return image
-
-
-static func _periodic(noise: FastNoiseLite, uv: Vector2, scale: Vector2) -> float:
-	var point := Vector2(fposmod(uv.x, 1.0), fposmod(uv.y, 1.0))
-	var p: Vector2 = point * scale
-	var u: float = smoothstep(0.0, 1.0, point.x)
-	var v: float = smoothstep(0.0, 1.0, point.y)
-	var top: float = lerpf(noise.get_noise_2d(p.x, p.y), noise.get_noise_2d(p.x - scale.x, p.y), u)
-	var bottom: float = lerpf(noise.get_noise_2d(p.x, p.y - scale.y), noise.get_noise_2d(p.x - scale.x, p.y - scale.y), u)
-	return lerpf(top, bottom, v)
+static func _build_cloud_mesh() -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 72814
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i: int in range(CLOUD_COUNT):
+		var y: float = 1.0 - 2.0 * (i + 0.5) / CLOUD_COUNT + rng.randf_range(-0.030, 0.030)
+		var angle: float = (i + 0.4) * GOLDEN_ANGLE + rng.randf_range(-0.15, 0.15)
+		var horizontal: float = sqrt(maxf(1.0 - y * y, 0.0))
+		var direction := Vector3(cos(angle) * horizontal, y, sin(angle) * horizontal)
+		direction = direction.normalized()
+		var right := Vector3(sin(angle), 0.0, -cos(angle))
+		var up: Vector3 = direction.cross(right)
+		var width: float = rng.randf_range(420.0, 735.0)
+		var height: float = width * rng.randf_range(0.43, 0.68)
+		var variant: int = rng.randi_range(0, CloudShapes.COLUMNS * CloudShapes.ROWS - 1)
+		if variant % 3 == 0:
+			width *= 1.14
+			height *= 0.78
+		elif variant % 3 == 2:
+			width *= 0.87
+			height *= 1.18
+		var tile := Vector2(variant % CloudShapes.COLUMNS, floori(float(variant) / CloudShapes.COLUMNS))
+		var shape_seed: float = rng.randf()
+		for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1),
+				Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+			surface.set_uv((tile + corner) / Vector2(CloudShapes.COLUMNS, CloudShapes.ROWS))
+			surface.set_uv2(corner)
+			surface.set_color(Color(shape_seed, 0.0, 0.0))
+			surface.add_vertex(direction * CLOUD_RADIUS + right * (corner.x * 2.0 - 1.0) * width
+					+ up * (1.0 - 2.0 * corner.y) * height)
+	return surface.commit()
