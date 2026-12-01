@@ -21,6 +21,7 @@ var _vegetation: bool
 var _landscape: bool
 var _fields: bool
 var _materials: bool
+var _sky: bool
 
 
 func _initialize() -> void:
@@ -38,6 +39,7 @@ func _run() -> void:
 	_paint = args.has("--painter-benchmark")
 	_fields = args.has("--fields")
 	_materials = args.has("--materials")
+	_sky = args.has("--sky")
 	if _paint or _fields or _materials:
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	_shadows = args.has("--shadow-benchmark")
@@ -113,6 +115,8 @@ func _run() -> void:
 		if _capture and not await _capture_trail(keys[0]):
 			return
 	if _materials and not await _compare_materials(keys[2], keys[0]):
+		return
+	if _sky and _capture and not await _capture_cloud_motion(keys[0]):
 		return
 	quit()
 
@@ -488,7 +492,23 @@ func _capture_trail(forest: Vector2i) -> bool:
 	return await _snapshot(caption)
 
 
+func _capture_cloud_motion(key: Vector2i) -> bool:
+	_demo.travel_to(key, Vector2(32, 32), 1.0)
+	if not await _settle():
+		return false
+	_orient(key, 0)
+	_demo.explorer.camera.rotate_object_local(Vector3.RIGHT, 0.28)
+	for i: int in range(2):
+		if not await _snapshot("ceu_movimento_%d" % (i + 1)):
+			return false
+		if i == 0:
+			await create_timer(12.0).timeout
+	return true
+
+
 func _capture_prefix() -> String:
+	if _sky:
+		return "ceu_"
 	if _materials:
 		return "materiais_1_1_"
 	if _fields:

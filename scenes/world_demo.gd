@@ -11,6 +11,7 @@ const Job = preload("res://world/chunk_job.gd")
 const Laboratory = preload("res://debug/world_laboratory.gd")
 const Climate = preload("res://procedural/biomes/climate.gd")
 const DistantLandscape = preload("res://rendering/distant_landscape.gd")
+const PaintedSky = preload("res://rendering/painted_sky.gd")
 
 const REBASE_METERS: float = 1024.0
 
@@ -21,12 +22,14 @@ var settings := Settings.new()
 var laboratory: Laboratory
 var waiting: bool = true
 var _distant_landscape := DistantLandscape.new()
+var painted_sky := PaintedSky.new()
 
 
 func _ready() -> void:
 	Explorer.register_controls()
 	Style.atmosphere($Environment.environment, $Sun)
 	add_child(_distant_landscape)
+	add_child(painted_sky)
 	laboratory = Laboratory.new()
 	laboratory.stream = stream
 	add_child(laboratory)
@@ -75,7 +78,7 @@ func travel_to(key: Vector2i, offset: Vector2 = Vector2(32, 32), altitude_offset
 	laboratory.set_generating(true)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var local: Vector3 = explorer.position
 	if maxf(absf(local.x), absf(local.z)) >= REBASE_METERS:
 		var key: Vector2i = stream.logical_key(local)
@@ -90,6 +93,7 @@ func _process(_delta: float) -> void:
 		heading = -explorer.global_basis.z
 	stream.stream(explorer.position, heading.normalized())
 	_distant_landscape.update_region(stream.field, stream.center, stream.anchor, stream.radius)
+	painted_sky.follow(explorer.camera, delta)
 	if waiting and stream.ready_to_walk(explorer.position):
 		waiting = false
 		explorer.set_physics_process(true)

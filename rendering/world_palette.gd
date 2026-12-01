@@ -106,7 +106,8 @@ static func tone(color: Color, look: Art) -> Color:
 
 static func atmosphere(environment: Environment, sun: DirectionalLight3D) -> void:
 	BaseStyle.configure(environment, sun)
-	environment.sky.sky_material = PaintedSky.material()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color("#a6c9e1")
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	environment.fog_depth_curve = 1.45
 	environment.fog_sky_affect = 0.0

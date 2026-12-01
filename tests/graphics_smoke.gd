@@ -31,6 +31,18 @@ func _run() -> void:
 	Input.action_release("forward")
 	check(_demo.global_flat().y < initial.y - 3.3 and _demo.stream.center != start, "corrida cruza a borda")
 	check(_demo.stream.ready_to_walk(_demo.explorer.position), "colisão durante travessia")
+	var sky_material: ShaderMaterial = _demo.painted_sky.material_override as ShaderMaterial
+	check(sky_material != null, "material das nuvens disponível")
+	if sky_material != null:
+		var cloud_tile: Texture2D = sky_material.get_shader_parameter(&"cloud_tile")
+		check(cloud_tile != null and cloud_tile.get_width() == 384 and cloud_tile.get_image().has_mipmaps(),
+				"textura procedural das nuvens com mipmaps")
+		var sky_offset: Vector2 = sky_material.get_shader_parameter(&"cloud_offset")
+		await create_timer(0.15).timeout
+		var advanced_offset: Vector2 = sky_material.get_shader_parameter(&"cloud_offset")
+		check(not advanced_offset.is_equal_approx(sky_offset)
+				and _demo.painted_sky.global_position.is_equal_approx(_demo.explorer.camera.global_position),
+				"o vento move as nuvens e a cúpula acompanha a câmera")
 	await create_timer(0.22).timeout
 	var y: float = _demo.explorer.position.y
 	Input.action_press("jump")
