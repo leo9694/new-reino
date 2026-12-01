@@ -602,7 +602,7 @@ func _feature_view(aim: Vector2, eye: Vector2, height: float, caption: String) -
 	var relative: Vector2 = aim - Vector2(_demo.stream.anchor) * Job.SIZE
 	_demo.explorer.camera.look_at(Vector3(relative.x, height, relative.y))
 	await create_timer(0.35).timeout
-	if _capture and not await _snapshot("hidrologia_" + caption):
+	if _capture and not await _snapshot("margens_" + caption):
 		return false
 	await _measure(caption, 4.0)
 	return true
@@ -610,7 +610,7 @@ func _feature_view(aim: Vector2, eye: Vector2, height: float, caption: String) -
 
 func _capture_prefix() -> String:
 	if _hydrology:
-		return "hidrologia_"
+		return "margens_"
 	if _biome_detail:
 		return "biomas_"
 	if _sky:

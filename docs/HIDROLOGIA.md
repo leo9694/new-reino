@@ -49,3 +49,19 @@ Na vista de rio, a água levou o total de 96 a 105 chamadas e acrescentou 2.535 
 A suíte `./Testar.ps1 -Grafico` passou em 45,67 s. Os testes incluem cinco seeds, depressão sintética com vertedouro, níveis monotônicos, continuidade nos portais, reativação de um leito seco, conservação do balanço, limite do cache, costura da colisão e publicação da água no jogo.
 
 A repetição com `./Medir.ps1 -Perfil Ultra -Hidrologia` usou 720p, raio um e sombras direcionais desativadas. Foram 120,01 FPS médios na travessia com p99 de 9,65 ms, 120,24 FPS na cachoeira e 120,22 FPS no lago. O pico residente foi de 376,2 MiB e o passo hídrico medido levou 488 µs com quatro regiões.
+
+## Revisão das margens e costuras
+
+A revisão 2 do perfil dos canais mantém a rede regional, os portais e a grade de terreno. Uma cota máxima segue o escoamento e evita que um ressalto a jusante eleve o canal a montante. O leito corta ressaltos de até oito metros e recompõe margens baixas localmente em até 0,65 m. Trechos fora desse limite ou suspensos sobre terreno fora de uma bacia são descartados antes da escavação.
+
+Rios e lagos são recortados separadamente. Primeiro, a água é limitada ao leito ou à bacia. Em seguida, a linha da margem é calculada onde a superfície encontra o triângulo da malha de terreno. Lagos permanecem horizontais nas junções com rios, e sua retração usa a profundidade real em metros. Na borda de dois chunks, a altura e a profundidade são obtidas das mesmas coordenadas globais.
+
+O teste de regressão cobre um canal em declive cruzando a borda entre chunks, a interseção exata de um lago com o terreno e um ressalto que precisa ser escavado para preservar a direção do escoamento.
+
+A suíte completa com `./Testar.ps1 -Grafico` passou sem falhas em 53,84 s. Na seed 28491, a região de referência passou de 613 para 283 trechos nominalmente molhados com o fator de chuva inicial de 0,88. A redução vem da exclusão de superfícies suspensas e de trechos que ultrapassariam o corte máximo ou a direção de escoamento. A rede de drenagem calculada e os 20 lagos potenciais da região permanecem.
+
+- Lago da floresta [antes](screenshots/hidrologia_lago.png) · [depois](screenshots/margens_lago.png)
+- [Rio revisado](screenshots/margens_rio.png) · [queda revisada](screenshots/margens_cachoeira.png)
+- [Floresta](screenshots/margens_floresta.png) · [deserto](screenshots/margens_deserto.png) · [transição](screenshots/margens_transicao.png)
+
+A medição desta revisão usou Godot 4.7.2 Compatibility, Intel UHD, perfil Leve a 1280 × 720, raio dois e sombras ativas. Execute `./Medir.ps1 -Perfil Leve -Hidrologia -Capturar`. Os pontos fixos ficaram entre 118,45 e 120,16 FPS. A travessia de 128 m registrou 116,01 FPS médios, p95 de 9,79 ms e p99 de 16,72 ms, ante 119,62 FPS e p99 de 10,70 ms no marco anterior. Houve colisão nas 76 amostras. Pico residente de 381,0 MiB. A região levou 719,39 ms para ser gerada em segundo plano e o passo hídrico medido levou 711 µs com quatro regiões em cache. A medição foi realizada com outra janela do jogo aberta.

@@ -1,5 +1,8 @@
 extends SceneTree
 
+const Grid = preload("res://procedural/geometry/height_grid.gd")
+const HeightField = preload("res://procedural/terrain/height_field.gd")
+const WaterMesh = preload("res://procedural/hydrology/water_mesh_generator.gd")
 const Riverbed = preload("res://procedural/hydrology/riverbed_carving.gd")
 const Region = preload("res://procedural/hydrology/hydro_region.gd")
 const Rivers = preload("res://procedural/hydrology/river_network.gd")
@@ -9,6 +12,17 @@ const Balance = preload("res://procedural/hydrology/water_balance.gd")
 const Direction = preload("res://procedural/hydrology/flow_direction.gd")
 const Depressions = preload("res://procedural/hydrology/depression_lakes.gd")
 const Settings = preload("res://core/configuration/terrain_settings.gd")
+
+class TestValley extends HeightField:
+	func _init() -> void:
+		super(Settings.new(), false)
+
+	func height(x: float, z: float) -> float:
+		return 8.6 - x * 0.034 + absf(z - 34.0) * 0.16
+
+	func tint(_x: float, _z: float) -> float:
+		return 0.5
+
 
 var failures: int
 
@@ -54,6 +68,9 @@ func _initialize() -> void:
 	_check_balance()
 	_check_cache()
 	_check_carving()
+	_check_water_seam()
+	_check_shore_cut()
+	_check_channel_profile()
 	print("Hidrologia: %d seeds, %d falhas." % [seeds.size(), failures])
 	quit(1 if failures > 0 else 0)
 
@@ -116,6 +133,84 @@ func _check_carving() -> void:
 	check(first.carve(64.0, 35.0, 9.0) < 7.0 and first.carve(64.0, 35.0, 9.0) == second.carve(64.0, 35.0, 9.0),
 			"leito seco contínuo na costura do chunk")
 	check(first.carve(64.0, 53.0, 9.0) == 9.0, "escavação limitada às margens")
+
+
+func _check_water_seam() -> void:
+	var reach := Rivers.Reach.new()
+	reach.a = Vector2(52.0, 32.0)
+	reach.b = Vector2(76.0, 36.0)
+	reach.width = 6.8
+	reach.depth = 0.60
+	reach.discharge = 0.13
+	reach.stage_a = 6.82
+	reach.stage_b = 6.10
+	var region := Region.new()
+	region.by_chunk[Vector2i.ZERO] = [reach]
+	region.by_chunk[Vector2i.RIGHT] = [reach]
+	var first: Dictionary[Vector3, bool] = _water_edge(region, Vector2i.ZERO, 64.0)
+	var second: Dictionary[Vector3, bool] = _water_edge(region, Vector2i.RIGHT, 0.0)
+	check(not first.is_empty() and first == second, "água contínua no limite de dois chunks com leito em declive")
+
+
+func _water_edge(region: Region, key: Vector2i, edge_x: float) -> Dictionary[Vector3, bool]:
+	var patch := Riverbed.new()
+	patch.add(region, key)
+	var origin: Vector2 = Vector2(key) * 64.0
+	var grid := Grid.new(TestValley.new(), origin, 32, 2.0, Grid.create_indices(32), true, patch.carve)
+	while not grid.advance(8000):
+		pass
+	var water := WaterMesh.new(grid, patch, origin, 32)
+	while not water.advance(Time.get_ticks_usec() + 8000):
+		pass
+	var edge: Dictionary[Vector3, bool] = {}
+	for i: int in range(water.vertices.size()):
+		var point: Vector3 = water.vertices[i]
+		if absf(point.x - edge_x) < 0.0001:
+			var detail: Vector2 = water.lake_slots[i]
+			edge[Vector3(point.y, point.z, detail.y).snapped(Vector3.ONE * 0.0001)] = true
+	return edge
+
+
+func _check_shore_cut() -> void:
+	var a := WaterMesh.Sample.new()
+	a.position = Vector3(0.0, 5.0, 0.0)
+	a.ground = 4.0
+	a.margin = 0.18
+	var b := WaterMesh.Sample.new()
+	b.position = Vector3(2.0, 5.0, 0.0)
+	b.ground = 6.0
+	b.margin = 0.95
+	var c := WaterMesh.Sample.new()
+	c.position = Vector3(0.0, 5.0, 2.0)
+	c.ground = 4.0
+	c.margin = -1.0
+	var footprint: Array[WaterMesh.Sample] = WaterMesh._clip([a, b, c], true)
+	var clipped: Array[WaterMesh.Sample] = WaterMesh._clip(footprint, false)
+	var contact: bool = false
+	for point: WaterMesh.Sample in clipped:
+		check(point.position.y == 5.0 and point.clearance() >= -0.0001, "lago horizontal e restrito ao terreno submerso")
+		if absf(point.position.z) < 0.0001 and absf(point.clearance()) < 0.0001:
+			contact = absf(point.position.x - 1.0) < 0.0001
+	check(contact, "margem intercepta o terreno pela profundidade real")
+
+
+func _check_channel_profile() -> void:
+	var direction := Direction.new()
+	direction.order = PackedInt32Array([2, 1, 0])
+	direction.downstream = PackedInt32Array([1, 2, -1])
+	var heights := PackedFloat32Array([5.0, 7.0, 3.0])
+	var area := PackedFloat32Array([6000.0, 12000.0, 18000.0])
+	var water := PackedFloat32Array([0.10, 0.20, 0.30])
+	var aridity := PackedFloat32Array([0.0, 0.0, 0.0])
+	var lake := PackedFloat32Array([-INF, -INF, -INF])
+	var reaches: Array[Rivers.Reach] = Rivers.form(Vector2i.ZERO, direction, heights, area, water, aridity, 3, [], lake)
+	check(reaches.size() == 2, "trechos do canal mantidos ao cruzar o ressalto")
+	if reaches.size() != 2:
+		return
+	var upstream: Rivers.Reach = reaches[1]
+	var downstream: Rivers.Reach = reaches[0]
+	check(upstream.stage_a < heights[0] and downstream.stage_a == upstream.stage_b
+			and downstream.stage_a >= downstream.stage_b, "ressalto é escavado sem elevar o rio a montante")
 
 
 func _check_cache() -> void:

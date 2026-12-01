@@ -21,16 +21,19 @@ varying vec3 world_point;
 varying vec2 current;
 varying vec4 water_data;
 varying float drop;
+varying float bed_depth;
+varying flat float lake_mask;
 
 void vertex() {
 	world_point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_point.xz += world_offset;
 	current = UV;
+	bed_depth = UV2.y;
 	water_data = COLOR;
-	bool lake = COLOR.a > 0.50 && COLOR.a < 0.79;
 	int slot = int(round(UV2.x)) - 1;
+	lake_mask = slot >= 0 ? 1.0 : 0.0;
 	drop = 0.0;
-	if (lake && slot >= 0) {
+	if (slot >= 0) {
 		if (slot < 4) {
 			drop = lake_drop_a[slot];
 		} else if (slot < 8) {
@@ -43,13 +46,13 @@ void vertex() {
 }
 
 void fragment() {
-	bool lake = water_data.a > 0.50 && water_data.a < 0.79;
+	bool lake = lake_mask > 0.5;
 	float waterfall = show_falls ? smoothstep(0.67, 0.98, water_data.a) : 0.0;
 	float supply = water_data.g * weather - water_data.b * 0.037 * losses;
 	if (!show_water || (!lake && supply < mix(0.006, 0.044, water_data.b))) {
 		discard;
 	}
-	if (lake && (water_data.r * 3.0 < drop || (water_data.b > 0.75 && supply < 0.015 && weather < 0.7))) {
+	if (lake && (bed_depth <= drop || (water_data.b > 0.75 && supply < 0.015 && weather < 0.7))) {
 		discard;
 	}
 	float speed = length(current);
@@ -63,12 +66,13 @@ void fragment() {
 	if (detail > 0.01) {
 		wave = texture(pattern, uv).rgb;
 	}
-	float depth = smoothstep(0.01, 0.49, water_data.r);
+	float actual_depth = max(bed_depth - drop, 0.0);
+	float depth = smoothstep(0.035, 1.47, actual_depth);
 	vec3 color = mix(shallow_water, lake ? lake_water : river_water, depth);
-	color = mix(color, deep_water, smoothstep(0.34, 0.94, water_data.r) * 0.78);
+	color = mix(color, deep_water, smoothstep(1.02, 2.82, actual_depth) * 0.78);
 	float grazing = pow(clamp(1.0 - abs(dot(normalize(VIEW), NORMAL)), 0.0, 1.0), 3.0);
 	float streak = smoothstep(0.73, 0.95, wave.x) * smoothstep(0.32, 0.69, wave.y);
-	float shoreline = (1.0 - smoothstep(0.015, 0.10, water_data.r)) * smoothstep(0.74, 0.96, wave.y);
+	float shoreline = (1.0 - smoothstep(0.045, 0.30, actual_depth)) * smoothstep(0.74, 0.96, wave.y);
 	float white = max(shoreline * 0.47, streak * mix(0.15, 0.63, waterfall));
 	white = max(white, smoothstep(0.41, 0.90, wave.x) * waterfall * 0.64);
 	vec3 sun = mat3(VIEW_MATRIX) * vec3(-0.646, 0.588, 0.487);

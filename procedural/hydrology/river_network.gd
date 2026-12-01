@@ -32,6 +32,8 @@ static func form(key: Vector2i, flow: Direction, heights: PackedFloat32Array, ac
 	forced.resize(heights.size())
 	var stages := PackedFloat32Array()
 	stages.resize(heights.size())
+	var minimum := PackedFloat32Array()
+	minimum.resize(heights.size())
 	var caps := PackedFloat32Array()
 	caps.resize(heights.size())
 	caps.fill(INF)
@@ -47,11 +49,23 @@ static func form(key: Vector2i, flow: Direction, heights: PackedFloat32Array, ac
 			current = flow.downstream[current]
 	for cell: int in flow.order:
 		var receiver: int = flow.downstream[cell]
-		var floor_level: float = stages[receiver] if receiver >= 0 else outlet_level
-		var preferred: float = minf(heights[cell] - 0.27, caps[cell])
+		var floor_level: float = minimum[receiver] if receiver >= 0 else outlet_level
+		minimum[cell] = maxf(floor_level, lake_levels[cell])
+	# Send a ceiling downhill from actual stream beds. A small downstream hump is
+	# carved through instead of holding the preceding reaches at the hump's height.
+	for i: int in range(flow.order.size() - 1, -1, -1):
+		var cell: int = flow.order[i]
+		var receiver: int = flow.downstream[cell]
+		var preferred: float = heights[cell] - 0.27
 		if lake_levels[cell] > -INF:
 			preferred = lake_levels[cell]
-		stages[cell] = maxf(preferred, floor_level)
+		if receiver < 0 and outlet_level > -INF:
+			preferred = outlet_level
+		stages[cell] = maxf(minimum[cell], minf(preferred, caps[cell]))
+		if receiver >= 0 and (forced[cell] or accumulation[cell] >= MIN_DRAINAGE_M2):
+			var required_cut: float = maxf(heights[cell], heights[receiver]) - stages[cell]
+			if required_cut <= 8.0:
+				caps[receiver] = minf(caps[receiver], stages[cell])
 	var preferred_inlet := PackedInt32Array()
 	preferred_inlet.resize(heights.size())
 	preferred_inlet.fill(-1)
@@ -82,9 +96,11 @@ static func form(key: Vector2i, flow: Direction, heights: PackedFloat32Array, ac
 		var amount: float = discharge[cell]
 		var piece: Reach = _make(a, b, stages[cell], stages[receiver], amount, aridity[cell])
 		# Full catchment approximation can run through a lake or ridge. A capped cut keeps the terrain sane.
-		if maxf(heights[cell] - stages[cell], heights[receiver] - stages[receiver]) > 8.0:
-			piece.discharge = 0.0
-		result.append(piece)
+		var cut: float = maxf(heights[cell] - stages[cell], heights[receiver] - stages[receiver])
+		var suspended: bool = (lake_levels[cell] == -INF and stages[cell] - heights[cell] > 0.9) or (
+				lake_levels[receiver] == -INF and stages[receiver] - heights[receiver] > 0.9)
+		if cut <= 8.0 and not suspended and stages[receiver] <= stages[cell]:
+			result.append(piece)
 	for link: Watersheds.Link in links:
 		var cell: int = gate_cell(key, link.point, side)
 		var point: Vector2 = position(key, cell, side)
