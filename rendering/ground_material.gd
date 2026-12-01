@@ -28,7 +28,7 @@ static func _grain_texture() -> ImageTexture:
 			var top: float = lerpf(noise.get_noise_2d(x, y * 0.48), noise.get_noise_2d(x - GRAIN_SIZE, y * 0.48), a)
 			var bottom: float = lerpf(noise.get_noise_2d(x, (y - GRAIN_SIZE) * 0.48),
 					noise.get_noise_2d(x - GRAIN_SIZE, (y - GRAIN_SIZE) * 0.48), a)
-			var shade: float = clampf(0.947 + lerpf(top, bottom, b) * 0.085, 0.82, 1.0)
+			var shade: float = clampf(0.965 + lerpf(top, bottom, b) * 0.067, 0.87, 1.0)
 			image.set_pixel(x, y, Color(shade, shade, shade))
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)

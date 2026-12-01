@@ -1,15 +1,20 @@
 extends RefCounted
 
+const Art = preload("res://core/configuration/art_settings.gd")
+const Palette = preload("res://rendering/world_palette.gd")
+
 var _vertices := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _colors := PackedColorArray()
 
 
-func surface(material: Material) -> ArrayMesh:
+func surface(material: Material, art: Art) -> ArrayMesh:
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _vertices
 	arrays[Mesh.ARRAY_NORMAL] = _normals
+	for i: int in range(_colors.size()):
+		_colors[i] = Palette.tone(_colors[i], art)
 	arrays[Mesh.ARRAY_COLOR] = _colors
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

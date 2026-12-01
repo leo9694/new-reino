@@ -1,23 +1,30 @@
 extends RefCounted
 
+const Art = preload("res://core/configuration/art_settings.gd")
 const BaseStyle = preload("res://rendering/terrain_style.gd")
 const Climate = preload("res://procedural/biomes/climate.gd")
 const Math = preload("res://core/mathematics/world_math.gd")
 
 enum Overlay { OFF, BIOME, ALTITUDE, TEMPERATURE, HUMIDITY, GROWTH, ROCK }
 
-const DEEP_GRASS := Color("#45632e")
-const GOLD_GRASS := Color("#a1c94a")
-const PALE_GRASS := Color("#cfdb79")
-const FOREST_SOIL := Color("#c9ae77")
-const FOREST_ROCK := Color("#74796b")
-const SAND_LIGHT := Color("#f0d99a")
-const SAND_GOLD := Color("#ddb66d")
-const SAND_SHADE := Color("#bd8e4f")
-const DESERT_ROCK := Color("#a76543")
+const SHADE_GRASS := Color("#3d7758")
+const SUN_GRASS := Color("#99b454")
+const DRY_GRASS := Color("#acaa69")
+const FOREST_SOIL := Color("#a38463")
+const FOREST_ROCK := Color("#697e76")
+const SAND_LIGHT := Color("#f1d18e")
+const SAND_GOLD := Color("#d79e5a")
+const SAND_SHADE := Color("#b57c54")
+const DESERT_ROCK := Color("#a25f4b")
+const BARK := Color("#805740")
+const CACTUS := Color("#63896b")
+const LEAF_SHADE := Color("#365e46")
+const DRY_LEAVES := Color("#9b865b")
+const LEAVES: Array[Color] = [Color("#83a450"), Color("#7a9b4f"), Color("#85a84f"), Color("#709b57"), Color("#85a65e")]
+const LIGHT_AXIS := Vector3(-0.52, 0.78, 0.36)
+static var defaults := Art.new()
 
-
-static func ground(e: Climate.Sample, tint: float, amplitude: float, overlay: Overlay = Overlay.OFF) -> Color:
+static func ground(e: Climate.Sample, tint: float, amplitude: float, overlay: Overlay = Overlay.OFF, normal: Vector3 = Vector3.UP, art: Art = null) -> Color:
 	match overlay:
 		Overlay.BIOME:
 			return Color("#42742f").lerp(Color("#f0b75b"), e.desert)
@@ -31,34 +38,52 @@ static func ground(e: Climate.Sample, tint: float, amplitude: float, overlay: Ov
 			return Color("#34302a").lerp(Color("#b6f273"), e.growth)
 		Overlay.ROCK:
 			return Color("#29252d").lerp(Color("#efbe9e"), e.exposure)
-	var grass: Color = DEEP_GRASS.lerp(GOLD_GRASS, clampf(tint * 0.73 + e.humidity * 0.36, 0.0, 1.0))
-	var elevation: float = Math.smooth_range(e.altitude, amplitude * 0.15, amplitude)
-	grass = grass.lerp(PALE_GRASS, elevation * 0.31)
-	var bare: float = Math.smooth_range(e.slope + (1.0 - tint) * 0.036, 0.058, 0.23)
-	var stone: float = Math.smooth_range(e.exposure, 0.40, 0.91)
-	var wooded: Color = grass.lerp(FOREST_SOIL, bare * 0.75).lerp(FOREST_ROCK, stone * 0.83)
-	var sand: Color = SAND_SHADE.lerp(SAND_GOLD, tint).lerp(SAND_LIGHT, (tint * 0.45 + elevation * 0.20))
-	sand = sand.lerp(DESERT_ROCK, stone)
-	return wooded.lerp(sand, e.desert)
+	var look: Art = art if art != null else defaults
+	var brush: float = clampf(lerpf(0.5, tint, look.terrain_variation), 0.0, 1.0)
+	var lit: float = clampf((normal.dot(LIGHT_AXIS) - 0.32) * 1.18, 0.0, 1.0)
+	var crest: float = Math.smooth_range(e.altitude, amplitude * 0.19, amplitude * 1.07)
+	var dry: float = Math.smooth_range(e.desert, 0.12, 0.84) * look.transition
+	var grass: Color = SHADE_GRASS.lerp(SUN_GRASS, clampf(brush * 0.60 + lit * 0.27 + e.humidity * 0.17, 0.0, 1.0))
+	grass = grass.lerp(DRY_GRASS, clampf(dry * 0.74 + crest * 0.17, 0.0, 1.0))
+	var bare: float = Math.smooth_range(e.slope + (1.0 - brush) * 0.048 + dry * 0.042, 0.052, 0.19)
+	var stone: float = Math.smooth_range(e.exposure, 0.34, 0.82)
+	var woods: Color = grass.lerp(FOREST_SOIL, bare * 0.79).lerp(FOREST_ROCK, stone * 0.84)
+	var sand: Color = SAND_SHADE.lerp(SAND_GOLD, brush * 0.65 + lit * 0.24)
+	sand = sand.lerp(SAND_LIGHT, brush * 0.25 + lit * 0.32 + crest * 0.12).lerp(DESERT_ROCK, stone * 0.90)
+	var pigment: Color = woods.lerp(sand, e.desert)
+	var neutral := Color("#9c9b7e")
+	return tone(neutral.lerp(pigment, look.biome_palette), look)
+
+
+static func tone(color: Color, look: Art) -> Color:
+	var lightness: float = color.r * 0.299 + color.g * 0.587 + color.b * 0.114
+	var chroma := Color(lightness, lightness, lightness).lerp(color, look.saturation)
+	return Color(clampf(0.5 + (chroma.r - 0.5) * look.contrast, 0.0, 1.0),
+			clampf(0.5 + (chroma.g - 0.5) * look.contrast, 0.0, 1.0),
+			clampf(0.5 + (chroma.b - 0.5) * look.contrast, 0.0, 1.0), color.a)
 
 
 static func atmosphere(environment: Environment, sun: DirectionalLight3D) -> void:
 	BaseStyle.configure(environment, sun)
+	environment.fog_mode = Environment.FOG_MODE_DEPTH
+	environment.fog_depth_curve = 1.62
+	environment.fog_sky_affect = 0.11
+	sun.rotation_degrees = Vector3(-36.0, -53.0, 0.0)
+
+
+static func light_and_depth(environment: Environment, sun: DirectionalLight3D, look: Art, horizon: float) -> void:
 	var sky: ProceduralSkyMaterial = environment.sky.sky_material
-	sky.sky_top_color = Color("#397ba9")
-	sky.sky_horizon_color = Color("#c2d9df")
+	sky.sky_top_color = tone(Color("#3c80aa"), look)
+	sky.sky_horizon_color = Color("#c3d4dc").lerp(Color("#e6d1b8"), look.warmth * 0.28)
 	sky.ground_horizon_color = sky.sky_horizon_color
 	sky.ground_bottom_color = sky.sky_horizon_color
-	sky.sun_angle_max = 6.0
-	environment.ambient_light_color = Color("#d0c8ee")
-	environment.ambient_light_energy = 0.57
-	environment.fog_mode = Environment.FOG_MODE_DEPTH
-	environment.fog_density = 1.0
+	sky.sun_angle_max = 7.0
+	environment.ambient_light_color = Color("#c6d9ef").lerp(Color("#e6c9dd"), look.warmth * 0.50)
+	environment.ambient_light_energy = 0.58
+	environment.fog_enabled = look.depth_enabled and look.fog > 0.0
+	environment.fog_density = look.fog
 	environment.fog_light_color = sky.sky_horizon_color
-	environment.fog_depth_begin = 32.0
-	environment.fog_depth_end = 131.0
-	environment.fog_depth_curve = 2.15
-	sun.light_color = Color("#ffdea8")
-	sun.light_energy = 0.87
-	sun.rotation_degrees = Vector3(-39.0, -54.0, 0.0)
-	sun.directional_shadow_max_distance = 72.0
+	environment.fog_depth_begin = horizon * 0.27
+	environment.fog_depth_end = horizon * 0.92
+	sun.light_color = Color("#d4e5ff").lerp(Color("#ffd19a"), look.warmth)
+	sun.light_energy = 0.94

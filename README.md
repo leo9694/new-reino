@@ -15,7 +15,7 @@ Abra **Iniciar.cmd** com dois cliques. Em outro computador, execute `tools\Prepa
 | F2 | Alternar a câmera livre |
 | Espaço e Ctrl em voo | Subir e descer |
 
-No laboratório, **Mundo** altera seed e geração, **Gráficos** troca perfis e detalhes, **Dados** exibe métricas e localiza biomas, e **Mapa** amostra as máscaras ambientais. Em **Vegetação**, controle as densidades, o LOD e a composição de bosques e clareiras. Para testar os dois biomas na mesma seed, abra **F1 → Dados** e escolha **Floresta**, **Deserto** ou **Transição**. Ao regenerar, o explorador retorna a um ponto de floresta determinado pela seed.
+No laboratório, **Mundo** altera seed e geração, **Gráficos** troca perfis e detalhes, **Dados** exibe métricas e localiza biomas, e **Mapa** amostra as máscaras ambientais. Em **Vegetação**, controle densidades, LOD e composição. Em **Arte**, ajuste paleta, luz e profundidade atmosférica. Para testar os dois biomas na mesma seed, abra **F1 → Dados** e escolha **Floresta**, **Deserto** ou **Transição**. Ao regenerar, o explorador retorna a um ponto de floresta determinado pela seed.
 
 ## Desenvolvimento
 

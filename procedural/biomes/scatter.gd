@@ -59,11 +59,13 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 	if band < 2 and _reserved_rock(band, point, roll, desert, growth, grove, climate):
 		var stone: int = Kind.DESERT_ROCK if desert else Kind.FOREST_ROCK
 		var rock_size: float = rng.randf_range(0.85, 1.95) if band == 0 else rng.randf_range(0.18, 0.58)
+		if band == 0:
+			rock_size = lerpf(rock_size * 0.89, maxf(rock_size, 1.50), climate.exposure)
 		_place(groups, stone, 0, local, geometry.x, rock_size, rng)
 		return
 	var glade: float = Math.smooth_range(_glades.get_noise_2d(point.x, point.y), -0.38, 0.45)
 	var patch: float = lerpf(grove, glade, 0.55)
-	var kind: int = _plant_kind(band, point, roll, desert, growth, patch, climate.slope, climate.humidity)
+	var kind: int = _plant_kind(band, point, roll, desert, growth, patch, climate.slope, climate.humidity, climate.desert)
 	if kind < 0:
 		return
 	var appearance: RandomNumberGenerator = Seed.generator(_seed, CELL_CATEGORIES[band], cell, Seed.VEGETATION_VERSION)
@@ -85,21 +87,22 @@ func _reserved_rock(band: int, point: Vector2, roll: float, desert: bool, growth
 
 
 func _plant_kind(band: int, point: Vector2, roll: float, desert: bool, growth: float,
-		patch: float, slope: float, humidity: float) -> int:
+		patch: float, slope: float, humidity: float, aridity: float) -> int:
 	match band:
 		0:
 			if desert:
+				growth *= lerpf(0.50, 1.0, aridity)
 				return Kind.CACTUS if slope < 0.13 and roll < growth * lerpf(0.17, 0.42, patch) else -1
 			var grove_weight: float = Math.smooth_range(patch, 0.28, 0.79)
 			var canopy: float = lerpf(0.60, lerpf(0.035, 1.39, grove_weight), _clustering)
-			return Kind.TREE if slope < 0.14 and roll < growth * canopy else -1
+			return Kind.TREE if slope < 0.14 and roll < growth * canopy * (1.0 - aridity * 0.44) else -1
 		1:
-			var scrub: float = 0.19 if desert else lerpf(0.44, 0.12 + patch * 0.73, _clustering)
+			var scrub: float = lerpf(0.08, 0.21, aridity) if desert else lerpf(0.44, 0.12 + patch * 0.73, _clustering)
 			if roll < growth * scrub:
 				return Kind.DRY if desert else Kind.SHRUB
 		2:
 			if desert:
-				return Kind.DRY if roll < growth * (0.07 + patch * 0.13) else -1
+				return Kind.DRY if roll < growth * (0.07 + patch * 0.13) * lerpf(0.55, 1.0, aridity) else -1
 			var bloom: float = _blooms.get_noise_2d(point.x, point.y)
 			if bloom > 0.19 and patch < 0.72 and slope < 0.11 and humidity > 0.40 and roll < growth * 0.55:
 				return Kind.FLOWER

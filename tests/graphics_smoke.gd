@@ -76,6 +76,30 @@ func _run() -> void:
 				is_equal_approx(_demo.settings.plant_clustering, 0.90), "campos de composição aplicados")
 		check(before.distance_to(_demo.global_flat()) < 0.1 and _demo.settings.world_seed == old_seed,
 				"regeneração vegetal mantém posição lógica e seed")
+	tabs.current_tab = 5
+	var fog: CheckBox = tabs.get_tab_control(5).find_children("*", "CheckBox", true, false).front()
+	var chunk_key: Vector2i = _demo.stream.center
+	var mesh_before: Mesh = _demo.stream.chunks[chunk_key].terrain.mesh
+	fog.button_pressed = false
+	var viewport_environment: WorldEnvironment = _demo.get_node("Environment")
+	check(not viewport_environment.environment.fog_enabled and _demo.stream.chunks.has(chunk_key)
+			and _demo.stream.chunks[chunk_key].terrain.mesh == mesh_before,
+			"profundidade muda sem reconstruir a malha")
+	var art_fields: Array[Node] = tabs.get_tab_control(5).find_children("*", "SpinBox", true, false)
+	check(art_fields.size() == 7, "campos de arte")
+	if art_fields.size() == 7:
+		var saturation: SpinBox = art_fields[0]
+		saturation.get_line_edit().text = "0.00"
+		var saved_location: Vector2 = _demo.global_flat()
+		_press("Aplicar direção de arte")
+		if not await _settle():
+			return
+		check(is_zero_approx(_demo.stream.art.saturation) and saved_location.distance_to(_demo.global_flat()) < 0.1,
+				"paleta é reaplicada no local atual")
+		_press("Restaurar direção de arte")
+		if not await _settle():
+			return
+		check(_demo.stream.art.depth_enabled and _demo.stream.art.saturation > 1.0, "restauração da direção de arte")
 	tabs.current_tab = 1
 	var profile: OptionButton = _demo.laboratory.find_children("*", "OptionButton", true, false).front()
 	profile.select(Options.Profile.ULTRA)

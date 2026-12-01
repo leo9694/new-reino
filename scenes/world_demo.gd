@@ -1,5 +1,6 @@
 extends Node3D
 
+const Art = preload("res://core/configuration/art_settings.gd")
 const Settings = preload("res://core/configuration/terrain_settings.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
 const Style = preload("res://rendering/world_palette.gd")
@@ -28,6 +29,8 @@ func _ready() -> void:
 	laboratory.apply_requested.connect(request_generation)
 	laboratory.flight_requested.connect(toggle_flight)
 	laboratory.graphics_requested.connect(apply_graphics)
+	laboratory.art_requested.connect(apply_art)
+	laboratory.depth_requested.connect(_set_depth_enabled)
 	laboratory.composition_requested.connect(regenerate_vegetation)
 	laboratory.region_requested.connect(locate_region)
 	laboratory.edges_requested.connect(stream.set_edges)
@@ -84,7 +87,7 @@ func _process(_delta: float) -> void:
 		waiting = false
 		explorer.set_physics_process(true)
 		laboratory.set_generating(false)
-	laboratory.update_world(settings, global_flat(), explorer.position.y, Seed.STREAM_VERSION, explorer.flying)
+	laboratory.update_world(settings, global_flat(), explorer.position.y, Seed.LANDSCAPE_VERSION, explorer.flying)
 
 
 func toggle_flight() -> void:
@@ -120,15 +123,35 @@ func global_flat() -> Vector2:
 
 func locate_region(region: Climate.Region) -> void:
 	travel_to(stream.field.climate.locate(region, stream.center))
+	var heading: Vector2 = stream.field.view_heading(global_flat())
+	explorer.rotation.y = atan2(-heading.x, -heading.y)
+
+
+func apply_art(look: Art) -> void:
+	var repaint: bool = not look.has_same_pigments(stream.art.paint_signature())
+	stream.art = look
+	_update_atmosphere()
+	if repaint:
+		stream.configure(settings)
+		explorer.set_physics_process(false)
+		waiting = true
+		laboratory.set_generating(true)
+
+
+func _set_depth_enabled(enabled: bool) -> void:
+	stream.art.depth_enabled = enabled
+	_update_atmosphere()
+
+
+func _update_atmosphere() -> void:
+	Style.light_and_depth($Environment.environment, $Sun, stream.art, float(stream.radius * Job.SIZE))
 
 
 func apply_graphics(use_current_resolution: bool = false) -> void:
 	stream.graphics_changed()
 	var sun: DirectionalLight3D = $Sun
-	var environment: Environment = $Environment.environment
+	_update_atmosphere()
 	var distance_m: float = float(stream.radius * Job.SIZE)
-	environment.fog_depth_begin = distance_m * 0.23
-	environment.fog_depth_end = distance_m * 0.91
 	explorer.camera.far = distance_m * 1.7 + 40.0
 	sun.shadow_enabled = stream.options.shadows
 	sun.directional_shadow_max_distance = 58.0 if stream.options.radius <= 2 else 82.0

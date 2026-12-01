@@ -2,6 +2,8 @@ extends SceneTree
 
 const Settings = preload("res://core/configuration/terrain_settings.gd")
 const Field = preload("res://procedural/terrain/world_field.gd")
+const Art = preload("res://core/configuration/art_settings.gd")
+const Palette = preload("res://rendering/world_palette.gd")
 const Climate = preload("res://procedural/biomes/climate.gd")
 const Job = preload("res://world/chunk_job.gd")
 const Grid = preload("res://procedural/geometry/height_grid.gd")
@@ -11,6 +13,7 @@ var failures: int
 
 
 func _initialize() -> void:
+	_check_paint()
 	var topology: PackedInt32Array = Grid.create_indices(Job.CELLS)
 	var sites: Array[Vector2i] = [Vector2i(-1, -1), Vector2i.ZERO, Vector2i(-2, -3),
 			Vector2i(2047, -2048), Vector2i(-98, 117)]
@@ -40,6 +43,21 @@ func _initialize() -> void:
 		_check_route(field, forest, desert)
 	print("Biomas: %d seeds, %d falhas." % [SEEDS.size(), failures])
 	quit(1 if failures > 0 else 0)
+
+
+func _check_paint() -> void:
+	var look := Art.new()
+	var climate := Climate.Sample.new()
+	climate.altitude = 10.0
+	climate.humidity = 0.49
+	climate.desert = 0.46
+	var original: Color = Palette.ground(climate, 0.62, 30.0)
+	look.transition = 0.0
+	check(original != Palette.ground(climate, 0.62, 30.0, Palette.Overlay.OFF, Vector3.UP, look),
+			"o controle altera a cor da transição")
+	look.saturation = 0.0
+	var mono: Color = Palette.ground(climate, 0.62, 30.0, Palette.Overlay.OFF, Vector3.UP, look)
+	check(is_equal_approx(mono.r, mono.g) and is_equal_approx(mono.g, mono.b), "saturação zero gera cinza")
 
 
 func _same_edge(a: Job, i: int, b: Job, j: int, context: String) -> void:

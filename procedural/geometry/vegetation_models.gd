@@ -1,11 +1,12 @@
 extends RefCounted
 
+const Palette = preload("res://rendering/world_palette.gd")
 const Builder = preload("res://procedural/geometry/natural_mesh.gd")
 
-const BARK := Color("#805740")
-const CACTUS := Color("#63896b")
-const DARK_LEAVES := Color("#365e46")
-const DRY := Color("#9b865b")
+const BARK := Palette.BARK
+const CACTUS := Palette.CACTUS
+const DARK_LEAVES := Palette.LEAF_SHADE
+const DRY := Palette.DRY_LEAVES
 # Height, crown span, trunk radius and signed lean for the five silhouettes.
 const TREES: Array[Vector4] = [
 	Vector4(3.5, 1.45, 0.18, -0.23),
@@ -14,9 +15,7 @@ const TREES: Array[Vector4] = [
 	Vector4(5.9, 1.26, 0.16, 0.52),
 	Vector4(2.7, 1.46, 0.12, -0.36),
 ]
-const LEAVES: Array[Color] = [
-	Color("#83a450"), Color("#7a9b4f"), Color("#85a84f"), Color("#709b57"), Color("#85a65e"),
-]
+const LEAVES = Palette.LEAVES
 
 
 static func tree(mesh: Builder, variant: int, tier: int) -> void:

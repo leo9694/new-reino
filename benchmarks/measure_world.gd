@@ -11,6 +11,7 @@ const Job = preload("res://world/chunk_job.gd")
 const NAMES: Array[String] = ["floresta", "deserto", "transicao"]
 var _demo: Demo
 var _capture: bool
+var _art: bool
 var _vegetation: bool
 
 
@@ -25,6 +26,7 @@ func _run() -> void:
 		return
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	_capture = args.has("--capture")
+	_art = args.has("--art")
 	_vegetation = args.has("--vegetation")
 	var profile: Options.Profile = Options.Profile.LIGHT
 	if args.has("--ultra"):
@@ -56,7 +58,7 @@ func _run() -> void:
 		await create_timer(0.8).timeout
 		print("%s chunk=%s peso_deserto=%.3f" % [NAMES[i], keys[i],
 			climate.desert_weight(_demo.global_flat().x, _demo.global_flat().y)])
-		if _capture and not await _snapshot(("vegetacao_" if _vegetation else "") + NAMES[i]):
+		if _capture and not await _snapshot(("arte_" if _art else ("vegetacao_" if _vegetation else "")) + NAMES[i]):
 			return
 		await _measure(NAMES[i], 4.0)
 		if _capture and _vegetation and i < 2:
@@ -74,9 +76,36 @@ func _run() -> void:
 	print("geracao chunks=%d media_ms=%.3f maior_fatia_ms=%.3f maior_tick_stream_ms=%.3f retidos_final=%d" % [
 		_demo.stream.completed, _demo.stream.build_total_ms / maxi(_demo.stream.completed, 1),
 		_demo.stream.max_slice_ms, _demo.stream.max_stream_ms, _demo.stream.chunks.size()])
+	if _art and not await _compare_art(keys):
+		return
 	if _vegetation and not await _compare_layers(keys):
 		return
 	quit()
+
+
+func _compare_art(keys: Array[Vector2i]) -> bool:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var environment: WorldEnvironment = _demo.get_node("Environment")
+	var sun: DirectionalLight3D = _demo.get_node("Sun")
+	print("Camadas de arte, modo VSync: ", DisplayServer.window_get_vsync_mode())
+	for region: int in range(2):
+		_demo.travel_to(keys[region], Vector2(32, 32), 4.0)
+		if not await _settle():
+			return false
+		_orient(keys[region], region)
+		var material: StandardMaterial3D = _demo.stream.chunks[keys[region]].terrain.material_override
+		var grain: Texture2D = material.albedo_texture
+		for phase: int in range(4):
+			material.albedo_texture = null if phase == 1 else grain
+			environment.environment.fog_enabled = phase != 2
+			sun.visible = phase != 3
+			await create_timer(0.60).timeout
+			var part: String = ["completo", "sem_grao", "sem_nevoa", "sem_sol"][phase]
+			await _measure(NAMES[region] + "_" + part, 3.0)
+		material.albedo_texture = grain
+		sun.visible = true
+		environment.environment.fog_enabled = true
+	return true
 
 
 func _compare_layers(keys: Array[Vector2i]) -> bool:

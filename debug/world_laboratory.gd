@@ -1,10 +1,13 @@
 extends "res://debug/laboratory.gd"
 
 signal graphics_requested
+signal art_requested(look: Art)
+signal depth_requested(enabled: bool)
 signal composition_requested(scale_variation: float, clustering: float)
 signal region_requested(region: Climate.Region)
 signal edges_requested(enabled: bool)
 
+const Art = preload("res://core/configuration/art_settings.gd")
 const Options = preload("res://core/configuration/visual_settings.gd")
 const Climate = preload("res://procedural/biomes/climate.gd")
 const Manager = preload("res://world/chunk_manager.gd")
@@ -20,6 +23,10 @@ var _transition: SpinBox
 var _trees: SpinBox
 var _shrubs: SpinBox
 var _flowers: SpinBox
+var _art_fields: Dictionary[StringName, SpinBox] = {}
+var _art_depth: CheckBox
+var _presets: OptionButton
+var _art_presets: OptionButton
 var _tree_scale: SpinBox
 var _clustering: SpinBox
 var _grass: SpinBox
@@ -52,6 +59,7 @@ func _ready() -> void:
 	_build_data(_tab(tabs, "Dados"))
 	_build_map(_tab(tabs, "Mapa"))
 	_build_vegetation(_tab(tabs, "Vegetação"))
+	_build_art(_tab(tabs, "Arte"))
 	_body = base
 	tabs.tab_changed.connect(func(index: int) -> void:
 		if index == 3:
@@ -89,9 +97,9 @@ func _build_world(container: VBoxContainer, base: VBoxContainer) -> void:
 
 func _build_graphics(content: VBoxContainer) -> void:
 	_body = content
-	var presets: OptionButton = _select("Perfil", Options.PROFILE_NAMES)
-	presets.select(_options.profile)
-	presets.item_selected.connect(_choose_profile)
+	_presets = _select("Perfil", Options.PROFILE_NAMES)
+	_presets.select(_options.profile)
+	_presets.item_selected.connect(_choose_profile)
 	_resolution = _select("Resolução interna", ["720p", "900p", "1080p"])
 	_radius = _field("Raio de renderização", 1, Manager.MAX_RADIUS, 1)
 	_rocks = _field("Densidade de rochas", 0, 1, 0.05)
@@ -104,6 +112,42 @@ func _build_graphics(content: VBoxContainer) -> void:
 	for toggle: CheckBox in [_shadows, _plants]:
 		toggle.toggled.connect(func(_enabled: bool) -> void: _apply_graphics())
 	_button("Aplicar ajustes gráficos", _apply_graphics)
+
+
+func _build_art(content: VBoxContainer) -> void:
+	_body = content
+	_art_presets = _select("Perfil gráfico", Options.PROFILE_NAMES)
+	_art_presets.item_selected.connect(_choose_profile)
+	_art_fields[&"saturation"] = _field("Saturação global", 0.0, 1.55, 0.01)
+	_art_fields[&"contrast"] = _field("Contraste global", 0.65, 1.40, 0.01)
+	_art_fields[&"warmth"] = _field("Temperatura solar", 0.0, 1.0, 0.01)
+	_art_fields[&"fog"] = _field("Intensidade da névoa", 0.0, 1.0, 0.01)
+	_art_fields[&"terrain_variation"] = _field("Variação do terreno", 0.0, 1.4, 0.01)
+	_art_fields[&"biome_palette"] = _field("Força da paleta", 0.0, 1.0, 0.01)
+	_art_fields[&"transition"] = _field("Visibilidade da transição", 0.0, 1.0, 0.01)
+	_art_depth = _check("Profundidade atmosférica", content)
+	_sync_art(stream.art)
+	_art_depth.toggled.connect(func(enabled: bool) -> void: depth_requested.emit(enabled))
+	_button("Aplicar direção de arte", _apply_art)
+	_button("Restaurar direção de arte", func() -> void:
+		var defaults := Art.new()
+		_sync_art(defaults)
+		art_requested.emit(defaults))
+
+
+func _sync_art(look: Art) -> void:
+	for key: StringName in _art_fields:
+		_art_fields[key].value = float(look.get(key))
+	_art_depth.set_pressed_no_signal(look.depth_enabled)
+
+
+func _apply_art() -> void:
+	var look := Art.new()
+	for key: StringName in _art_fields:
+		_art_fields[key].apply()
+		look.set(key, _art_fields[key].value)
+	look.depth_enabled = _art_depth.button_pressed
+	art_requested.emit(look)
 
 
 func _build_vegetation(content: VBoxContainer) -> void:
@@ -213,6 +257,8 @@ func _choose_profile(id: int) -> void:
 
 
 func _sync_graphics() -> void:
+	_presets.select(_options.profile)
+	_art_presets.select(_options.profile)
 	_resolution.select(2 if _options.height == 1080 else (1 if _options.height == 900 else 0))
 	_radius.value = _options.radius
 	_trees.value = _options.trees

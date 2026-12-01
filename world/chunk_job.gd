@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Art = preload("res://core/configuration/art_settings.gd")
 const GroundMaterial = preload("res://rendering/ground_material.gd")
 const Settings = preload("res://core/configuration/terrain_settings.gd")
 const Grid = preload("res://procedural/geometry/height_grid.gd")
@@ -24,12 +25,14 @@ var _field: Field
 var _origin: Vector2
 var _amplitude: float
 var _cursor: int
+var _art: Art
 
 
-func _init(field: Field, key: Vector2i, topology: PackedInt32Array, amplitude: float, flora: Scatter = null) -> void:
+func _init(field: Field, key: Vector2i, topology: PackedInt32Array, amplitude: float, flora: Scatter = null, art: Art = null) -> void:
 	_field = field
 	_key = key
 	_flora = flora
+	_art = art
 	_amplitude = amplitude
 	_origin = Vector2(key) * SIZE
 	grid = Grid.new(field, _origin, CELLS, STEP, topology, true)
@@ -45,7 +48,7 @@ func advance(deadline: int) -> bool:
 		uv[_cursor] = Vector2(vertex.x, vertex.z) / GroundMaterial.UV_REPEAT_METERS
 		var env := _field.climate.sample(_origin.x + vertex.x, _origin.y + vertex.z,
 				vertex.y, grid.normals[_cursor].y)
-		colors[_cursor] = Palette.ground(env, grid.tint[_cursor], _amplitude)
+		colors[_cursor] = Palette.ground(env, grid.tint[_cursor], _amplitude, Palette.Overlay.OFF, grid.normals[_cursor], _art)
 		_cursor += 1
 	if _cursor < colors.size():
 		return false

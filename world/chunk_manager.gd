@@ -1,5 +1,6 @@
 extends Node3D
 
+const Art = preload("res://core/configuration/art_settings.gd")
 const GroundMaterial = preload("res://rendering/ground_material.gd")
 const Scatter = preload("res://procedural/biomes/scatter.gd")
 const NatureLibrary = preload("res://rendering/nature_library.gd")
@@ -24,6 +25,7 @@ var max_slice_ms: float
 var max_stream_ms: float
 var completed: int
 var options := Options.new()
+var art := Art.new()
 var edges: bool = false
 var _line_material: StandardMaterial3D
 var _last_view := Vector3(INF, 0, INF)
@@ -62,6 +64,7 @@ func configure(settings: Settings) -> void:
 	queue.clear()
 	_job = null
 	field = Field.new(settings)
+	_nature.configure_art(art)
 	_flora = Scatter.new(settings.world_seed, settings.tree_scale_variation, settings.plant_clustering)
 	_amplitude = settings.amplitude
 	completed = 0
@@ -154,7 +157,7 @@ func _build_slice() -> void:
 		if queue.is_empty():
 			return
 		_job_key = queue.pop_front()
-		_job = Job.new(field, _job_key, _topology, _amplitude, _flora)
+		_job = Job.new(field, _job_key, _topology, _amplitude, _flora, art)
 	var finished: bool = _job.advance(started + BUDGET_USEC)
 	if finished:
 		var chunk := Chunk.new()

@@ -1,11 +1,14 @@
 extends RefCounted
 
+const Art = preload("res://core/configuration/art_settings.gd")
+const Palette = preload("res://rendering/world_palette.gd")
 const Builder = preload("res://procedural/geometry/natural_mesh.gd")
 const Models = preload("res://procedural/geometry/vegetation_models.gd")
 const Scatter = preload("res://procedural/biomes/scatter.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
 
 var _meshes: Dictionary[Vector3i, ArrayMesh] = {}
+var _art := Art.new()
 var _solid: StandardMaterial3D
 var _two_sided: StandardMaterial3D
 
@@ -17,6 +20,12 @@ func _init() -> void:
 	_solid.roughness = 1.0
 	_two_sided = _solid.duplicate()
 	_two_sided.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+
+func configure_art(look: Art) -> void:
+	if not is_equal_approx(_art.saturation, look.saturation) or not is_equal_approx(_art.contrast, look.contrast):
+		_meshes.clear()
+	_art = look
 
 
 func mesh_for(kind: int, tier: int = 0, variant: int = 0) -> ArrayMesh:
@@ -47,7 +56,7 @@ func _generate(kind: int, tier: int, variant: int) -> ArrayMesh:
 			material = _two_sided
 		Scatter.Kind.FOREST_ROCK, Scatter.Kind.DESERT_ROCK:
 			var rng: RandomNumberGenerator = Seed.generator(721, "mesh_variant", Vector2i(kind, tier), Seed.STREAM_VERSION)
-			var rock_color := Color("#74796b") if kind == Scatter.Kind.FOREST_ROCK else Color("#a76543")
+			var rock_color := Palette.FOREST_ROCK if kind == Scatter.Kind.FOREST_ROCK else Palette.DESERT_ROCK
 			paint.volume(Vector3(0, 0.40, 0), Vector3(0.93, 0.72, 0.78), 7 - tier, 4 if tier == 0 else 3,
 					rng, rock_color, 0.29)
-	return paint.surface(material)
+	return paint.surface(material, _art)
