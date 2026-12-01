@@ -48,3 +48,35 @@ Com VSync desligado e a câmera fixa na transição, a revisão mediu 4,67 ms po
 Para repetir, execute `./Medir.ps1 -Perfil Leve -Materiais -Capturar`.
 
 A suíte `./Testar.ps1 -Grafico` passou sem falhas, incluindo materiais, cinco seeds de terreno, streaming, mapa da galeria e aplicação de prévia. A validação em ambiente carregado passou a usar tempo real e a observar a publicação dos chunks. A execução completa levou 71,69 s nessa rodada.
+
+## Prado dourado, pedra azul e pinceladas de terreno
+
+A revisão 2 das receitas usa os prados da referência para orientar os verdes iluminados, as sombras azuladas e as trilhas claras. A floresta alterna prado ao sol, relva em sombra, musgo e terra. O deserto usa areia dourada mais calma e arenito quente. Rochas de floresta têm planos de ardósia azul e faces claras. As cores do céu e das cristas distantes acompanham essa diferença de temperatura.
+
+| Novo material | Aplicação |
+| --- | --- |
+| Prado dourado | Manchas largas de verde-amarelo e tufos pintados |
+| Ardósia azul | Cristas, encostas e rochas maiores da floresta |
+| Arenito | Afloramentos e rochas quentes no deserto |
+| Trilha de terra clara | Terra compactada, pó e pedrinhas ao longo dos caminhos |
+| Pétalas | Marcas suaves sobre as cores das flores e dos chapéus de cogumelo |
+
+As receitas de terra, casca e rocha agora usam planos de pigmento e falhas localizadas. Ondulações da areia escondem-se dentro de manchas minerais mais amplas. O banco gera 16 camadas em memória, com mapas de cor e relevo periódicos e mipmaps. O terreno combina uma mancha de escala maior, contínua entre chunks, com os materiais de perto. As variantes de vegetação e rocha usam fases diferentes da mesma textura compartilhada. A geometria, a hidrologia e a colocação de objetos continuam usando as seeds existentes.
+
+Abra **F3** para ver as receitas e seus mapas. O comparador **F1 → Pintura** continua disponível. A grade de amostras do benchmark mostra as 16 receitas em ordem de galeria, da esquerda para a direita.
+
+- Floresta [antes](screenshots/materiais_pintura_antes_floresta.png) · [depois](screenshots/materiais_pintura_depois_floresta.png)
+- Trilha [antes](screenshots/materiais_pintura_antes_trilha.png) · [depois](screenshots/materiais_pintura_depois_trilha.png)
+- Deserto [antes](screenshots/materiais_pintura_antes_deserto.png) · [depois](screenshots/materiais_pintura_depois_deserto.png)
+- [Amostras anteriores](screenshots/materiais_pintura_antes_amostras.png) · [16 materiais atuais](screenshots/materiais_pintura_depois_amostras.png) · [Galeria F3](screenshots/materiais_pintura_depois_galeria.png)
+
+Comparação em 01/12/2026 com a revisão `78c3041`. As capturas usam a seed 28491 e as mesmas posições de câmera. Execute `./Medir.ps1 -Perfil Leve -Materiais -Capturar`. Hardware Intel UHD, driver OpenGL 3.3 32.0.101.7088, Godot 4.7.2 Standard com Compatibility, perfil Leve a 1280 × 720, raio dois e sombras ativas.
+
+| Cena | FPS médio anterior → atual | Quadro médio (ms) | p95 (ms) | p99 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Floresta | 119,16 → 119,89 | 8,39 → 8,34 | 9,08 → 9,19 | 10,74 → 9,61 |
+| Deserto | 120,03 → 119,99 | 8,33 → 8,33 | 8,84 → 8,95 | 9,33 → 9,58 |
+| Transição | 120,06 → 119,71 | 8,33 → 8,35 | 8,81 → 9,03 | 9,17 → 9,82 |
+| Travessia de 128 m | 118,83 → 119,42 | 8,42 → 8,37 | 8,86 → 9,20 | 13,15 → 10,22 |
+
+O pico residente passou de 415,5 para 424,2 MiB. O preparo assíncrono do banco levou 9,17 s antes e 7,98 s depois. O tempo médio de geração por chunk no roteiro passou de 111,63 para 59,78 ms. As duas medições são amostras individuais e o tempo de geração inclui a espera de publicação no streaming. A travessia manteve colisão nas 76 amostras. A suíte `./Testar.ps1 -Grafico` passou em 48,09 s, incluindo o teste de continuidade RGB das bordas de albedo e relevo das 16 receitas.

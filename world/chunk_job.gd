@@ -64,9 +64,12 @@ func advance(deadline: int) -> bool:
 		if not water_mesh.advance(deadline):
 			return false
 		water_volume = water_mesh.volume()
+	# A multiple of the macro wash period and all quarter-scale material repeats.
+	var paint_period: float = GroundMaterial.UV_REPEAT_METERS * 32.0
+	var paint_origin := Vector2(fposmod(_origin.x, paint_period), fposmod(_origin.y, paint_period))
 	while _cursor < colors.size() and Time.get_ticks_usec() < deadline:
 		var vertex: Vector3 = grid.vertices[_cursor]
-		uv[_cursor] = Vector2(vertex.x, vertex.z) / GroundMaterial.UV_REPEAT_METERS
+		uv[_cursor] = (paint_origin + Vector2(vertex.x, vertex.z)) / GroundMaterial.UV_REPEAT_METERS
 		var env := _field.climate.sample(_origin.x + vertex.x, _origin.y + vertex.z,
 				vertex.y, grid.normals[_cursor].y)
 		colors[_cursor] = Palette.ground(env, grid.tint[_cursor], _amplitude, Palette.Overlay.OFF, grid.normals[_cursor], _art)
@@ -76,7 +79,7 @@ func advance(deadline: int) -> bool:
 		var earth: float = maxf(trail * 0.96, smoothstep(0.09, 0.28, env.slope + (1.0 - env.humidity) * 0.074))
 		var terrain_color: Color = colors[_cursor]
 		var substrate: float = _field.substrate(_origin.x + vertex.x, _origin.y + vertex.z, env, trail)
-		terrain_color.a = float(roundi(moss * 7.0) * 32 + roundi(earth * 7.0) * 4 + roundi(substrate * 3.0)) / 255.0
+		terrain_color.a = float(roundi(moss * 3.0) * 64 + roundi(earth * 3.0) * 16 + roundi(substrate * 3.0) * 4 + roundi(trail * 3.0)) / 255.0
 		colors[_cursor] = terrain_color
 		var paint: Color = Palette.painted_ground(env, grid.tint[_cursor], _amplitude, grid.normals[_cursor], _art, trail)
 		if water_mesh != null:

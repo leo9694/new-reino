@@ -1,17 +1,22 @@
 extends RefCounted
 
 const RAMPS: Array = [
-	[Color("#385742"), Color("#729653"), Color("#b0bd77")],
-	[Color("#3b6659"), Color("#658a50"), Color("#a2b267")],
-	[Color("#715c50"), Color("#a78363"), Color("#ccad82")],
-	[Color("#a9745e"), Color("#dcac72"), Color("#f3d49b")],
-	[Color("#53637c"), Color("#828e94"), Color("#bac0af")],
-	[Color("#67443d"), Color("#8b674a"), Color("#c49b70")],
-	[Color("#304738"), Color("#688653"), Color("#b2ba7b")],
-	[Color("#7d6c52"), Color("#b29b68"), Color("#dac38b")],
-	[Color("#416c63"), Color("#698e70"), Color("#a7b287")],
-	[Color("#4c4338"), Color("#947450"), Color("#c8a46a")],
-	[Color("#a36c54"), Color("#d4a174"), Color("#edc9a1")],
+	[Color("#255c48"), Color("#628f38"), Color("#b7ce65")],
+	[Color("#254e4c"), Color("#56824a"), Color("#a8bc65")],
+	[Color("#725647"), Color("#a68760"), Color("#d2b483")],
+	[Color("#ac795a"), Color("#dbab6b"), Color("#f7d998")],
+	[Color("#465c7b"), Color("#7a8796"), Color("#ddd3a9")],
+	[Color("#493841"), Color("#88624a"), Color("#c29e72")],
+	[Color("#244d49"), Color("#4d853d"), Color("#a5bd58")],
+	[Color("#756744"), Color("#ae9254"), Color("#e2c783")],
+	[Color("#2c6257"), Color("#60905f"), Color("#b5bd74")],
+	[Color("#564a37"), Color("#94704b"), Color("#d6aa64")],
+	[Color("#99654e"), Color("#cea479"), Color("#f0d7ab")],
+	[Color("#4f7d3b"), Color("#9cba48"), Color("#dbe77a")],
+	[Color("#3c517d"), Color("#6684ac"), Color("#adc2c7")],
+	[Color("#9a6359"), Color("#ca9470"), Color("#f0d4a0")],
+	[Color("#967659"), Color("#c5a171"), Color("#e8cf94")],
+	[Color("#aca4be"), Color("#d9ccd1"), Color("#fff1d6")],
 ]
 
 

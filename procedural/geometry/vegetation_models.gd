@@ -7,8 +7,8 @@ const MaterialIds = preload("res://procedural/geometry/procedural_material_gener
 const BARK := Palette.BARK
 const CACTUS := Palette.CACTUS
 const DRY := Palette.DRY_LEAVES
-const LEAF_SHADE := Color("#3c7560")
-const LEAF_LIGHT := Color("#d2d47c")
+const LEAF_SHADE := Color("#286958")
+const LEAF_LIGHT := Color("#d2d970")
 # Height, crown span, trunk radius and signed lean for the five silhouettes.
 const TREES: Array[Vector4] = [
 	Vector4(3.5, 1.60, 0.21, -0.30),
@@ -147,7 +147,7 @@ static func cactus(mesh: Builder, variant: int, tier: int) -> void:
 				sides - 2, skin.lightened(0.06 + 0.03 * i), 0.60, 0.14)
 
 	if tier == 0 and variant == 2:
-		mesh.material_kind = -1
+		mesh.material_kind = MaterialIds.Kind.PETAL
 		_crown(mesh, tips[tips.size() - 1] + Vector3.UP * 0.045, Vector3(0.13, 0.09, 0.13),
 				Color("#d98657"), Color("#f8d77b"), 1.8, 2, false)
 
@@ -191,8 +191,8 @@ static func ground_cover(mesh: Builder, variant: int, tier: int, drought: bool =
 		var bend: Vector3 = outward.cross(Vector3.UP) * (0.045 * sin(angle + 0.8))
 		var middle: Vector3 = base + outward * (0.09 + variant * 0.028) + Vector3.UP * height * 0.67
 		var tip: Vector3 = middle + outward * (0.17 + variant * 0.059) + bend + Vector3.UP * height * 0.24
-		var sunlit: Color = Color("#c6ad72") if drought else Color("#9fbe5d").lerp(Color("#d5d383"), 0.22 * (i % 3))
-		var shade := Color("#866e45") if drought else Color("#4c8056")
+		var sunlit: Color = Color("#c6ad72") if drought else Color("#aed05b").lerp(Color("#dce076"), 0.22 * (i % 3))
+		var shade := Color("#866e45") if drought else Color("#39764e")
 		if i >= 4 and not drought:
 			shade.a = 0.40
 			sunlit.a = 0.40
@@ -208,10 +208,12 @@ static func flowers(mesh: Builder, variant: int, tier: int) -> void:
 		var height: float = 0.38 + float(i % 3) * 0.12
 		var start: Vector3 = direction * 0.10
 		var blossom: Vector3 = direction * (0.22 + i * 0.034) + Vector3.UP * height
+		mesh.material_kind = MaterialIds.Kind.LEAF
 		_blade(mesh, start, blossom.lerp(start, 0.46), blossom, direction, 0.020,
 				Color("#537645"), Color("#9da953"), tier)
 		var radius: float = 0.14 + (i % 2) * 0.026
 		var tint: Color = petals[(variant + int(i == 2)) % petals.size()]
+		mesh.material_kind = MaterialIds.Kind.PETAL
 		for j: int in range(5 if tier < 2 else 3):
 			var theta: float = j * TAU / (5 if tier < 2 else 3) + angle
 			var axis := Vector3(cos(theta), 0, sin(theta))
@@ -330,7 +332,7 @@ static func paddle_cactus(mesh: Builder, variant: int, tier: int) -> void:
 		_crown(mesh, center, Vector3(0.26 - arm * 0.011, 0.39 - arm * 0.025, 0.14),
 				mid.lightened(arm * 0.05), light, arm * 2.4 + 0.27, tier, false)
 		if tier == 0 and arm == variant:
-			mesh.material_kind = -1
+			mesh.material_kind = MaterialIds.Kind.PETAL
 			_crown(mesh, center + Vector3.UP * 0.37, Vector3(0.10, 0.11, 0.10),
 					Color("#c26b72"), Color("#f5b57a"), 1.3, 2, false)
 			mesh.material_kind = MaterialIds.Kind.CACTUS

@@ -38,6 +38,7 @@ func mesh_for(kind: int, tier: int = 0, variant: int = 0) -> ArrayMesh:
 
 func _generate(kind: int, tier: int, variant: int) -> ArrayMesh:
 	var paint := Builder.new()
+	paint.material_phase = float(variant) * 0.259 + float(kind) * 0.171
 	var material: Material = _solid
 	match kind:
 		Scatter.Kind.TREE:
@@ -63,14 +64,18 @@ func _generate(kind: int, tier: int, variant: int) -> ArrayMesh:
 			Models.fern(paint, variant, tier)
 			material = _two_sided
 		Scatter.Kind.MUSHROOM:
+			paint.material_kind = MaterialIds.Kind.PETAL
 			Models.mushroom(paint, variant, tier)
 		Scatter.Kind.AGAVE:
+			paint.material_kind = MaterialIds.Kind.LEAF
 			Models.agave(paint, variant, tier)
 			material = _two_sided
 		Scatter.Kind.PADDLE_CACTUS:
 			paint.material_kind = MaterialIds.Kind.CACTUS
 			Models.paddle_cactus(paint, variant, tier)
 		Scatter.Kind.FOREST_ROCK, Scatter.Kind.DESERT_ROCK:
-			paint.material_kind = MaterialIds.Kind.ROCK
-			Rocks.outcrop(paint, kind == Scatter.Kind.DESERT_ROCK, variant, tier)
+			var desert: bool = kind == Scatter.Kind.DESERT_ROCK
+			paint.material_kind = MaterialIds.Kind.SANDSTONE if desert else (
+					MaterialIds.Kind.SLATE if variant == 1 else MaterialIds.Kind.ROCK)
+			Rocks.outcrop(paint, desert, variant, tier)
 	return paint.surface(material, _art)

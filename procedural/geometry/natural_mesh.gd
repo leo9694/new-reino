@@ -8,6 +8,7 @@ var _normals := PackedVector3Array()
 var _colors := PackedColorArray()
 var _material_coordinates := PackedVector2Array()
 var material_kind: int = -1
+var material_phase: float
 
 
 func surface(material: Material, art: Art) -> ArrayMesh:
@@ -35,7 +36,7 @@ func triangle(a: Vector3, b: Vector3, c: Vector3, outward: Vector3, shade: Color
 		normal = -normal
 	for point: Vector3 in [a, b, c]:
 		_vertices.append(point)
-		_material_coordinates.append(Vector2(material_kind, 0))
+		_material_coordinates.append(Vector2(material_kind, material_phase))
 		_normals.append(normal)
 		var amount: float = point.y * gradient + normal.y * 0.08
 		_colors.append(Color(clampf(shade.r + amount, 0.0, 1.0), clampf(shade.g + amount, 0.0, 1.0), clampf(shade.b + amount, 0.0, 1.0)))
@@ -52,7 +53,7 @@ func painted_triangle(a: Vector3, b: Vector3, c: Vector3, normals: PackedVector3
 	for i: int in ([0, 2, 1] if flipped else [0, 1, 2]):
 		var safe_weight: float = smooth_weight if normal.dot(normals[i]) > 0.12 else 0.0
 		_vertices.append(points[i])
-		_material_coordinates.append(Vector2(material_kind, 0))
+		_material_coordinates.append(Vector2(material_kind, material_phase))
 		_normals.append(normal.lerp(normals[i], safe_weight).normalized())
 		_colors.append(colors[i])
 

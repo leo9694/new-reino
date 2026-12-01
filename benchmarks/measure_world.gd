@@ -15,6 +15,7 @@ const ChunkNature = preload("res://rendering/chunk_nature.gd")
 const Job = preload("res://world/chunk_job.gd")
 const Field = preload("res://procedural/terrain/world_field.gd")
 const Painter = preload("res://rendering/painter_renderer.gd")
+const Materials = preload("res://procedural/geometry/procedural_material_generator.gd")
 
 const NAMES: Array[String] = ["floresta", "deserto", "transicao"]
 var _demo: Demo
@@ -177,24 +178,25 @@ func _compare_materials(key: Vector2i, forest: Vector2i) -> bool:
 
 
 func _capture_material_gallery() -> bool:
-	var sheet := Image.create_empty(576, 576, false, Image.FORMAT_RGB8)
-	for kind: int in range(9):
+	const TILE: int = 192
+	const COLUMNS: int = 4
+	var rows: int = ceili(float(Materials.NAMES.size()) / COLUMNS)
+	var sheet := Image.create_empty(TILE * COLUMNS, TILE * rows, false, Image.FORMAT_RGB8)
+	for kind: int in range(Materials.NAMES.size()):
 		var preview: Image = _demo.stream.painter.bank.preview(kind).get_image()
 		preview.clear_mipmaps()
 		preview.convert(Image.FORMAT_RGB8)
-		preview.resize(192, 192, Image.INTERPOLATE_LANCZOS)
+		preview.resize(TILE, TILE, Image.INTERPOLATE_LANCZOS)
 		@warning_ignore("integer_division")
-		sheet.blit_rect(preview, Rect2i(0, 0, 192, 192), Vector2i(kind % 3, kind / 3) * 192)
-	if sheet.save_png(ProjectSettings.globalize_path("res://docs/screenshots/materiais_1_1_amostras.png")) != OK:
+		sheet.blit_rect(preview, Rect2i(0, 0, TILE, TILE), Vector2i(kind % COLUMNS, kind / COLUMNS) * TILE)
+	if sheet.save_png(ProjectSettings.globalize_path("res://docs/screenshots/" + _capture_prefix() + "amostras.png")) != OK:
 		printerr("Falha ao gravar amostras de materiais.")
 		quit(1)
 		return false
-	var tabs: TabContainer = _demo.laboratory.find_children("*", "TabContainer", true, false).front()
-	_demo.laboratory.toggle_panel()
-	tabs.current_tab = tabs.get_tab_count() - 1
+	_demo.laboratory.open_materials()
 	await process_frame
 	await RenderingServer.frame_post_draw
-	return await _snapshot("materiais_1_1_galeria")
+	return await _snapshot(_capture_prefix() + "galeria")
 
 
 func _compare_fields(keys: Array[Vector2i]) -> bool:
@@ -512,7 +514,7 @@ func _capture_trail(forest: Vector2i) -> bool:
 	var camera: Camera3D = _demo.explorer.camera
 	var position: Vector3 = camera.global_position
 	camera.look_at(position + Vector3(view.x * 25.0, -1.8, view.y * 25.0))
-	var caption: String = "materiais_1_1_trilha" if _materials else ("campos_trilha" if _fields else "paisagem_trilha_floresta")
+	var caption: String = (_capture_prefix() + "trilha") if _materials else ("campos_trilha" if _fields else "paisagem_trilha_floresta")
 	return await _snapshot(caption)
 
 
@@ -691,7 +693,7 @@ func _capture_prefix() -> String:
 	if _sky:
 		return "nuvens_"
 	if _materials:
-		return "materiais_1_1_"
+		return "materiais_pintura_depois_"
 	if _fields:
 		return "campos_depois_"
 	if _landscape:

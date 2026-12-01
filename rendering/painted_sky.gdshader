@@ -1,8 +1,8 @@
 shader_type spatial;
 render_mode unshaded, cull_front, depth_draw_never, fog_disabled, shadows_disabled;
 
-uniform vec3 zenith : source_color = vec3(0.19, 0.43, 0.76);
-uniform vec3 middle : source_color = vec3(0.32, 0.64, 0.86);
+uniform vec3 zenith : source_color = vec3(0.09, 0.43, 0.78);
+uniform vec3 middle : source_color = vec3(0.23, 0.64, 0.88);
 uniform vec3 horizon : source_color = vec3(0.65, 0.79, 0.89);
 uniform vec3 sunwash : source_color = vec3(1.0, 0.92, 0.77);
 

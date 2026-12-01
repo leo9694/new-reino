@@ -25,20 +25,26 @@ func paint(kind: int, rng: RandomNumberGenerator) -> void:
 		_litter(rng)
 		return
 	var dry: bool = kind == Kind.DRY
-	for clump: int in range(61 if dry else 57):
+	var meadow: bool = kind == Kind.MEADOW
+	var moss: bool = kind == Kind.MOSS
+	for clump: int in range(61 if dry else (49 if meadow else 57)):
 		var root := Vector2(rng.randf(), rng.randf())
 		var heading: float = rng.randf_range(-PI, PI)
 		var sweep: float = rng.randf_range(-1.0, 1.0)
-		var base_color: Color = Palette.color_at(kind, rng.randf_range(0.34, 0.65))
-		for blade: int in range(9 if dry else 13):
+		var base_color: Color = Palette.color_at(kind, rng.randf_range(0.34, 0.76))
+		if meadow or moss:
+			var smear := Vector2.from_angle(heading)
+			_stroke(root, smear, Vector2(rng.randf_range(0.041, 0.089), rng.randf_range(0.018, 0.035)),
+					base_color.lerp(Palette.color_at(kind, 1.0), 0.46), sweep * 0.37, true)
+		for blade: int in range(7 if moss else (9 if dry else 13)):
 			var direction: float = heading + rng.randf_range(-1.17, 1.17)
-			var length: float = rng.randf_range(0.030, 0.081) if dry else rng.randf_range(0.013, 0.037)
+			var length: float = rng.randf_range(0.030, 0.081) if dry else rng.randf_range(0.010, 0.026 if moss else 0.039)
 			var width: float = rng.randf_range(0.0028, 0.0054) if dry else rng.randf_range(0.0036, 0.0065)
 			var axis := Vector2.from_angle(direction)
 			var start: Vector2 = root + axis.orthogonal() * rng.randf_range(-0.019, 0.019)
 			var leaf: Color = base_color.lerp(Palette.color_at(kind, 0.91), rng.randf() * 0.52)
 			_stroke(start + axis * length * 0.47, axis, Vector2(length * 0.57, width),
-					leaf, sweep * (1.30 if dry else 0.85), false)
+					leaf, sweep * (1.30 if dry else 0.85), moss)
 
 
 func _litter(rng: RandomNumberGenerator) -> void:
@@ -60,8 +66,10 @@ func _canopy(rng: RandomNumberGenerator) -> void:
 		var angle: float = rng.randf_range(-PI, PI)
 		var axis := Vector2.from_angle(angle)
 		var length: float = rng.randf_range(0.05, 0.14)
-		_stroke(root + axis * length * 0.43, axis, Vector2(length * 0.58, 0.0054),
-				Color("#6e674b"), rng.randf_range(-0.95, 0.95), false)
+		_stroke(root + axis * length * 0.44, axis, Vector2(length * 0.70, 0.032),
+				Palette.color_at(Kind.LEAF, rng.randf_range(0.15, 0.51)), rng.randf_range(-0.46, 0.46), true)
+		_stroke(root + axis * length * 0.43, axis, Vector2(length * 0.58, 0.0041),
+				Color("#67634b"), rng.randf_range(-0.95, 0.95), false)
 		for leaf_index: int in range(10):
 			var side_sign: float = -1.0 if leaf_index % 2 else 1.0
 			var distance: float = (float(leaf_index) / 10.0) * length

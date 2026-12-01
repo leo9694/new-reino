@@ -64,8 +64,8 @@ static func _surface(mesh: Builder, a: Vector3, b: Vector3, c: Vector3, origin: 
 		size: Vector3, drift: Vector2, desert: bool) -> void:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
-	var shade := Color("#526781") if not desert else Color("#886976")
-	var sunlit := Color("#b9c8bc") if not desert else Color("#e3aa79")
+	var shade := Color("#435c86") if not desert else Color("#8a646b")
+	var sunlit := Color("#ded6b3") if not desert else Color("#edbd8a")
 	var deposit := Color("#8e9f69") if not desert else Color("#d0a177")
 	for point: Vector3 in [a, b, c]:
 		var local: Vector3 = (point - origin) / size

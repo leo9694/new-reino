@@ -5,7 +5,8 @@ const Recipes = preload("res://procedural/geometry/material_recipes.gd")
 const Kind = Recipes.Kind
 
 const NAMES: Array[String] = ["Solo com grama", "Solo com musgo", "Terra exposta", "Areia desértica",
-		"Rocha", "Casca de árvore", "Folhagem", "Vegetação seca", "Cacto", "Folhas caídas", "Cascalho mineral"]
+		"Rocha", "Casca de árvore", "Folhagem", "Vegetação seca", "Cacto", "Folhas caídas", "Cascalho mineral",
+		"Prado dourado", "Ardósia azul", "Arenito", "Trilha de terra clara", "Pétalas"]
 const Palette = preload("res://procedural/geometry/material_palette.gd")
 const NoiseFactory = preload("res://procedural/noise/natural_noise.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
@@ -44,13 +45,21 @@ static func bake(kind: int, requested_size: int = 256, seed_value: int = 0,
 	var size: int = 512 if requested_size >= 512 else (128 if requested_size <= 128 else 256)
 	var wash: FastNoiseLite = NoiseFactory.create(seed_value + 631 + kind, "manchas", 1.0, 4)
 	var marks: FastNoiseLite = NoiseFactory.create(seed_value + 261 + kind, "pinceladas", 1.0, 3)
-	var rng: RandomNumberGenerator = Seed.generator(seed_value, "formas_materiais", Vector2i(kind, 0))
+	var rng: RandomNumberGenerator = Seed.generator(seed_value, "formas_materiais", Vector2i(kind, 0), Seed.MATERIAL_VERSION)
 	var cells: Cells
-	if kind in [Kind.GRASS, Kind.MOSS, Kind.EARTH, Kind.ROCK, Kind.BARK, Kind.DESERT_GRAVEL]:
-		var density: Vector2i = Vector2i(12, 5) if kind == Kind.BARK else (Vector2i(10, 9) if kind == Kind.EARTH else Vector2i(8, 7))
-		if kind == Kind.DESERT_GRAVEL:
-			density = Vector2i(17, 15)
-		cells = Cells.new(density, rng)
+	match kind:
+		Kind.EARTH:
+			cells = Cells.new(Vector2i(10, 9), rng)
+		Kind.ROCK:
+			cells = Cells.new(Vector2i(5, 6), rng)
+		Kind.BARK:
+			cells = Cells.new(Vector2i(9, 5), rng)
+		Kind.DESERT_GRAVEL, Kind.TRAIL:
+			cells = Cells.new(Vector2i(17, 15), rng)
+		Kind.SLATE:
+			cells = Cells.new(Vector2i(6, 9), rng)
+		Kind.SANDSTONE:
+			cells = Cells.new(Vector2i(5, 8), rng)
 	var base_color: Color = Palette.color_at(kind, 0.5)
 	var bend: float = 0.031 if cells != null else 0.027
 	var color_bytes := PackedByteArray()
@@ -61,7 +70,8 @@ static func bake(kind: int, requested_size: int = 256, seed_value: int = 0,
 	surface_bytes.resize(color_bytes.size())
 	var detail_scale: Vector2 = [Vector2(24, 14), Vector2(27, 29), Vector2(43, 39),
 			Vector2(34, 37), Vector2(20, 16), Vector2(25, 7), Vector2(18, 20),
-			Vector2(30, 12), Vector2(24, 31), Vector2(28, 31), Vector2(48, 41)][kind]
+			Vector2(30, 12), Vector2(24, 31), Vector2(28, 31), Vector2(48, 41), Vector2(13, 8),
+			Vector2(19, 32), Vector2(23, 18), Vector2(38, 35), Vector2(8, 29)][kind]
 	for y: int in range(size):
 		for x: int in range(size):
 			var uv := Vector2(float(x) / size, float(y) / size)
@@ -76,7 +86,7 @@ static func bake(kind: int, requested_size: int = 256, seed_value: int = 0,
 			color_bytes[index * 3 + 1] = roundi(color.g * 255.0)
 			color_bytes[index * 3 + 2] = roundi(color.b * 255.0)
 			height[index] = clampf(lerpf(0.5, pigment.a, detail), 0.0, 1.0)
-	if kind in [Kind.GRASS, Kind.LEAF, Kind.DRY, Kind.LEAF_LITTER]:
+	if kind in [Kind.GRASS, Kind.MOSS, Kind.LEAF, Kind.DRY, Kind.LEAF_LITTER, Kind.MEADOW]:
 		var strokes := Strokes.new(size, detail, color_bytes, height)
 		strokes.paint(kind, rng)
 		color_bytes = strokes.colors
@@ -92,8 +102,8 @@ static func bake(kind: int, requested_size: int = 256, seed_value: int = 0,
 			color_bytes[index * 3 + 2] = roundi(float(color_bytes[index * 3 + 2]) * clampf(tint.b, 0.0, 1.0))
 			var dy: float = height[south + x] - height[north + x]
 			surface_bytes[index * 3] = roundi(height[index] * 255.0)
-			surface_bytes[index * 3 + 1] = roundi(clampf(0.5 - dx * 1.05, 0.0, 1.0) * 255.0)
-			surface_bytes[index * 3 + 2] = roundi(clampf(0.5 - dy * 1.05, 0.0, 1.0) * 255.0)
+			surface_bytes[index * 3 + 1] = roundi(clampf(0.5 - dx * 0.76, 0.0, 1.0) * 255.0)
+			surface_bytes[index * 3 + 2] = roundi(clampf(0.5 - dy * 0.76, 0.0, 1.0) * 255.0)
 	var tile := Tile.new()
 	tile.albedo = Image.create_from_data(size, size, false, Image.FORMAT_RGB8, color_bytes)
 	tile.surface = Image.create_from_data(size, size, false, Image.FORMAT_RGB8, surface_bytes)
