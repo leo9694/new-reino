@@ -21,6 +21,8 @@ func _run() -> void:
 	_demo.explorer.rotation.y = 0.0
 	if not await _settle():
 		return
+	check(_demo.stream.hydrology.cache.count() > 0 and _demo.stream.chunks.values().any(
+			func(chunk: Node3D) -> bool: return chunk.get("water") != null), "chunks publicam água perto da floresta de referência")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	await create_timer(0.4).timeout
 	var initial: Vector2 = _demo.global_flat()
@@ -186,6 +188,16 @@ func _run() -> void:
 			publish.pressed.emit()
 			check(_demo.stream.chunks[painter_chunk].terrain.mesh == original_mesh,
 					"aplicar material mantém a malha")
+	_press("Hidrologia")
+	await create_timer(0.35).timeout
+	check(tabs.get_tab_control(tabs.current_tab).name == "Hidrologia", "laboratório abre hidrologia")
+	var hydro_panel: Control = tabs.get_tab_control(tabs.current_tab)
+	for node: Node in hydro_panel.find_children("*", "CheckBox", true, false):
+		var flag := node as CheckBox
+		if flag.text == "Exibir água":
+			flag.button_pressed = false
+			check(not _demo.stream.hydrology.visible, "laboratório desliga água")
+			flag.button_pressed = true
 	tabs.current_tab = 1
 	var profile: OptionButton = _demo.laboratory.find_children("*", "OptionButton", true, false).front()
 	profile.select(Options.Profile.ULTRA)

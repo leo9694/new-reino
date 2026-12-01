@@ -42,6 +42,7 @@ func _ready() -> void:
 	laboratory.composition_requested.connect(regenerate_vegetation)
 	laboratory.region_requested.connect(locate_region)
 	laboratory.edges_requested.connect(stream.set_edges)
+	laboratory.water_travel_requested.connect(locate_water)
 	laboratory.sync_fields(settings)
 	explorer.ground_available = stream.ready_to_walk
 	if DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--benchmark"):
@@ -138,6 +139,17 @@ func global_flat() -> Vector2:
 func locate_region(region: Climate.Region) -> void:
 	travel_to(stream.field.climate.locate(region, stream.center))
 	_face_landscape()
+
+
+func locate_water(point: Vector2) -> void:
+	if not explorer.flying:
+		toggle_flight()
+	var bank: Vector2 = point + Vector2(8.0, 8.0)
+	var key := Vector2i((bank / Job.SIZE).floor())
+	travel_to(key, bank - Vector2(key) * Job.SIZE, 6.0)
+	var direction: Vector2 = (point - bank).normalized()
+	explorer.rotation.y = atan2(-direction.x, -direction.y)
+	explorer.camera.rotation.x = -0.24
 
 
 func _face_landscape() -> void:

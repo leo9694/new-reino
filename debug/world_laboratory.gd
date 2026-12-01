@@ -8,6 +8,7 @@ signal depth_requested(enabled: bool)
 signal composition_requested(scale_variation: float, clustering: float)
 signal region_requested(region: Climate.Region)
 signal edges_requested(enabled: bool)
+signal water_travel_requested(point: Vector2)
 
 const Art = preload("res://core/configuration/art_settings.gd")
 const Options = preload("res://core/configuration/visual_settings.gd")
@@ -16,6 +17,7 @@ const Manager = preload("res://world/chunk_manager.gd")
 const Palette = preload("res://rendering/world_palette.gd")
 const InspectionMap = preload("res://debug/inspection_map.gd")
 const Job = preload("res://world/chunk_job.gd")
+const HydroLaboratory = preload("res://debug/hydrology_laboratory.gd")
 const MaterialGallery = preload("res://debug/material_gallery.gd")
 
 var stream: Manager
@@ -59,6 +61,8 @@ var _player: Vector2
 var _settings: Settings
 var _tabs: TabContainer
 var _materials_tab: int
+var _hydrology_tab: int
+var _hydrology: HydroLaboratory
 
 
 func _ready() -> void:
@@ -76,7 +80,13 @@ func _ready() -> void:
 	var materials_button := Button.new()
 	materials_button.text = "Materiais (F3)"
 	materials_button.pressed.connect(open_materials)
-	layout.add_child(materials_button)
+	var shortcuts := HBoxContainer.new()
+	layout.add_child(shortcuts)
+	shortcuts.add_child(materials_button)
+	var water_button := Button.new()
+	water_button.text = "Hidrologia"
+	water_button.pressed.connect(func() -> void: _tabs.current_tab = _hydrology_tab)
+	shortcuts.add_child(water_button)
 	layout.add_child(tabs)
 	_build_world(_tab(tabs, "Mundo"), base)
 	_build_graphics(_tab(tabs, "Gráficos"))
@@ -90,6 +100,11 @@ func _ready() -> void:
 	gallery.painter = stream.painter
 	_materials_tab = tabs.get_tab_count()
 	_tab(tabs, "Materiais").add_child(gallery)
+	_hydrology = HydroLaboratory.new()
+	_hydrology.hydrology = stream.hydrology
+	_hydrology.travel_requested.connect(water_travel_requested.emit)
+	_hydrology_tab = tabs.get_tab_count()
+	_tab(tabs, "Hidrologia").add_child(_hydrology)
 	_body = base
 	tabs.tab_changed.connect(func(index: int) -> void:
 		if index == 3:
@@ -433,6 +448,7 @@ func update_world(settings: Settings, absolute: Vector2, altitude: float, versio
 		active.size(), stream.pending_count(), stream.active_instances()]
 	_metrics.text = _metrics.text.replace("Perfil Leve", Options.PROFILE_NAMES[_options.profile])
 	_map.track(absolute, active)
+	_hydrology.refresh(absolute, settings.world_seed)
 
 
 func _refresh_map() -> void:
