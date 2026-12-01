@@ -63,3 +63,7 @@ Organize a grama perto do jogador em manchas com clareiras e trilhas legíveis. 
 ## Materiais por receita
 
 Use traços e formas de relevo próprios de cada material. Nas encostas próximas, reserve a projeção triplanar para rochas. Mantenha madeira, folhas e areia foscas, com normais moderadas. Confira as receitas em esfera, placa ou cilindro e compare o material no terreno antes de aplicar uma revisão. [Laboratório e benchmark](MATERIAIS_PROCEDURAIS.md)
+
+## Flora procedural
+
+Os genomas guardam paleta, receita de material e parâmetros de copa, tronco, folhas, flores e frutos. A floresta favorece pigmentos de verde-sombra a verde-dourado. No deserto, a seleção ecológica favorece o armazenamento de água e folhas menores, e a representação futura deve privilegiar silhuetas baixas e materiais da biblioteca procedimental. Use alturas, proporções e estruturas do genoma para distinguir espécies. A primeira entrega valida os genomas e a ecologia antes de ampliar a geometria em jogo. [Referência da flora](FLORA.md)

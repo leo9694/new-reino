@@ -1,0 +1,157 @@
+extends RefCounted
+## Population quantities are expected individuals. Space and resource indices are normalized.
+
+const Catalog = preload("res://procedural/flora/flora_catalog.gd")
+const Genome = preload("res://procedural/flora/plant_genome.gd")
+const Soil = preload("res://procedural/flora/soil_resources.gd")
+const Habitat = preload("res://procedural/flora/habitat_suitability.gd")
+const Seed = preload("res://core/seeds/world_seed.gd")
+const DIRECTIONS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
+const MIN_POPULATION: float = 0.006
+
+
+class Cohort:
+	var juveniles: float
+	var adults: float
+	var old: float
+	var seeds: float
+	var biomass: float
+
+	func count() -> float:
+		return juveniles + adults + old
+
+
+class Cell:
+	var soil: Soil
+	var residents: Dictionary[int, Cohort] = {}
+	var pressure: float
+	var litter: float
+
+
+var cells: Dictionary[Vector2i, Cell] = {}
+var catalog: Catalog
+var day: int
+
+
+func _init(book: Catalog) -> void:
+	catalog = book
+
+
+func add_cell(key: Vector2i, soil: Soil, established: bool = true) -> void:
+	if cells.has(key):
+		return
+	var cell := Cell.new()
+	cell.soil = soil
+	cells[key] = cell
+	if not established:
+		return
+	var region := Vector2i((Vector2(key) / 8.0).floor())
+	for species: Genome in catalog.species:
+		var fit: float = Habitat.score(species, soil, true)
+		if fit < 0.25:
+			continue
+		var frequency: float = [0.39, 0.27, 0.14, 0.065, 0.025][species.rarity]
+		if _roll(species.id, region, 0, "flora_range") > frequency:
+			continue
+		var sample: float = _roll(species.id, key, 0, "flora_founder")
+		if sample > fit * 0.76:
+			continue
+		var cohort := Cohort.new()
+		cohort.adults = fit * (0.75 + sample * 2.5)
+		cohort.juveniles = cohort.adults * species.pioneer * 0.63
+		cohort.old = cohort.adults * (1.0 - species.pioneer) * 0.18
+		cohort.biomass = cohort.adults * species.biomass * fit
+		cell.residents[species.id] = cohort
+	_update_cover(cell)
+
+
+func step(days: int, rain: float = 1.0) -> void:
+	if days <= 0:
+		return
+	var keys: Array[Vector2i] = cells.keys()
+	keys.sort()
+	var arrivals: Dictionary[Vector2i, Dictionary] = {}
+	for key: Vector2i in keys:
+		var cell: Cell = cells[key]
+		cell.soil.refill(days, maxf(rain, 0.0), cell.pressure, cell.litter)
+		cell.litter = 0.0
+		var ids: Array[int] = cell.residents.keys()
+		ids.sort()
+		for id: int in ids:
+			advance_cohort(key, cell, catalog.by_id[id], cell.residents[id], days, arrivals)
+		_update_cover(cell)
+	for key: Vector2i in arrivals:
+		var cell: Cell = cells[key]
+		var births: Dictionary = arrivals[key]
+		for id: int in births:
+			if not cell.residents.has(id):
+				var species: Genome = catalog.by_id[id]
+				if Habitat.score(species, cell.soil, true) < 0.15:
+					continue
+				cell.residents[id] = Cohort.new()
+			var cohort: Cohort = cell.residents[id]
+			cohort.seeds = minf(cohort.seeds + float(births[id]), 2.0 + cell.soil.space * 4.0)
+	day += days
+
+
+func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, days: int,
+		arrivals: Dictionary[Vector2i, Dictionary]) -> void:
+	var stay: float = Habitat.score(species, cell.soil)
+	var establish: float = Habitat.score(species, cell.soil, true)
+	var mature: float = cohort.juveniles * (1.0 - exp(-species.growth * days / species.maturity_days))
+	var senesce: float = cohort.adults * (1.0 - exp(-float(days) / (species.life_days * 0.68)))
+	var germinate: float = 0.0
+	if establish >= 0.15:
+		germinate = cohort.seeds * establish * (1.0 - exp(-0.025 * days))
+	cohort.seeds = (cohort.seeds - germinate) * exp(-0.003 * days)
+	var stress: float = (1.0 - smoothstep(0.09, 0.46, stay)) * 0.012
+	var crowding: float = maxf(0.0, cell.pressure - 0.54) * (1.0 - species.competition) * 0.011
+	var survival: float = exp(-(stress + crowding) * days)
+	var before: float = cohort.count()
+	cohort.juveniles = (cohort.juveniles - mature + germinate) * survival
+	cohort.adults = (cohort.adults - senesce + mature) * survival
+	cohort.old = (cohort.old + senesce) * survival * exp(-float(days) / (species.life_days * 0.23))
+	cell.litter += maxf(0.0, before + germinate - cohort.count()) * species.biomass * 0.0028
+	var target: float = (cohort.adults + 0.76 * cohort.old + 0.34 * cohort.juveniles) * species.biomass * stay
+	cohort.biomass = lerpf(cohort.biomass, target, 1.0 - exp(-float(days) / maxf(20.0, species.maturity_days * 0.23)))
+	if cohort.count() + cohort.seeds < MIN_POPULATION:
+		cell.residents.erase(species.id)
+		return
+	if cohort.adults <= MIN_POPULATION or establish < 0.15:
+		return
+	var variation: float = lerpf(0.55, 1.45, _roll(species.id, key, day + days, "flora_seed"))
+	var production: float = cohort.adults * species.reproduction * variation * establish * days / 150.0
+	var share: float = [0.39, 0.71, 0.075, 0.14, 0.12][species.dispersal]
+	_deposit(arrivals, key, species.id, production * (1.0 - share))
+	var direction: int = floori(_roll(species.id, key, day + days, "flora_direction") * DIRECTIONS.size())
+	_deposit(arrivals, key + DIRECTIONS[direction], species.id, production * share)
+
+
+func _deposit(arrivals: Dictionary[Vector2i, Dictionary], key: Vector2i, species: int, amount: float) -> void:
+	if amount < 0.00001 or not cells.has(key):
+		return
+	if not arrivals.has(key):
+		arrivals[key] = {}
+	var entries: Dictionary = arrivals[key]
+	entries[species] = float(entries.get(species, 0.0)) + amount
+
+
+func _update_cover(cell: Cell) -> void:
+	var cover: float
+	var canopy: float
+	for id: int in cell.residents:
+		var cohort: Cohort = cell.residents[id]
+		var genome: Genome = catalog.by_id[id]
+		cover += cohort.biomass * (0.21 + genome.roots * 0.065)
+		if genome.functional_type in [Genome.Type.TREE, Genome.Type.SHRUB, Genome.Type.EXOTIC]:
+			canopy += cohort.biomass * 0.12
+	var capacity: float = lerpf(2.4, 1.0, cell.soil.desert) * (0.48 + cell.soil.fertility * 0.87)
+	cell.pressure = cover / capacity
+	cell.soil.cover = clampf(cover / capacity, 0.0, 1.0)
+	cell.soil.space = exp(-cell.pressure * 1.6)
+	cell.soil.shade = 1.0 - exp(-canopy)
+
+
+func _roll(species: int, key: Vector2i, when: int, event: String) -> float:
+	var time_seed: int = species ^ (when * 0x45d9f3b)
+	return float(Seed.derive(time_seed, event, key, Seed.FLORA_VERSION)) / 4294967296.0

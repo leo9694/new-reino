@@ -19,6 +19,7 @@ const InspectionMap = preload("res://debug/inspection_map.gd")
 const Job = preload("res://world/chunk_job.gd")
 const HydroLaboratory = preload("res://debug/hydrology_laboratory.gd")
 const MaterialGallery = preload("res://debug/material_gallery.gd")
+const FloraLaboratory = preload("res://debug/flora_laboratory.gd")
 
 var stream: Manager
 var _options: Options
@@ -63,6 +64,8 @@ var _tabs: TabContainer
 var _materials_tab: int
 var _hydrology_tab: int
 var _hydrology: HydroLaboratory
+var _flora_lab: FloraLaboratory
+var _flora_tab: int
 
 
 func _ready() -> void:
@@ -87,6 +90,10 @@ func _ready() -> void:
 	water_button.text = "Hidrologia"
 	water_button.pressed.connect(func() -> void: _tabs.current_tab = _hydrology_tab)
 	shortcuts.add_child(water_button)
+	var flora_button := Button.new()
+	flora_button.text = "Flora"
+	flora_button.pressed.connect(func() -> void: _tabs.current_tab = _flora_tab)
+	shortcuts.add_child(flora_button)
 	layout.add_child(tabs)
 	_build_world(_tab(tabs, "Mundo"), base)
 	_build_graphics(_tab(tabs, "Gráficos"))
@@ -105,6 +112,10 @@ func _ready() -> void:
 	_hydrology.travel_requested.connect(water_travel_requested.emit)
 	_hydrology_tab = tabs.get_tab_count()
 	_tab(tabs, "Hidrologia").add_child(_hydrology)
+	_flora_tab = tabs.get_tab_count()
+	_flora_lab = FloraLaboratory.new()
+	_flora_lab.stream = stream
+	_tab(tabs, "Flora").add_child(_flora_lab)
 	_body = base
 	tabs.tab_changed.connect(func(index: int) -> void:
 		if index == 3:
@@ -338,6 +349,7 @@ func _build_map(content: VBoxContainer) -> void:
 func sync_fields(settings: Settings) -> void:
 	super(settings)
 	_settings = settings
+	_flora_lab.world_seed = settings.world_seed
 	_geography.value = settings.geography_scale
 	_biomes.value = settings.biome_scale
 	_transition.value = settings.transition_width
@@ -435,6 +447,7 @@ func update_world(settings: Settings, absolute: Vector2, altitude: float, versio
 	if Time.get_ticks_msec() < _next_update:
 		return
 	_player = absolute
+	_flora_lab.position_global = absolute
 	var active: Array[Vector2i] = stream.active_keys()
 	update_metrics(settings.world_seed, version, stream.last_build_ms,
 			active.size() * Job.CELLS * Job.CELLS * 2, flying)
@@ -458,5 +471,6 @@ func _refresh_map() -> void:
 
 func world_changed(absolute: Vector2) -> void:
 	_player = absolute
+	_flora_lab.position_global = absolute
 	if _map.is_visible_in_tree():
 		_refresh_map()

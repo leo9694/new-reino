@@ -198,6 +198,18 @@ func _run() -> void:
 			flag.button_pressed = false
 			check(not _demo.stream.hydrology.visible, "laboratório desliga água")
 			flag.button_pressed = true
+	_press("Flora")
+	var deadline_flora: int = Time.get_ticks_msec() + 8000
+	var flora = _demo.laboratory._flora_lab
+	while flora._plot == null and Time.get_ticks_msec() < deadline_flora:
+		await process_frame
+	check(tabs.get_tab_control(tabs.current_tab).name == "Flora" and flora._plot != null, "laboratório amostra a flora")
+	if flora._plot != null:
+		check(flora._species.item_count == 200 and flora._plot.cells.size() == 9, "catálogo e área experimental")
+		_press("+1 dia")
+		await process_frame
+		await process_frame
+		check(flora._plot.day == 1, "relógio do experimento avança um dia")
 	tabs.current_tab = 1
 	var profile: OptionButton = _demo.laboratory.find_children("*", "OptionButton", true, false).front()
 	profile.select(Options.Profile.ULTRA)

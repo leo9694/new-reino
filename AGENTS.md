@@ -15,3 +15,9 @@
 - Preserve o comparador em **F1 → Pintura** para conferir os dois acabamentos na mesma câmera. Compare-os com sombras funcionais no Compatibility e registre antes e depois para cada marco visual.
 - Trate a fantasia estilizada painterly como direção principal. Priorize cor, forma, material e composição e expresse essas escolhas em regras procedurais.
 - Use a floresta baixa e o deserto como referência de qualidade para biomas futuros. Avalie o ganho visual e o custo de cada recurso gráfico na Intel UHD de referência.
+
+## Ecologia procedural
+
+- Preserve a independência entre ecologia e renderização. Use coordenadas ecológicas globais de 32 m, dias lógicos inteiros e eventos derivados de seed, célula, espécie e dia.
+- Use a hidrologia como fonte ambiental. A água normalizada do solo é uma disponibilidade ecológica e não um segundo volume de rios ou lagos.
+- Mantenha os experimentos de flora isolados e execute os testes headless de longo prazo antes de alterar a vegetação usada pelo streaming.

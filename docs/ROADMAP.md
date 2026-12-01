@@ -17,3 +17,10 @@
 - Avaliar hidrologia a partir do relevo atual e da distribuição de bacias.
 
 O histórico da cena finita pode ser reproduzido pela tag `fase-02-base` ou pelo comando `Iniciar.ps1 -Finito`.
+
+## Procedural Flora Engine
+
+- **A e B** — catálogo de 200 espécies, recursos, habitat, ciclo de vida, populações, competição, dispersão e sucessão. O laboratório permite experimentar em uma amostra isolada. [Testes e resultados](FLORA.md)
+- **C** — armazenamento versionado, LOD de simulação, conversão entre agregados e indivíduos e atualização de regiões descarregadas.
+- **D e E** — malhas por genoma e estágio, expressão visual da saúde e integração das populações com a distribuição no mundo contínuo.
+- **F** — visualização 3D e mapas botânicos, comparador regional e medições em exploração prolongada com ecologia ativa.

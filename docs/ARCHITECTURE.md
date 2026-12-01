@@ -27,3 +27,9 @@ A colisão nativa usa a mesma grade e diagonal da malha visual. Exige uma vizinh
 A recentralização preserva precisão na cena. As coordenadas inteiras e o ponto flutuante da Godot e do FastNoiseLite ainda delimitam a extensão prática. A continuidade é testada em coordenadas negativas e após deslocamentos superiores a 1 km. As visualizações de raio menor recorrem à perspectiva atmosférica conforme o terreno se aproxima do limite de renderização.
 
 A cena finita de referência continua disponível em `scenes/terrain_demo.tscn`. [ArrayMesh](https://docs.godotengine.org/en/4.7/classes/class_arraymesh.html) · [HeightMapShape3D](https://docs.godotengine.org/en/4.7/classes/class_heightmapshape3d.html) · [MultiMesh](https://docs.godotengine.org/en/4.7/classes/class_multimesh.html)
+
+## Flora procedural
+
+`procedural/flora/` reúne catálogo, genoma, recursos do solo, adequação de habitat e simulação. O catálogo é derivado da seed uma vez por experimento. As células de 32 m usam o clima e os dados de rio e lago do motor existente. Idade e reprodução são atualizadas em dias lógicos. A dispersão acumula as chegadas e aplica os depósitos depois que todas as populações foram atualizadas.
+
+A aba **Flora** amostra nove células ao redor do jogador e cria um experimento descartável. O controlador desse experimento fica na interface. A simulação de base não depende da árvore de cena, de MultiMesh ou do perfil gráfico. O estado da ecologia ainda não é publicado pelo streaming do mundo. [Algoritmos e resultados](FLORA.md)
