@@ -45,13 +45,16 @@ func _initialize() -> void:
 					var ground: Vector2 = job.surface_at(local)
 					var aridity: float = field.climate.desert_weight(point.x, point.y)
 					check(field.trail(point.x, point.y, 1.0 - ground.y, aridity) <= 0.72, "centro da trilha livre")
+					if Scatter.is_biome_detail(kind):
+						var forest_detail: bool = kind in [Scatter.Kind.FERN, Scatter.Kind.MUSHROOM]
+						check(aridity < 0.38 if forest_detail else aridity > 0.62, "detalhe pertence ao bioma")
 					if kind == Scatter.Kind.TREE:
 						check(field.climate.desert_weight(point.x, point.y) < 1.0, "árvore fora de deserto puro")
 			if key != forest:
 				continue
 			var repeated: Job = _build(Field.new(settings), seed_value, key, topology, settings.amplitude)
 			check(_placements(job) == _placements(repeated), "natureza reproduzível fora da ordem de visita")
-	check(kinds.size() == 8, "todas as categorias presentes")
+	check(kinds.size() == Scatter.VARIANTS.size(), "todas as categorias presentes")
 	for kind: int in range(Scatter.VARIANTS.size()):
 		var bounds: Dictionary[AABB, bool] = {}
 		for variant: int in range(Scatter.VARIANTS[kind]):
@@ -60,7 +63,7 @@ func _initialize() -> void:
 			for tier: int in range(3):
 				_check_mesh(bank, kind, tier, variant)
 			bounds[bank.mesh_for(kind, 0, variant).get_aabb()] = true
-		if Scatter.is_canopy(kind) or Scatter.is_rock(kind):
+		if Scatter.is_canopy(kind) or Scatter.is_rock(kind) or Scatter.is_biome_detail(kind):
 			check(bounds.size() == Scatter.VARIANTS[kind], "silhuetas distintas na categoria %d" % kind)
 		if Scatter.is_rock(kind):
 			var common: AABB = bank.mesh_for(kind, 0, 0).get_aabb()

@@ -2,6 +2,7 @@ extends SceneTree
 
 const Demo = preload("res://scenes/world_demo.gd")
 const SCENE = preload("res://scenes/world_demo.tscn")
+const Generator = preload("res://procedural/geometry/procedural_material_generator.gd")
 const Options = preload("res://core/configuration/visual_settings.gd")
 
 var _demo: Demo
@@ -154,12 +155,21 @@ func _run() -> void:
 	_press("Materiais (F3)")
 	check(tabs.current_tab == 8, "botão abre a galeria sem rolar as abas")
 	var library_ready: bool = _demo.stream.painter.bank.ready
-	check(library_ready and _demo.stream.painter.bank.colors.get_layers() == 9, "galeria com nove materiais")
+	check(library_ready and _demo.stream.painter.bank.colors.get_layers() == Generator.NAMES.size(), "galeria com todos os materiais")
 	if library_ready:
 		var gallery: Control = tabs.get_tab_control(8)
 		var map_picker: OptionButton = gallery.find_child("Mapa", true, false)
 		var tile: TextureRect = gallery.find_child("MapaProcedural", true, false)
 		check(tile.texture != null, "galeria exibe a textura de cor")
+		var material_picker: OptionButton = gallery.find_child("Material", true, false)
+		var form_picker: OptionButton = gallery.find_child("Forma", true, false)
+		for kind: int in [Generator.Kind.LEAF_LITTER, Generator.Kind.DESERT_GRAVEL]:
+			material_picker.select(kind)
+			material_picker.item_selected.emit(kind)
+			check(tile.texture == _demo.stream.painter.bank.preview(kind) and form_picker.selected == 1,
+					"galeria exibe a textura e a placa do substrato")
+		material_picker.select(Generator.Kind.GRASS)
+		material_picker.item_selected.emit(Generator.Kind.GRASS)
 		map_picker.select(1)
 		map_picker.item_selected.emit(1)
 		await RenderingServer.frame_post_draw

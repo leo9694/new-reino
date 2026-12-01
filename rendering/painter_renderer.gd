@@ -3,6 +3,7 @@ extends RefCounted
 const Look = preload("res://core/configuration/painter_settings.gd")
 const Options = preload("res://core/configuration/visual_settings.gd")
 const GroundMaterial = preload("res://rendering/ground_material.gd")
+const Generator = preload("res://procedural/geometry/procedural_material_generator.gd")
 
 var ground := ShaderMaterial.new()
 var solid := ShaderMaterial.new()
@@ -10,11 +11,13 @@ var foliage := ShaderMaterial.new()
 var grass := ShaderMaterial.new()
 var bank := preload("res://rendering/procedural_material_bank.gd").new()
 var library_enabled: bool = true
-var scales := PackedFloat32Array([1, 1, 1, 1, 1, 1, 1, 1, 1])
+var scales := PackedFloat32Array()
 var _profile: Options.Profile = Options.Profile.LIGHT
 
 
 func _init() -> void:
+	scales.resize(Generator.NAMES.size())
+	scales.fill(1.0)
 	var opaque: Shader = preload("res://rendering/painterly_opaque.gdshader")
 	ground.shader = opaque
 	solid.shader = opaque

@@ -1,6 +1,6 @@
 extends RefCounted
 
-enum Kind { GRASS, MOSS, EARTH, SAND, ROCK, BARK, LEAF, DRY, CACTUS }
+enum Kind { GRASS, MOSS, EARTH, SAND, ROCK, BARK, LEAF, DRY, CACTUS, LEAF_LITTER, DESERT_GRAVEL }
 
 const Palette = preload("res://procedural/geometry/material_palette.gd")
 const Cells = preload("res://procedural/geometry/material_cell_field.gd")
@@ -42,6 +42,18 @@ static func sample(kind: int, uv: Vector2, broad: float, warp: float, fine: floa
 			bed = bed.lerp(Palette.color_at(kind, 0.35), 0.27 + broad * 0.24 + fine * 0.12)
 			bed.a = 0.28 + broad * 0.16 + fine * 0.04
 			return bed
+		Kind.LEAF_LITTER:
+			var soil: Color = Palette.color_at(kind, 0.29 + broad * 0.33 + fine * 0.11)
+			soil.a = 0.30 + broad * 0.11 + fine * 0.10
+			return soil
+		Kind.DESERT_GRAVEL:
+			var plate: Vector4 = cells.sample(uv, 0.19)
+			var sand: Color = Palette.color_at(kind, 0.54 + broad * 0.36 + fine * 0.08)
+			var flake: Color = Palette.color_at(kind, 0.26 + plate.y * 0.41 - plate.z * 0.18 + fine * 0.16)
+			var chips: float = smoothstep(0.63, 0.92, plate.x) * smoothstep(0.35, 0.66, plate.y - broad * 0.25)
+			var gravel: Color = sand.lerp(flake, chips * 0.82)
+			gravel.a = 0.37 + broad * 0.14 + fine * 0.08 + chips * 0.25
+			return gravel
 		Kind.CACTUS:
 			var rib: float = 0.5 + 0.5 * cos((uv.x * 6.0 + broad * 0.105) * TAU)
 			var rows := Vector2(uv.x * 6.0, uv.y * 11.0)

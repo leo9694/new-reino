@@ -9,7 +9,7 @@ uniform sampler2DArray material_surfaces : repeat_enable, filter_linear_mipmap;
 uniform bool use_material_library = false;
 uniform bool low_cost_library = false;
 uniform bool blend_world_materials = true;
-uniform float material_scale[9];
+uniform float material_scale[11];
 
 const float GRASS_SOIL = 0.0;
 const float MOSS_SOIL = 1.0;
@@ -19,6 +19,8 @@ const float STONE = 4.0;
 const float BARK = 5.0;
 const float LEAVES = 6.0;
 const float CACTUS = 8.0;
+const float LEAF_LITTER = 9.0;
+const float DESERT_GRAVEL = 10.0;
 uniform float strength = 0.87;
 uniform float softness = 0.57;
 uniform vec3 warm_tint : source_color = vec3(1.0, 0.95, 0.87);
@@ -28,7 +30,7 @@ varying vec3 pigment;
 varying float wash;
 varying vec3 terrain_coord;
 varying vec3 terrain_normal;
-varying vec2 ground_masks;
+varying vec3 ground_masks;
 varying float object_kind;
 
 vec3 surface_color(vec2 uv, float layer) {
@@ -40,6 +42,9 @@ vec2 surface_gradient(vec2 uv, float layer) {
 }
 
 vec2 soil_coordinates(vec2 uv, float layer) {
+	if (layer == LEAF_LITTER) {
+		return uv * 2.0;
+	}
 	if (layer == EARTH_SOIL) {
 		return uv * 4.0 + vec2(0.33, 0.61);
 	}
@@ -69,11 +74,14 @@ vec3 rock_paint(vec3 position, vec3 axis) {
 	return color;
 }
 
-vec3 terrain_paint(vec3 position, vec3 axis, vec2 masks, float desert) {
+vec3 terrain_paint(vec3 position, vec3 axis, vec3 masks, float desert) {
 	float stone = smoothstep(0.16, 0.43, 1.0 - axis.y);
 	if (!blend_world_materials || low_cost_library) {
 		float layer = stone > 0.53 ? STONE : (desert > 0.57 ? DESERT_SAND :
 				(masks.y > 0.56 ? EARTH_SOIL : (masks.x > 0.54 ? MOSS_SOIL : GRASS_SOIL)));
+		if (blend_world_materials && masks.z > 0.73 && stone < 0.14 && abs(desert - 0.5) > 0.37) {
+			layer = desert > 0.5 ? DESERT_GRAVEL : LEAF_LITTER;
+		}
 		return surface_color(soil_coordinates(position.xz, layer), layer);
 	}
 	vec3 color;
@@ -138,8 +146,9 @@ void vertex() {
 		pigment = mix(pigment, vec3(high.x, low.x, high.y) / 255.0, strength);
 		wash = low.y / 255.0;
 		float masks = floor(COLOR.a * 255.0 + 0.5);
-		float moss = floor(masks / 16.0);
-		ground_masks = vec2(moss, masks - moss * 16.0) / 15.0;
+		float moss = floor(masks / 32.0);
+		float earth = floor(mod(masks, 32.0) / 4.0);
+		ground_masks = vec3(moss / 7.0, earth / 7.0, mod(masks, 4.0) / 3.0);
 	}
 	// Bias crevices and downward-facing surfaces without evaluating noise on the GPU.
 	float underside = 1.0 - smoothstep(-0.55, 0.32, NORMAL.y);
@@ -153,6 +162,14 @@ void fragment() {
 		float falloff = 1.0 - smoothstep(19.0, 77.0, -VERTEX.z);
 		vec3 axis = abs(normalize(terrain_normal));
 		vec3 surface = terrain_paint(terrain_coord, axis, ground_masks, wash);
+		float accent = smoothstep(0.22, 0.91, ground_masks.z)
+				* smoothstep(0.05, 0.41, abs(wash - 0.5)) * smoothstep(0.83, 0.96, axis.y)
+				* (1.0 - smoothstep(15.0, 58.0, -VERTEX.z));
+		float accent_layer = wash > 0.5 ? DESERT_GRAVEL : LEAF_LITTER;
+		vec2 accent_uv = terrain_coord.xz * (wash > 0.5 ? 3.0 : 2.0);
+		if (blend_world_materials && !low_cost_library && accent > 0.035) {
+			surface = mix(surface, surface_color(accent_uv, accent_layer), accent * 0.79);
+		}
 		float near_detail = 1.0 - smoothstep(9.0, 41.0, -VERTEX.z);
 		float influence = mix(0.42 + near_detail * 0.20, 0.63, wash);
 		paint = mix(paint, surface, strength * falloff * (low_cost_library ? 0.27 : influence));
@@ -170,7 +187,7 @@ void fragment() {
 				gradient = weight.x * vec3(0.0, side_x.y, side_x.x) + weight.y * vec3(top.x, 0.0, top.y)
 						+ weight.z * vec3(side_z.x, side_z.y, 0.0);
 			} else {
-				vec2 detail = surface_gradient(uv, layer);
+				vec2 detail = blend_world_materials && accent > 0.61 ? surface_gradient(accent_uv, accent_layer) : surface_gradient(uv, layer);
 				gradient = vec3(detail.x, 0.0, detail.y);
 			}
 			gradient = mat3(VIEW_MATRIX) * gradient;

@@ -227,7 +227,10 @@ func _choose_material(kind: int) -> void:
 	_draft_maps.clear()
 	_apply.disabled = true
 	_scale.value = painter.scales[kind]
-	_forms.select(2 if kind in [Generator.Kind.BARK, Generator.Kind.CACTUS] else 0)
+	if kind in [Generator.Kind.LEAF_LITTER, Generator.Kind.DESERT_GRAVEL]:
+		_forms.select(1)
+	else:
+		_forms.select(2 if kind in [Generator.Kind.BARK, Generator.Kind.CACTUS] else 0)
 	_refresh(kind)
 
 

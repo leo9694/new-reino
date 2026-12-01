@@ -6,6 +6,7 @@ const STREAM_VERSION: int = 2
 const VEGETATION_VERSION: int = 5
 const LANDSCAPE_VERSION: int = 5
 const UNDERGROWTH_VERSION: int = 7
+const BIOME_DETAIL_VERSION: int = 1
 const MASK: int = 0xffffffff
 
 static func derive(world_seed: int, category: String, cell: Vector2i = Vector2i.ZERO, version: int = VERSION) -> int:

@@ -10,6 +10,8 @@ const RAMPS: Array = [
 	[Color("#304738"), Color("#688653"), Color("#b2ba7b")],
 	[Color("#7d6c52"), Color("#b29b68"), Color("#dac38b")],
 	[Color("#416c63"), Color("#698e70"), Color("#a7b287")],
+	[Color("#4c4338"), Color("#947450"), Color("#c8a46a")],
+	[Color("#a36c54"), Color("#d4a174"), Color("#edc9a1")],
 ]
 
 

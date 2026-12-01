@@ -12,6 +12,7 @@ var _local: FastNoiseLite
 var _wind: FastNoiseLite
 var _warp: FastNoiseLite
 var _paint: FastNoiseLite
+var _substrate: FastNoiseLite
 var _height_scale: float
 var _trail_offset: float
 
@@ -28,6 +29,8 @@ func _init(settings: Settings) -> void:
 	_wind = _noise(settings, "sand", settings.frequency * 1.4 / scale, 2)
 	_warp = _noise(settings, "bend", 0.0044 / scale, 1)
 	_paint = _noise(settings, "ground_color", 0.074 / scale, 3)
+	_substrate = NoiseFactory.create(settings.world_seed, "substrato", 0.038, 2,
+			FastNoiseLite.TYPE_SIMPLEX_SMOOTH, FastNoiseLite.FRACTAL_FBM, Seed.BIOME_DETAIL_VERSION)
 	_trail_offset = float(Seed.derive(settings.world_seed, "footpaths", Vector2i.ZERO, Seed.LANDSCAPE_VERSION) % 8041)
 
 
@@ -100,6 +103,15 @@ func tint(x: float, z: float) -> float:
 	var skew: float = _warp.get_noise_2d(x + 37.0, z - 29.0)
 	var wash: float = _paint.get_noise_2d(x + broad * 12.0, z + skew * 15.0)
 	return Math.unit_range(wash * 0.58 + broad * 0.64, -0.40, 0.40)
+
+
+func substrate(x: float, z: float, environment: Climate.Sample, trail_mask: float) -> float:
+	var pocket: float = _substrate.get_noise_2d(x + 46.0, z - 71.0)
+	if environment.desert > 0.5:
+		var flat: float = 1.0 - smoothstep(0.08, 0.24, environment.slope)
+		return smoothstep(-0.33, 0.44, pocket + trail_mask * 0.34) * flat
+	var damp: float = smoothstep(0.30, 0.73, environment.humidity)
+	return smoothstep(-0.18, 0.48, pocket + damp * 0.21) * (1.0 - trail_mask) * (1.0 - environment.exposure)
 
 
 static func _noise(settings: Settings, category: String, frequency: float, octaves: int,

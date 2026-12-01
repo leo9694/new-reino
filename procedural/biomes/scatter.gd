@@ -7,9 +7,9 @@ const Climate = preload("res://procedural/biomes/climate.gd")
 const Math = preload("res://core/mathematics/world_math.gd")
 const NoiseFactory = preload("res://procedural/noise/natural_noise.gd")
 
-enum Kind { TREE, CACTUS, SHRUB, DRY, GRASS, FLOWER, FOREST_ROCK, DESERT_ROCK }
+enum Kind { TREE, CACTUS, SHRUB, DRY, GRASS, FLOWER, FOREST_ROCK, DESERT_ROCK, FERN, MUSHROOM, AGAVE, PADDLE_CACTUS }
 
-const VARIANTS: Array[int] = [5, 3, 2, 2, 2, 3, 2, 2]
+const VARIANTS: Array[int] = [5, 3, 2, 2, 2, 3, 2, 2, 2, 2, 2, 2]
 const CELL_CATEGORIES: Array[String] = ["canopy", "undergrowth", "ground_cover"]
 
 class Placement:
@@ -70,10 +70,17 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 	var glade: float = Math.smooth_range(_glades.get_noise_2d(point.x, point.y), -0.38, 0.45)
 	var patch: float = lerpf(grove, glade, 0.55)
 	var kind: int = _plant_kind(band, point, roll, desert, growth, patch, climate.slope, climate.humidity, climate.desert)
-	if kind < 0:
-		return
 	var version: int = Seed.VEGETATION_VERSION if band == 0 else Seed.UNDERGROWTH_VERSION
-	var appearance: RandomNumberGenerator = Seed.generator(_seed, CELL_CATEGORIES[band], cell, version)
+	var category: String = CELL_CATEGORIES[band]
+	if kind < 0:
+		if band != 1 or climate.slope > 0.15 or path > 0.30:
+			return
+		kind = _biome_detail(point, roll, patch, climate)
+		if kind < 0:
+			return
+		version = Seed.BIOME_DETAIL_VERSION
+		category = "biome_detail"
+	var appearance: RandomNumberGenerator = Seed.generator(_seed, category, cell, version)
 	var variant: int = appearance.randi_range(0, VARIANTS[kind] - 1)
 	if kind == Kind.DRY:
 		variant = int(band == 2)
@@ -148,6 +155,26 @@ func _plant_kind(band: int, point: Vector2, roll: float, desert: bool, growth: f
 	return -1
 
 
+func _biome_detail(point: Vector2, roll: float, patch: float, climate: Climate.Sample) -> int:
+	var pocket: float = _blooms.get_noise_2d(point.x - 173.0, point.y + 63.0)
+	if climate.desert < 0.38:
+		var shade: float = smoothstep(0.31, 0.76, patch)
+		var fern: float = smoothstep(0.35, 0.64, climate.humidity) * shade
+		var fungi: float = smoothstep(-0.14, 0.28, pocket) * shade
+		if roll < 0.28 * fungi * (1.0 - climate.desert):
+			return Kind.MUSHROOM
+		if roll < (0.10 + fern * 0.32) * (1.0 - climate.desert) and pocket > -0.12:
+			return Kind.FERN
+	elif climate.desert > 0.62:
+		var edge: float = smoothstep(0.06, 0.30, climate.exposure)
+		var basin: float = smoothstep(-0.33, 0.27, pocket + patch * 0.24)
+		if roll < (0.11 + edge * 0.20) * climate.desert and pocket < 0.16:
+			return Kind.AGAVE
+		if roll < (0.05 + basin * 0.26) * climate.desert and climate.slope < 0.10:
+			return Kind.PADDLE_CACTUS
+	return -1
+
+
 func _plant_size(kind: int, variant: int, patch: float, rng: RandomNumberGenerator) -> float:
 	match kind:
 		Kind.TREE:
@@ -156,6 +183,10 @@ func _plant_size(kind: int, variant: int, patch: float, rng: RandomNumberGenerat
 			return rng.randf_range(0.73, 1.33)
 		Kind.SHRUB:
 			return rng.randf_range(0.57, 1.28)
+		Kind.FERN, Kind.MUSHROOM:
+			return rng.randf_range(0.72, 1.25)
+		Kind.AGAVE, Kind.PADDLE_CACTUS:
+			return rng.randf_range(0.68, 1.27)
 		Kind.DRY:
 			return rng.randf_range(0.38, 0.76) if variant == 1 else rng.randf_range(0.76, 1.25)
 		_:
@@ -197,6 +228,10 @@ static func variant_of(batch: int) -> int:
 
 static func is_rock(kind: int) -> bool:
 	return kind in [Kind.FOREST_ROCK, Kind.DESERT_ROCK]
+
+
+static func is_biome_detail(kind: int) -> bool:
+	return kind >= Kind.FERN
 
 
 static func is_canopy(kind: int) -> bool:

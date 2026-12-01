@@ -22,6 +22,7 @@ var _landscape: bool
 var _fields: bool
 var _materials: bool
 var _sky: bool
+var _biome_detail: bool
 
 
 func _initialize() -> void:
@@ -40,6 +41,7 @@ func _run() -> void:
 	_fields = args.has("--fields")
 	_materials = args.has("--materials")
 	_sky = args.has("--sky")
+	_biome_detail = args.has("--biome-detail")
 	if _paint or _fields or _materials:
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	_shadows = args.has("--shadow-benchmark")
@@ -56,7 +58,7 @@ func _run() -> void:
 	_demo.stream.options.height = 720
 	_demo.apply_graphics()
 	_demo.toggle_flight()
-	if _materials and not await _wait_for_materials():
+	if (_materials or _biome_detail) and not await _wait_for_materials():
 		return
 	print("GPU: ", RenderingServer.get_video_adapter_name(), " | ", RenderingServer.get_video_adapter_api_version())
 	print("Perfil %s | interno %s | janela %s | raio %d | sombras %s" % [
@@ -81,7 +83,16 @@ func _run() -> void:
 			return
 		await _measure(NAMES[i], 4.0)
 		if _capture and (_vegetation or _landscape) and i < 2:
-			if not await _capture_detail(i):
+			var kind: int = Scatter.Kind.TREE if i == 0 else Scatter.Kind.CACTUS
+			var caption: String = ("paisagem_detalhe_" if _landscape else "vegetacao_detalhe_") + NAMES[i]
+			if not await _capture_detail(kind, caption):
+				return
+		if _capture and _biome_detail:
+			if i == 0 and not (await _capture_detail(Scatter.Kind.FERN, "biomas_samambaias")
+					and await _capture_detail(Scatter.Kind.MUSHROOM, "biomas_cogumelos")):
+				return
+			if i == 1 and not (await _capture_detail(Scatter.Kind.AGAVE, "biomas_agaves")
+					and await _capture_detail(Scatter.Kind.PADDLE_CACTUS, "biomas_cacto_palmas")):
 				return
 	var origin: Vector2 = Vector2(keys[0]) * Job.SIZE + Vector2(32, 32)
 	var finish: Vector2 = Vector2(keys[1]) * Job.SIZE + Vector2(32, 32)
@@ -380,7 +391,7 @@ func _compare_layers(keys: Array[Vector2i]) -> bool:
 
 
 func _settle() -> bool:
-	var limit_ms: int = 24000 if _materials or _sky else 14000
+	var limit_ms: int = 24000 if _materials or _sky or _biome_detail else 14000
 	var deadline: int = Time.get_ticks_msec() + limit_ms
 	while _demo.waiting or _demo.stream.busy():
 		await process_frame
@@ -416,10 +427,10 @@ func _orient(key: Vector2i, region: int) -> void:
 	camera.look_at(Vector3(point.x + forward.x * 38.0, y + 1.8, point.z + forward.y * 38.0))
 
 
-func _capture_detail(region: int) -> bool:
+func _capture_detail(target_kind: int, caption: String) -> bool:
 	var camera: Camera3D = _demo.explorer.camera
 	var original: Transform3D = camera.global_transform
-	var target_kind: int = Scatter.Kind.TREE if region == 0 else Scatter.Kind.CACTUS
+
 	var target: AABB
 	var best: float = INF
 	for key: Vector2i in _demo.stream.active_keys():
@@ -434,7 +445,7 @@ func _capture_detail(region: int) -> bool:
 			for i: int in range(mesh.visible_instance_count):
 				var bounds: AABB = (node.global_transform * mesh.get_instance_transform(i)) * mesh.mesh.get_aabb()
 				var position: Vector3 = bounds.get_center()
-				var score: float = camera.global_position.distance_to(position) - bounds.size.y * (1.6 if region == 0 else 3.0)
+				var score: float = camera.global_position.distance_to(position) - bounds.size.y * (1.6 if target_kind == Scatter.Kind.TREE else 3.0)
 				if score < best:
 					best = score
 					target = bounds
@@ -444,9 +455,13 @@ func _capture_detail(region: int) -> bool:
 		return false
 	var center: Vector3 = target.get_center()
 	var clearance: float = maxf(target.size.y * 1.55, target.size.x * 1.35)
-	camera.global_position = center + Vector3(-0.48, 0.03, 0.88) * clearance
+	var framing := Vector3(-0.48, 0.03, 0.88)
+	if Scatter.is_biome_detail(target_kind):
+		clearance = maxf(clearance * 1.20, 1.95)
+		framing.y = 0.43
+	camera.global_position = center + framing * clearance
 	camera.look_at(center)
-	var captured: bool = await _snapshot(("paisagem_detalhe_" if _landscape else "vegetacao_detalhe_") + NAMES[region])
+	var captured: bool = await _snapshot(caption)
 	camera.global_transform = original
 	return captured
 
@@ -507,6 +522,8 @@ func _capture_cloud_motion(key: Vector2i) -> bool:
 
 
 func _capture_prefix() -> String:
+	if _biome_detail:
+		return "biomas_"
 	if _sky:
 		return "nuvens_"
 	if _materials:

@@ -5,7 +5,7 @@ const Recipes = preload("res://procedural/geometry/material_recipes.gd")
 const Kind = Recipes.Kind
 
 const NAMES: Array[String] = ["Solo com grama", "Solo com musgo", "Terra exposta", "Areia desértica",
-		"Rocha", "Casca de árvore", "Folhagem", "Vegetação seca", "Cacto"]
+		"Rocha", "Casca de árvore", "Folhagem", "Vegetação seca", "Cacto", "Folhas caídas", "Cascalho mineral"]
 const Palette = preload("res://procedural/geometry/material_palette.gd")
 const NoiseFactory = preload("res://procedural/noise/natural_noise.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
@@ -31,8 +31,10 @@ static func bake(kind: int, requested_size: int = 256, seed_value: int = 0,
 	var marks: FastNoiseLite = NoiseFactory.create(seed_value + 261 + kind, "pinceladas", 1.0, 3)
 	var rng: RandomNumberGenerator = Seed.generator(seed_value, "formas_materiais", Vector2i(kind, 0))
 	var cells: Cells
-	if kind in [Kind.GRASS, Kind.MOSS, Kind.EARTH, Kind.ROCK, Kind.BARK]:
+	if kind in [Kind.GRASS, Kind.MOSS, Kind.EARTH, Kind.ROCK, Kind.BARK, Kind.DESERT_GRAVEL]:
 		var density: Vector2i = Vector2i(12, 5) if kind == Kind.BARK else (Vector2i(10, 9) if kind == Kind.EARTH else Vector2i(8, 7))
+		if kind == Kind.DESERT_GRAVEL:
+			density = Vector2i(17, 15)
 		cells = Cells.new(density, rng)
 	var base_color: Color = Palette.color_at(kind, 0.5)
 	var bend: float = 0.031 if cells != null else 0.027
@@ -44,7 +46,7 @@ static func bake(kind: int, requested_size: int = 256, seed_value: int = 0,
 	surface_bytes.resize(color_bytes.size())
 	var detail_scale: Vector2 = [Vector2(24, 14), Vector2(27, 29), Vector2(43, 39),
 			Vector2(34, 37), Vector2(20, 16), Vector2(25, 7), Vector2(18, 20),
-			Vector2(30, 12), Vector2(24, 31)][kind]
+			Vector2(30, 12), Vector2(24, 31), Vector2(28, 31), Vector2(48, 41)][kind]
 	for y: int in range(size):
 		for x: int in range(size):
 			var uv := Vector2(float(x) / size, float(y) / size)
@@ -59,7 +61,7 @@ static func bake(kind: int, requested_size: int = 256, seed_value: int = 0,
 			color_bytes[index * 3 + 1] = roundi(color.g * 255.0)
 			color_bytes[index * 3 + 2] = roundi(color.b * 255.0)
 			height[index] = clampf(lerpf(0.5, pigment.a, detail), 0.0, 1.0)
-	if kind in [Kind.GRASS, Kind.LEAF, Kind.DRY]:
+	if kind in [Kind.GRASS, Kind.LEAF, Kind.DRY, Kind.LEAF_LITTER]:
 		var strokes := Strokes.new(size, detail, color_bytes, height)
 		strokes.paint(kind, rng)
 		color_bytes = strokes.colors

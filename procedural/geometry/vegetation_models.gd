@@ -241,3 +241,96 @@ static func _blade(mesh: Builder, base: Vector3, bend: Vector3, tip: Vector3, ou
 	mesh.painted_triangle(base - side, base + side, left, smooth, PackedColorArray([bottom, bottom, middle]), 0.32)
 	mesh.painted_triangle(left, base + side, right, smooth, PackedColorArray([middle, bottom, middle]), 0.32)
 	mesh.painted_triangle(left, right, tip, smooth, PackedColorArray([middle, middle, top]), 0.32)
+
+
+static func fern(mesh: Builder, variant: int, tier: int) -> void:
+	var young := Color("#92be69") if variant == 0 else Color("#7cbea2")
+	var shade := Color("#427954") if variant == 0 else Color("#387b70")
+	for i: int in range([6, 5, 4][tier]):
+		var angle: float = 2.39 * i + variant
+		var outward := Vector3(cos(angle), 0.0, sin(angle))
+		var side: Vector3 = outward.cross(Vector3.UP)
+		var reach: float = (0.85 + (i % 3) * 0.19) * (1.0 - 0.13 * variant)
+		var rise: float = 0.64 + (i % 3) * 0.19 + variant * 0.19
+		var bend: Vector3 = outward * reach * 0.45 + Vector3.UP * rise
+		var tip: Vector3 = outward * reach + Vector3.UP * rise * 0.67
+		var pairs: int = [6, 4, 3][tier]
+		var previous := Vector3.ZERO
+		var wire: Vector3 = side * 0.016
+		for row: int in range(pairs):
+			var t: float = 0.15 + 0.68 * row / (pairs - 1)
+			var joint: Vector3 = Vector3.ZERO.bezier_interpolate(bend, bend * 1.32, tip, t)
+			mesh.triangle(previous - wire, previous + wire, joint - wire, Vector3.UP, shade)
+			mesh.triangle(joint - wire, previous + wire, joint + wire, Vector3.UP, shade)
+			previous = joint
+			var span: float = sin(PI * (0.18 + t * 0.78)) * 0.29
+			for hand: int in [-1, 1]:
+				var end: Vector3 = joint + side * span * hand + outward * (0.16 + 0.04 * t) - Vector3.UP * 0.10
+				var middle: Vector3 = joint.lerp(end, 0.54)
+				var width: float = 0.080 * (1.0 - t * 0.46)
+				var edge: Vector3 = outward * width + Vector3.UP * (width * 0.36)
+				var ink: Color = shade.lerp(young, 0.38 + t * 0.25)
+				mesh.triangle(joint, middle + edge, middle - edge, Vector3.UP, ink)
+				mesh.triangle(middle - edge, middle + edge, end, Vector3.UP, ink.lerp(young, 0.52))
+		mesh.triangle(previous - wire, previous + wire, tip, Vector3.UP, young)
+
+
+static func mushroom(mesh: Builder, variant: int, tier: int) -> void:
+	var cap := Color("#d7824d") if variant == 0 else Color("#ae7c80")
+	var stem := Color("#dbbd91")
+	var sides: int = [14, 9, 6][tier]
+	for i: int in range(4 - tier):
+		var heading: float = i * 2.39 + variant
+		var outward := Vector3(cos(heading), 0.0, sin(heading))
+		var foot: Vector3 = outward * 0.18 * i
+		var height: float = 0.61 - 0.105 * i
+		var head: Vector3 = foot + outward * (0.09 + 0.019 * i) + Vector3.UP * height
+		var spread: float = (0.295 - 0.033 * i) * (1.0 - variant * 0.10)
+		mesh.tube(PackedVector3Array([foot - Vector3.UP * 0.20, foot,
+				foot.lerp(head, 0.53) - outward * 0.025, head]),
+				PackedFloat32Array([spread * 0.26, spread * 0.26, spread * 0.17, spread * 0.15]), 6, stem, 0.70)
+		mesh.tube(PackedVector3Array([head - Vector3.UP * 0.05, head - Vector3.UP * 0.020,
+				head + Vector3.UP * 0.026, head + Vector3.UP * (0.13 + 0.035 * variant),
+				head + Vector3.UP * (0.18 + 0.075 * variant)]),
+				PackedFloat32Array([spread * 0.15, spread * 0.89, spread, spread * 0.75, spread * 0.18]),
+				sides, cap.lightened(i * 0.035), 0.76)
+
+
+static func agave(mesh: Builder, variant: int, tier: int) -> void:
+	var shade := Color("#4e7f83") if variant == 0 else Color("#597f69")
+	var light := Color("#b0d3b1") if variant == 0 else Color("#d5cf92")
+	for i: int in range([10, 7, 5][tier]):
+		var angle: float = i * 2.40 + variant * 0.79
+		var outward := Vector3(cos(angle), 0.0, sin(angle))
+		var reach: float = 0.46 + (i % 4) * 0.24
+		var height: float = 1.0 - (i % 4) * 0.18 + variant * 0.13
+		var root: Vector3 = outward * 0.021
+		var elbow: Vector3 = outward * reach * 0.50 + Vector3.UP * height * 0.58
+		var tip: Vector3 = outward * reach + Vector3.UP * height
+		var edge: Vector3 = outward.cross(Vector3.UP) * (0.087 + (i % 3) * 0.018)
+		var crease: Vector3 = elbow + Vector3.UP * 0.075
+		mesh.triangle(root, elbow + edge, crease, Vector3.UP, shade.lerp(light, 0.37))
+		mesh.triangle(crease, elbow + edge, tip, Vector3.UP, shade.lerp(light, 0.56))
+		mesh.triangle(root, crease, elbow - edge, Vector3.UP, shade)
+		mesh.triangle(crease, tip, elbow - edge, Vector3.UP, shade.lerp(light, 0.22))
+
+
+
+static func paddle_cactus(mesh: Builder, variant: int, tier: int) -> void:
+	var mid := Color("#769b77") if variant == 0 else Color("#8c9e64")
+	var light := Color("#b6c986") if variant == 0 else Color("#cbc580")
+	_crown(mesh, Vector3(0.0, 0.31, 0.0), Vector3(0.35, 0.43, 0.20), mid, light, 0.36, tier, false)
+	for arm: int in range([3, 3, 2][tier]):
+		var sign_x: float = -1.0 if arm % 2 == 0 else 1.0
+		var x: float = sign_x * (0.39 + 0.15 * int(arm == 2))
+		var y: float = 0.72 + arm * 0.21 + variant * (0.19 if arm == 1 else 0.0)
+		var center := Vector3(x, y, 0.09 - 0.13 * arm)
+		var lower := Vector3(sign_x * (0.18 + 0.08 * int(arm == 2)), y - 0.32, center.z * 0.8)
+		mesh.tube(PackedVector3Array([lower, center]), PackedFloat32Array([0.12, 0.09]), 4, mid, 0.66)
+		_crown(mesh, center, Vector3(0.26 - arm * 0.011, 0.39 - arm * 0.025, 0.14),
+				mid.lightened(arm * 0.05), light, arm * 2.4 + 0.27, tier, false)
+		if tier == 0 and arm == variant:
+			mesh.material_kind = -1
+			_crown(mesh, center + Vector3.UP * 0.37, Vector3(0.10, 0.11, 0.10),
+					Color("#c26b72"), Color("#f5b57a"), 1.3, 2, false)
+			mesh.material_kind = MaterialIds.Kind.CACTUS

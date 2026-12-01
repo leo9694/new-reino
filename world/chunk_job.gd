@@ -62,7 +62,8 @@ func advance(deadline: int) -> bool:
 		moss *= 1.0 - smoothstep(_amplitude * 0.22, _amplitude * 1.10, vertex.y)
 		var earth: float = maxf(trail * 0.96, smoothstep(0.09, 0.28, env.slope + (1.0 - env.humidity) * 0.074))
 		var terrain_color: Color = colors[_cursor]
-		terrain_color.a = float(roundi(moss * 15.0) * 16 + roundi(earth * 15.0)) / 255.0
+		var substrate: float = _field.substrate(_origin.x + vertex.x, _origin.y + vertex.z, env, trail)
+		terrain_color.a = float(roundi(moss * 7.0) * 32 + roundi(earth * 7.0) * 4 + roundi(substrate * 3.0)) / 255.0
 		colors[_cursor] = terrain_color
 		var paint: Color = Palette.painted_ground(env, grid.tint[_cursor], _amplitude, grid.normals[_cursor], _art, trail)
 		var rg: int = roundi(paint.r * 255.0) * 256 + roundi(paint.g * 255.0)
@@ -88,7 +89,7 @@ func _project_contacts(deadline: int) -> bool:
 		if _patch_index == 0:
 			items.sort_custom(func(a: Scatter.Placement, b: Scatter.Placement) -> bool: return a.rank < b.rank)
 		var kind: int = Scatter.kind_of(batch)
-		if kind == Scatter.Kind.GRASS or kind == Scatter.Kind.FLOWER or (kind == Scatter.Kind.DRY and Scatter.variant_of(batch) == 1):
+		if Scatter.is_biome_detail(kind) or kind == Scatter.Kind.GRASS or kind == Scatter.Kind.FLOWER or (kind == Scatter.Kind.DRY and Scatter.variant_of(batch) == 1):
 			_patch_batch += 1
 			continue
 		while _patch_index < items.size() and Time.get_ticks_usec() < deadline:

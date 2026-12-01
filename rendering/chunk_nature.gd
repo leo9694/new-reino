@@ -77,7 +77,7 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 			limit = options.grass
 		Scatter.Kind.DRY:
 			limit = options.grass if ground_cover else options.shrubs
-		Scatter.Kind.SHRUB:
+		Scatter.Kind.SHRUB, Scatter.Kind.FERN, Scatter.Kind.MUSHROOM, Scatter.Kind.AGAVE, Scatter.Kind.PADDLE_CACTUS:
 			limit = options.shrubs
 		_:
 			limit = options.rocks if rock else options.trees
@@ -88,6 +88,8 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 		range_end = 97.0
 	elif ground_cover:
 		range_end = 32.0 + 26.0 * limit
+	elif Scatter.is_biome_detail(kind):
+		range_end = [38.0, 61.0, 86.0][options.profile]
 	elif not canopy:
 		range_end = 72.0 + 14.0 * options.radius
 	node.visibility_range_end = range_end
@@ -95,14 +97,16 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 	if count != node.multimesh.visible_instance_count:
 		node.multimesh.visible_instance_count = count
 	node.visible = count > 0 and (rock or (options.vegetation and (canopy or options.secondary_vegetation)))
-	node.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if options.dynamic_shadows() and gap < options.shadow_distance + 46.0 and (rock or canopy or (kind == Scatter.Kind.SHRUB and options.shadow_quality == Options.Profile.BALANCED))
+	var small_caster: bool = Scatter.is_biome_detail(kind) and gap < options.near_detail + 18.0
+	var caster: bool = rock or canopy or small_caster or (kind == Scatter.Kind.SHRUB and options.shadow_quality == Options.Profile.BALANCED)
+	node.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if options.dynamic_shadows() and gap < options.shadow_distance + 46.0 and caster
 			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 
 func apply_materials(painter: Painter, enabled: bool) -> void:
 	for batch: int in batches:
 		var kind: int = Scatter.kind_of(batch)
-		var blades: bool = kind in [Scatter.Kind.GRASS, Scatter.Kind.FLOWER, Scatter.Kind.DRY]
+		var blades: bool = kind in [Scatter.Kind.GRASS, Scatter.Kind.FLOWER, Scatter.Kind.DRY, Scatter.Kind.FERN, Scatter.Kind.AGAVE]
 		var override: Material = null
 		if kind == Scatter.Kind.GRASS and enabled:
 			override = painter.grass

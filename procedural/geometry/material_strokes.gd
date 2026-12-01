@@ -21,6 +21,9 @@ func paint(kind: int, rng: RandomNumberGenerator) -> void:
 	if kind == Kind.LEAF:
 		_canopy(rng)
 		return
+	if kind == Kind.LEAF_LITTER:
+		_litter(rng)
+		return
 	var dry: bool = kind == Kind.DRY
 	for clump: int in range(61 if dry else 57):
 		var root := Vector2(rng.randf(), rng.randf())
@@ -36,6 +39,19 @@ func paint(kind: int, rng: RandomNumberGenerator) -> void:
 			var leaf: Color = base_color.lerp(Palette.color_at(kind, 0.91), rng.randf() * 0.52)
 			_stroke(start + axis * length * 0.47, axis, Vector2(length * 0.57, width),
 					leaf, sweep * (1.30 if dry else 0.85), false)
+
+
+func _litter(rng: RandomNumberGenerator) -> void:
+	for cluster: int in range(31):
+		var center := Vector2(rng.randf(), rng.randf())
+		for i: int in range(7):
+			var axis := Vector2.from_angle(rng.randf() * TAU)
+			var drop: Vector2 = center + axis * rng.randf_range(0.014, 0.104)
+			var leaf: Color = Palette.color_at(Kind.LEAF_LITTER, rng.randf_range(0.43, 0.99))
+			if i % 4 == 0:
+				leaf = leaf.lerp(Color("#78845a"), 0.46)
+			_stroke(drop, axis, Vector2(rng.randf_range(0.012, 0.035), rng.randf_range(0.004, 0.010)),
+					leaf, rng.randf_range(-0.75, 0.75), true)
 
 
 func _canopy(rng: RandomNumberGenerator) -> void:
