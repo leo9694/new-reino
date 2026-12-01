@@ -2,59 +2,73 @@ extends RefCounted
 
 enum Kind { GRASS, MOSS, EARTH, SAND, ROCK, BARK, LEAF, DRY, CACTUS }
 
-static func sample(kind: int, uv: Vector2, broad: float, warp: float, fine: float,
-		cellular: float, mark_phase: float) -> Vector2:
-	var grain: float = smoothstep(-0.49, 0.53, fine)
-	var pebble: float = 1.0 - smoothstep(-0.86, -0.34, cellular)
+const Palette = preload("res://procedural/geometry/material_palette.gd")
+const Cells = preload("res://procedural/geometry/material_cell_field.gd")
+
+const STONE_GROUT := Color("#39484b")
+const EARTH_GROUT := Color("#654c3e")
+const BARK_GROUT := Color("#443039")
+const LEAF_BED := Color("#293d35")
+const DRY_BED := Color("#625042")
+
+
+static func sample(kind: int, uv: Vector2, broad: float, warp: float, fine: float, cells: Cells) -> Color:
 	match kind:
-		Kind.GRASS:
-			var clumps: float = smoothstep(-0.26, 0.36, broad + fine * 0.22)
-			var blade: float = _dab(uv, Vector2(33, 27), mark_phase, 0.62)
-			var bristle: float = smoothstep(0.46, 0.91, grain) * (0.39 + clumps * 0.61)
-			return Vector2(0.22 + clumps * 0.35 + bristle * 0.17 + blade * clumps * 0.39,
-					0.29 + clumps * 0.30 + bristle * 0.13 + blade * 0.13)
-		Kind.MOSS:
-			var cushion: float = smoothstep(-0.28, 0.31, broad + warp * 0.42)
-			var grain_cap: float = pow(pebble, 2.0)
-			return Vector2(0.24 + cushion * 0.43 + grain_cap * 0.24, 0.26 + cushion * 0.35 + grain_cap * 0.22)
+		Kind.GRASS, Kind.MOSS:
+			var stone: Color = _plates(Kind.ROCK, cells.sample(uv, 0.25), fine * 0.44)
+			var green: float = smoothstep(-0.27, 0.39, broad + warp * 0.28 + fine * 0.11)
+			var opening: float = smoothstep(0.075, 0.31, -broad + warp * 0.32 + fine * 0.17)
+			var cover: float = 1.0 - opening * (0.78 if kind == Kind.MOSS else 0.66)
+			var leaf: Color = Palette.color_at(kind, 0.25 + green * 0.48 + fine * 0.17)
+			var color: Color = stone.lerp(leaf, cover)
+			color.a = lerpf(stone.a * 0.73, 0.34 + green * 0.26 + fine * 0.12, cover)
+			return color
 		Kind.EARTH:
-			var crumbs: float = smoothstep(0.26, 0.72, grain) * pebble
-			return Vector2(0.43 + broad * 0.33 + fine * 0.24 + crumbs * 0.24, 0.25 + broad * 0.14 + crumbs * 0.34 + grain * 0.17)
-		Kind.SAND:
-			var crest: float = sin((uv.y * 7.0 + uv.x * 2.0) * TAU + broad * 4.3 + warp * 3.1)
-			crest *= smoothstep(-0.26, 0.34, warp + broad * 0.23)
-			var mineral: float = smoothstep(-0.08, 0.35, broad + fine * 0.23)
-			return Vector2(0.45 + mineral * 0.27 + crest * 0.105 + fine * 0.12, 0.46 + crest * 0.13 + pebble * 0.12)
+			return _plates(kind, cells.sample(uv, 0.12), fine * 0.75)
 		Kind.ROCK:
-			var banks: float = smoothstep(-0.38, 0.45, broad + fine * 0.64)
-			var fracture: float = 1.0 - smoothstep(0.018, 0.125, absf(broad + warp * 0.66 + fine * 0.13))
-			return Vector2(0.29 + banks * 0.53 - fracture * 0.17 + grain * 0.08, 0.28 + banks * 0.38 - fracture * 0.15)
+			return _plates(kind, cells.sample(uv, 0.22), fine)
 		Kind.BARK:
-			var plate: float = smoothstep(-0.21, 0.42, fine + broad * 0.47)
-			var furrow: float = 1.0 - smoothstep(0.028, 0.19, absf(fine + warp * 0.70))
-			return Vector2(0.36 + plate * 0.39 - furrow * 0.16 + broad * 0.20, 0.25 + plate * 0.46 - furrow * 0.16)
-		Kind.LEAF:
-			var sprays: float = smoothstep(-0.28, 0.46, broad + warp * 0.52 + fine * 0.38)
-			var leaf: float = _dab(uv, Vector2(21, 18), mark_phase, 1.35)
-			return Vector2(0.22 + sprays * 0.35 + grain * 0.12 + pebble * 0.11 + leaf * 0.23,
-					0.33 + sprays * 0.18 + pebble * 0.13 + leaf * 0.10)
-		Kind.DRY:
-			var husks: float = smoothstep(0.48, 0.82, grain) * smoothstep(-0.37, 0.42, broad - warp)
-			return Vector2(0.34 + broad * 0.24 + husks * 0.40 + pebble * 0.09, 0.32 + husks * 0.40 + grain * 0.09)
+			return _plates(kind, cells.sample(Vector2(uv.x + warp * 0.027, uv.y), 0.17), fine * 0.8)
+		Kind.SAND:
+			var phase: float = TAU * (uv.y * 8.0 + uv.x * 3.0) + broad * 4.1 + warp * 2.5
+			var ridge: float = pow(0.5 + 0.5 * sin(phase), 2.2)
+			var slip: float = sin(phase + 1.0) * (0.40 + ridge * 0.6)
+			var strength: float = 0.38 + 0.62 * smoothstep(-0.46, 0.29, warp + broad * 0.18)
+			var sand: Color = Palette.color_at(kind, 0.56 + broad * 0.24 + slip * strength * 0.28 + fine * 0.07)
+			sand.a = 0.37 + ridge * strength * 0.31 + broad * 0.14
+			return sand
+		Kind.LEAF, Kind.DRY:
+			var bed: Color = LEAF_BED if kind == Kind.LEAF else DRY_BED
+			bed = bed.lerp(Palette.color_at(kind, 0.35), 0.27 + broad * 0.24 + fine * 0.12)
+			bed.a = 0.28 + broad * 0.16 + fine * 0.04
+			return bed
 		Kind.CACTUS:
-			var specks: float = pow(pebble, 3.0) * smoothstep(0.12, 0.51, grain)
-			return Vector2(0.48 + broad * 0.32 + fine * 0.11 + specks * 0.26, 0.48 + broad * 0.12 + specks * 0.19)
-	return Vector2(0.5, 0.5)
+			var rib: float = 0.5 + 0.5 * cos((uv.x * 6.0 + broad * 0.105) * TAU)
+			var rows := Vector2(uv.x * 6.0, uv.y * 11.0)
+			var offset: float = fposmod(floorf(rows.x + 0.5), 2.0) * 0.5
+			var pore := Vector2(fposmod(rows.x + 0.5, 1.0) - 0.5, fposmod(rows.y + offset, 1.0) - 0.5)
+			var pore_distance: float = (pore * Vector2(1.4, 1.0)).length()
+			var rim: float = 1.0 - smoothstep(0.125, 0.23, pore_distance)
+			var center: float = 1.0 - smoothstep(0.055, 0.13, pore_distance)
+			var skin: Color = Palette.color_at(kind, 0.26 + rib * 0.44 + broad * 0.18 + fine * 0.07 + rim * 0.21)
+			skin = skin.lerp(Color("#4c6652"), center * 0.73)
+			skin.a = 0.28 + rib * 0.44 + rim * 0.085 - center * 0.09
+			return skin
+	return Color.WHITE
 
 
-static func _dab(uv: Vector2, density: Vector2, phase: float, rotation_span: float) -> float:
-	var position := Vector2(fposmod(uv.x, 1.0), fposmod(uv.y, 1.0)) * density
-	var cell: Vector2 = position.floor()
-	var random: float = fposmod(sin(cell.dot(Vector2(13.21, 47.27)) + phase) * 2174.17, 1.0)
-	var center := Vector2(0.34 + random * 0.32, 0.61 - random * 0.24)
-	var local: Vector2 = (position - cell - center).rotated((random - 0.5) * rotation_span * 2.0)
-	var length: float = absf(local.y) / (0.15 + random * 0.19)
-	var width: float = absf(local.x) / (0.07 + random * 0.075)
-	var footprint: float = length * length + width * width * (1.0 + length * 0.45)
-	var margin: Vector2 = (position - cell - Vector2.ONE * 0.5).abs()
-	return (1.0 - smoothstep(0.30, 1.0, footprint)) * (1.0 - smoothstep(0.41, 0.5, maxf(margin.x, margin.y)))
+static func _plates(kind: int, plate: Vector4, fine: float) -> Color:
+	var bevel: float = plate.x
+	var glint: float = sin(plate.w * 18.0 + plate.y * 9.0) * fine
+	var grain: float = fine * 0.14 + glint * 0.07
+	var face: Color = Palette.color_at(kind, 0.27 + plate.y * 0.49 + grain)
+	var mortar: Color = STONE_GROUT
+	if kind == Kind.EARTH:
+		mortar = EARTH_GROUT
+	elif kind == Kind.BARK:
+		mortar = BARK_GROUT
+	var bevel_light: float = (1.0 - smoothstep(0.32, 1.0, bevel)) * maxf(0.0, -plate.z)
+	var lip: Color = face.lerp(Palette.color_at(kind, 0.92), bevel_light * 0.70)
+	var color: Color = mortar.lerp(lip, bevel)
+	color.a = 0.24 + bevel * (0.27 + plate.y * 0.12) + grain * bevel * 0.34
+	return color

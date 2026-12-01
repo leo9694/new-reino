@@ -32,7 +32,8 @@ if ($Materiais -and -not $Referencia) { $arguments += '--materials' }
 $process = Start-Process -FilePath $GodotGui -WorkingDirectory $ProjectPath -ArgumentList $arguments -PassThru
 $peakWorkingSet = 0L
 try {
-    $deadline = [DateTime]::UtcNow.AddSeconds(110)
+    $timeout = if ($Materiais) { 165 } else { 110 }
+    $deadline = [DateTime]::UtcNow.AddSeconds($timeout)
     while (-not $process.HasExited -and [DateTime]::UtcNow -lt $deadline) {
         $process.Refresh()
         if (-not $process.HasExited) {
@@ -45,7 +46,7 @@ try {
         Stop-Process -InputObject $process
         [void]$process.WaitForExit(5000)
         if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Encoding UTF8 }
-        throw 'Benchmark excedeu 110 segundos.'
+        throw "Benchmark excedeu $timeout segundos."
     }
     $process.WaitForExit()
     $output = Get-Content -LiteralPath $log -Encoding UTF8

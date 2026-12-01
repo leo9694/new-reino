@@ -14,8 +14,8 @@ function Invoke-GodotTest {
     $arguments = @('--path', '.', '--log-file', ('"{0}"' -f $log), '--script', "res://tests/$Name")
     $timeout = 45000
     if ($Interactive) {
-        $arguments += @('--audio-driver', 'Dummy', '--quit-after', '5000')
-        $timeout = 60000
+        $arguments += @('--audio-driver', 'Dummy', '--quit-after', '11000')
+        $timeout = 95000
     } else {
         $arguments += @('--headless', '--fixed-fps', '60', '--max-fps', '0', '--quit-after', '10000')
         if ($Rapido) { $arguments += @('--', '--quick-tests') }

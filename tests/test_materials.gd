@@ -8,10 +8,12 @@ var failures: int
 func _initialize() -> void:
 	var materials: Array[Generator.Tile] = Generator.bake_set(128)
 	var heights: Dictionary[int, bool] = {}
-	for tile: Generator.Tile in materials:
+	for id: int in range(materials.size()):
+		var tile: Generator.Tile = materials[id]
 		check(tile.albedo.get_size() == Vector2i(128, 128) and tile.albedo.has_mipmaps(), "cor com mipmaps")
 		check(tile.surface.get_size() == tile.albedo.get_size() and tile.surface.has_mipmaps(), "relevo com mipmaps")
-		check(_seam_error(tile.albedo) < 0.09, "continuidade entre texels da borda")
+		var seam: float = _seam_error(tile.albedo)
+		check(seam < 0.09, "continuidade em %s (erro %.3f)" % [Generator.NAMES[id], seam])
 		heights[hash(tile.surface.get_data())] = true
 	check(heights.size() == Generator.NAMES.size(), "receitas com relevos distintos")
 	var moss: Generator.Tile = Generator.bake(Generator.Kind.MOSS, 128)

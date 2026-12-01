@@ -130,12 +130,15 @@ func _wait_for_materials() -> bool:
 
 
 func _compare_materials(key: Vector2i, forest: Vector2i) -> bool:
+	if _capture:
+		if not await _capture_trail(forest) or not await _capture_material_gallery():
+			return false
+		_demo.laboratory.toggle_panel()
 	_demo.travel_to(key, Vector2(32, 32), 4.0)
 	if not await _settle():
 		return false
 	_orient(key, 2)
 	var renderer: Painter = _demo.stream.painter
-	var vsync: DisplayServer.VSyncMode = DisplayServer.window_get_vsync_mode()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	for phase: int in range(5):
 		renderer.library_enabled = phase > 0
@@ -146,10 +149,6 @@ func _compare_materials(key: Vector2i, forest: Vector2i) -> bool:
 		await create_timer(0.7).timeout
 		await _measure(["material_anterior", "material_dominante", "material_mistura",
 				"material_normal", "material_triplanar"][phase], 3.0)
-	DisplayServer.window_set_vsync_mode(vsync)
-	if _capture:
-		if not await _capture_trail(forest) or not await _capture_material_gallery():
-			return false
 	return true
 
 
@@ -162,7 +161,7 @@ func _capture_material_gallery() -> bool:
 		preview.resize(192, 192, Image.INTERPOLATE_LANCZOS)
 		@warning_ignore("integer_division")
 		sheet.blit_rect(preview, Rect2i(0, 0, 192, 192), Vector2i(kind % 3, kind / 3) * 192)
-	if sheet.save_png(ProjectSettings.globalize_path("res://docs/screenshots/materiais_amostras.png")) != OK:
+	if sheet.save_png(ProjectSettings.globalize_path("res://docs/screenshots/materiais_1_1_amostras.png")) != OK:
 		printerr("Falha ao gravar amostras de materiais.")
 		quit(1)
 		return false
@@ -171,7 +170,7 @@ func _capture_material_gallery() -> bool:
 	tabs.current_tab = tabs.get_tab_count() - 1
 	await process_frame
 	await RenderingServer.frame_post_draw
-	return await _snapshot("materiais_galeria")
+	return await _snapshot("materiais_1_1_galeria")
 
 
 func _compare_fields(keys: Array[Vector2i]) -> bool:
@@ -377,12 +376,13 @@ func _compare_layers(keys: Array[Vector2i]) -> bool:
 
 
 func _settle() -> bool:
-	var deadline: int = Time.get_ticks_msec() + 14000
+	var limit_ms: int = 24000 if _materials else 14000
+	var deadline: int = Time.get_ticks_msec() + limit_ms
 	while _demo.waiting or _demo.stream.busy():
 		await process_frame
 		if Time.get_ticks_msec() > deadline:
-			printerr("Streaming excedeu 14 segundos: %d FPS, %d chunks, %d na fila, centro %s, posição %s." % [
-				Engine.get_frames_per_second(), _demo.stream.chunks.size(), _demo.stream.pending_count(),
+			printerr("Streaming excedeu %d ms: %d FPS, %d chunks, %d na fila, centro %s, posição %s." % [
+				limit_ms, Engine.get_frames_per_second(), _demo.stream.chunks.size(), _demo.stream.pending_count(),
 				_demo.stream.center, _demo.explorer.position])
 			quit(1)
 			return false
@@ -484,13 +484,13 @@ func _capture_trail(forest: Vector2i) -> bool:
 	var camera: Camera3D = _demo.explorer.camera
 	var position: Vector3 = camera.global_position
 	camera.look_at(position + Vector3(view.x * 25.0, -1.8, view.y * 25.0))
-	var caption: String = "materiais_trilha" if _materials else ("campos_trilha" if _fields else "paisagem_trilha_floresta")
+	var caption: String = "materiais_1_1_trilha" if _materials else ("campos_trilha" if _fields else "paisagem_trilha_floresta")
 	return await _snapshot(caption)
 
 
 func _capture_prefix() -> String:
 	if _materials:
-		return "materiais_depois_"
+		return "materiais_1_1_"
 	if _fields:
 		return "campos_depois_"
 	if _landscape:

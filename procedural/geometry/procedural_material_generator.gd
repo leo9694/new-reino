@@ -8,6 +8,9 @@ const NAMES: Array[String] = ["Solo com grama", "Solo com musgo", "Terra exposta
 		"Rocha", "Casca de árvore", "Folhagem", "Vegetação seca", "Cacto"]
 const Palette = preload("res://procedural/geometry/material_palette.gd")
 const NoiseFactory = preload("res://procedural/noise/natural_noise.gd")
+const Seed = preload("res://core/seeds/world_seed.gd")
+const Cells = preload("res://procedural/geometry/material_cell_field.gd")
+const Strokes = preload("res://procedural/geometry/material_strokes.gd")
 
 class Tile:
 	var albedo: Image
@@ -26,11 +29,13 @@ static func bake(kind: int, requested_size: int = 256, seed_value: int = 0,
 	var size: int = 512 if requested_size >= 512 else (128 if requested_size <= 128 else 256)
 	var wash: FastNoiseLite = NoiseFactory.create(seed_value + 631 + kind, "manchas", 1.0, 4)
 	var marks: FastNoiseLite = NoiseFactory.create(seed_value + 261 + kind, "pinceladas", 1.0, 3)
-	var cells: FastNoiseLite = NoiseFactory.create(seed_value + 934 + kind, "celulas", 1.0, 1, FastNoiseLite.TYPE_CELLULAR)
-	var ramp := PackedColorArray(Palette.RAMPS[kind])
-	var use_cells: bool = kind not in [Kind.GRASS, Kind.ROCK, Kind.BARK]
-	var mark_phase: float = fposmod(float(seed_value) * 0.6180339 + float(kind), TAU)
-	var bend: float = 0.045 if kind in [Kind.GRASS, Kind.LEAF] else 0.083
+	var rng: RandomNumberGenerator = Seed.generator(seed_value, "formas_materiais", Vector2i(kind, 0))
+	var cells: Cells
+	if kind in [Kind.GRASS, Kind.MOSS, Kind.EARTH, Kind.ROCK, Kind.BARK]:
+		var density: Vector2i = Vector2i(12, 5) if kind == Kind.BARK else (Vector2i(10, 9) if kind == Kind.EARTH else Vector2i(8, 7))
+		cells = Cells.new(density, rng)
+	var base_color: Color = Palette.color_at(kind, 0.5)
+	var bend: float = 0.031 if cells != null else 0.027
 	var color_bytes := PackedByteArray()
 	var height := PackedFloat32Array()
 	var surface_bytes := PackedByteArray()
@@ -47,22 +52,27 @@ static func bake(kind: int, requested_size: int = 256, seed_value: int = 0,
 			var warp: float = _periodic(wash, uv + Vector2(0.37, 0.61), Vector2(3.7, 3.7))
 			var p: Vector2 = uv + Vector2(broad, warp) * bend
 			var fine: float = _periodic(marks, p, detail_scale)
-			var cellular: float = _periodic(cells, p, Vector2(19, 18)) if use_cells else 0.0
-			var pigment: Vector2 = Recipes.sample(kind, p, broad, warp, fine, cellular, mark_phase)
-			var shade: float = clampf(lerpf(0.5, pigment.x, detail), 0.0, 1.0)
-			var color: Color = ramp[0].lerp(ramp[1], shade * 2.0) if shade < 0.5 else ramp[1].lerp(ramp[2], shade * 2.0 - 1.0)
-			color *= tint
+			var pigment: Color = Recipes.sample(kind, p, broad, warp, fine, cells)
+			var color: Color = base_color.lerp(pigment, detail).clamp()
 			var index: int = y * size + x
 			color_bytes[index * 3] = roundi(color.r * 255.0)
 			color_bytes[index * 3 + 1] = roundi(color.g * 255.0)
 			color_bytes[index * 3 + 2] = roundi(color.b * 255.0)
-			height[index] = clampf(lerpf(0.5, pigment.y, detail), 0.0, 1.0)
+			height[index] = clampf(lerpf(0.5, pigment.a, detail), 0.0, 1.0)
+	if kind in [Kind.GRASS, Kind.LEAF, Kind.DRY]:
+		var strokes := Strokes.new(size, detail, color_bytes, height)
+		strokes.paint(kind, rng)
+		color_bytes = strokes.colors
+		height = strokes.height
 	for y: int in range(size):
 		var north: int = posmod(y - 1, size) * size
 		var south: int = posmod(y + 1, size) * size
 		for x: int in range(size):
 			var index: int = y * size + x
 			var dx: float = height[y * size + posmod(x + 1, size)] - height[y * size + posmod(x - 1, size)]
+			color_bytes[index * 3] = roundi(float(color_bytes[index * 3]) * clampf(tint.r, 0.0, 1.0))
+			color_bytes[index * 3 + 1] = roundi(float(color_bytes[index * 3 + 1]) * clampf(tint.g, 0.0, 1.0))
+			color_bytes[index * 3 + 2] = roundi(float(color_bytes[index * 3 + 2]) * clampf(tint.b, 0.0, 1.0))
 			var dy: float = height[south + x] - height[north + x]
 			surface_bytes[index * 3] = roundi(height[index] * 255.0)
 			surface_bytes[index * 3 + 1] = roundi(clampf(0.5 - dx * 1.05, 0.0, 1.0) * 255.0)

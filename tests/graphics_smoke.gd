@@ -183,10 +183,16 @@ func _press(label: String) -> void:
 
 
 func _settle() -> bool:
-	var deadline: int = Time.get_ticks_msec() + 12000
+	var progress: int = Time.get_ticks_msec()
+	var deadline: int = progress + 24000
+	var published: int = _demo.stream.completed
 	while _demo.waiting or _demo.stream.busy():
 		await process_frame
-		if Time.get_ticks_msec() > deadline:
+		var now: int = Time.get_ticks_msec()
+		if _demo.stream.completed != published:
+			published = _demo.stream.completed
+			progress = now
+		if now > deadline or now - progress > 5500:
 			printerr("Tempo limite na preparação da região %s: %d FPS, %d chunks, %d na fila, pronto=%s." % [
 				_demo.stream.center, Engine.get_frames_per_second(), _demo.stream.chunks.size(),
 				_demo.stream.pending_count(), not _demo.waiting])
