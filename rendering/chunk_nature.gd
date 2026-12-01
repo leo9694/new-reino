@@ -43,6 +43,9 @@ static func _bounds(placements: Array, local: AABB, kind: int) -> AABB:
 static func _tier(options: Options, gap: float, previous: int, kind: int) -> int:
 	if not options.lod and not Scatter.is_rock(kind):
 		return 0
+	if kind == Scatter.Kind.GRASS:
+		# At a chunk-center distance above 70 m, even its closest corner is beyond the detail fade.
+		return 1 if options.profile == Options.Profile.ULTRA or gap > (70.0 if previous == 0 else 66.0) else 0
 	if gap > options.far_detail + (-6.0 if previous == 2 else 6.0):
 		return 2
 	if options.profile == Options.Profile.ULTRA or gap > options.near_detail + (4.0 if previous == 0 else -4.0):
@@ -81,6 +84,8 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 	var range_end: float = 70.0 + 34.0 * options.radius
 	if rock:
 		range_end = 75.0 + 37.0 * options.radius
+	elif kind == Scatter.Kind.GRASS:
+		range_end = 97.0
 	elif ground_cover:
 		range_end = 32.0 + 26.0 * limit
 	elif not canopy:
@@ -99,7 +104,9 @@ func apply_materials(painter: Painter, enabled: bool) -> void:
 		var kind: int = Scatter.kind_of(batch)
 		var blades: bool = kind in [Scatter.Kind.GRASS, Scatter.Kind.FLOWER, Scatter.Kind.DRY]
 		var override: Material = null
-		if enabled:
+		if kind == Scatter.Kind.GRASS and enabled:
+			override = painter.grass
+		elif enabled:
 			override = painter.foliage if blades else painter.solid
 		batches[batch].material_override = override
 

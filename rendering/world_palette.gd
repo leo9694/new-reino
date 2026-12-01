@@ -81,11 +81,11 @@ static func painted_ground(e: Climate.Sample, tint: float, amplitude: float, nor
 	var pools: float = Math.smooth_range(wash, 0.28, 0.73)
 	meadow = meadow.lerp(COOL_WASH, (1.0 - pools) * (0.28 + (1.0 - sunlight) * 0.31))
 	meadow = meadow.lerp(SUN_WASH, pools * (0.13 + sunlight * 0.28))
-	var bare: float = e.slope + (1.0 - wash) * 0.09 + dry_grass * 0.053
+	var bare: float = e.slope + (1.0 - wash) * 0.08 + dry_grass * 0.046 + (1.0 - e.humidity) * 0.039
 	var soil: float = Math.smooth_range(bare, 0.10, 0.28)
 	var outcrop: float = Math.smooth_range(e.exposure + (wash - 0.5) * 0.12, 0.34, 0.90)
 	var earth: Color = DAMP_EARTH.lerp(PAINT_EARTH, wash * 0.54 + sunlight * 0.40)
-	var rock: Color = PAINT_ROCK_COOL.lerp(ROCK_LICHEN, sunlight * (0.26 + 0.28 * pools))
+	var rock: Color = PAINT_ROCK_COOL.lerp(ROCK_LICHEN, sunlight * (0.24 + 0.26 * pools) + e.humidity * 0.09)
 	meadow = meadow.lerp(PAINT_GREEN_DRY, dry_grass * 0.70).lerp(earth, soil * 0.86)
 	meadow = meadow.lerp(rock, outcrop * 0.87)
 	var dune: Color = PAINT_SAND_SHADE.lerp(PAINT_SAND_LIGHT, wash * 0.57 + sunlight * 0.29 + hills * 0.09)

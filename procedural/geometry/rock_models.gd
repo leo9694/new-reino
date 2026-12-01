@@ -57,7 +57,7 @@ static func _facet(mesh: Builder, a: Vector3, b: Vector3, c: Vector3, out: Vecto
 	if face.dot(out) < 0.0:
 		face = -face
 	var lit: float = clampf(out.normalized().dot(Vector3(-0.58, 0.69, 0.41)) * 0.62 + 0.42, 0.0, 1.0)
-	var shadow := Color("#526a90") if not desert else Color("#896478")
+	var shadow := Color("#526781") if not desert else Color("#886976")
 	var sunlit := Color("#b9c8bc") if not desert else Color("#e3aa79")
 	var seam := Color("#546956") if not desert else Color("#a47862")
 	var deposit := Color("#8e9f69") if not desert else Color("#d0a177")

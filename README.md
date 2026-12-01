@@ -37,8 +37,9 @@ No laboratório, **Mundo** altera seed e geração, **Gráficos** troca perfis e
 | `.\Medir.ps1 -Sombras -Capturar` | Comparar camadas de sombra e salvar as imagens |
 | `.\Medir.ps1 -Pintura -Capturar` | Comparar Painterly e Original e capturar os dois biomas em cinco seeds |
 | `.\Medir.ps1 -Perfil Leve -Paisagem -Capturar` | Medir a paisagem e capturar vistas, vegetação, trilha e cinco seeds |
+| `.\Medir.ps1 -Perfil Leve -Campos -Capturar` | Comparar densidades de grama, normais e triplanar |
 | `.\Medir.ps1 -Referencia` | Repetir o benchmark da cena finita |
 
 O modo rápido mantém as verificações com cinco seeds, costuras, vegetação, colisão e recriação de chunks. A suíte completa acrescenta 20 mudanças de centro para verificar retenção e memória. As duas usam passos simulados fixos no modo headless e mostram a duração real de cada teste. A opção `-Grafico` acrescenta o teste em janela no relógio real e pode ser combinada com qualquer modo.
 
-[Arquitetura](docs/ARCHITECTURE.md) · [Algoritmos](docs/ALGORITHMS.md) · [Direção artística](docs/ART_DIRECTION.md) · [Desempenho](docs/PERFORMANCE.md) · [Roadmap](docs/ROADMAP.md) · [Vegetação](docs/VEGETACAO.md) · [Sombras](docs/SOMBRAS.md) · [Painterly e benchmarks](docs/PAINTERLY_PERFORMANCE.md) · [Paisagem v5](docs/PAISAGEM_V5.md) · [Acabamento painterly](docs/ACABAMENTO_PAINTERLY.md)
+[Arquitetura](docs/ARCHITECTURE.md) · [Algoritmos](docs/ALGORITHMS.md) · [Direção artística](docs/ART_DIRECTION.md) · [Desempenho](docs/PERFORMANCE.md) · [Roadmap](docs/ROADMAP.md) · [Vegetação](docs/VEGETACAO.md) · [Sombras](docs/SOMBRAS.md) · [Painterly e benchmarks](docs/PAINTERLY_PERFORMANCE.md) · [Paisagem v5](docs/PAISAGEM_V5.md) · [Acabamento painterly](docs/ACABAMENTO_PAINTERLY.md) · [Campos e terreno](docs/CAMPOS_PAINTERLY.md)

@@ -100,7 +100,7 @@ func _distribute(deadline: int) -> bool:
 		var width: int = SIZE >> (3 - _band)
 		@warning_ignore("integer_division")
 		var cell := Vector2i(_candidate % width, _candidate / width)
-		_flora.candidate(_key * width + cell, _band, _key, _field, surface_at, groups)
+		_flora.candidate(_key * width + cell, _band, _key, _field, surface_at, groups, _paint_at)
 		_candidate += 1
 		if _candidate == width * width:
 			_candidate = 0
@@ -124,3 +124,11 @@ func surface_at(point: Vector2) -> Vector2:
 
 func _vertex_surface(index: int) -> Vector2:
 	return Vector2(grid.vertices[index].y, grid.normals[index].y)
+
+
+func _paint_at(point: Vector2) -> Color:
+	var nearest: Vector2i = Vector2i((point / STEP).round()).clamp(Vector2i.ZERO, Vector2i(CELLS, CELLS))
+	var packed: Vector2 = paint_uv[nearest.y * (CELLS + 1) + nearest.x] * 65535.0
+	var rg: int = roundi(packed.x)
+	var bd: int = roundi(packed.y)
+	return Color(float(rg >> 8) / 255.0, float(rg & 255) / 255.0, float(bd >> 8) / 255.0)

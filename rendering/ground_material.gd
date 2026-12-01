@@ -36,28 +36,40 @@ static func _grain_texture() -> ImageTexture:
 
 
 static func painter_brush() -> ImageTexture:
-	var image := Image.create_empty(BRUSH_SIZE, BRUSH_SIZE, false, Image.FORMAT_R8)
-	var wash: FastNoiseLite = NoiseFactory.create(711, "pincel", 0.22, 2)
-	var speckle: FastNoiseLite = NoiseFactory.create(601, "pigmento", 0.58, 1)
+	var image := Image.create_empty(BRUSH_SIZE, BRUSH_SIZE, false, Image.FORMAT_RGB8)
+	var wash: FastNoiseLite = NoiseFactory.create(711, "pincel", 0.085, 4)
+	var warp: FastNoiseLite = NoiseFactory.create(602, "desvio", 0.047, 2)
+	var cells: FastNoiseLite = NoiseFactory.create(601, "pedrinhas", 0.43, 1, FastNoiseLite.TYPE_CELLULAR)
+	var pixels := PackedFloat32Array()
+	pixels.resize(BRUSH_SIZE * BRUSH_SIZE)
 	for y: int in range(BRUSH_SIZE):
 		for x: int in range(BRUSH_SIZE):
 			var point := Vector2(x, y)
-			var glaze: float = _repeat_noise(wash, point, 0.62)
-			var fleck: float = _repeat_noise(speckle, point, 0.85)
-			var pigment: float = smoothstep(0.01, 0.49, fleck) - 0.28
-			var shade: float = smoothstep(-0.59, 0.62, glaze * 0.72 + pigment * 0.38)
-			image.set_pixel(x, y, Color(shade, 0.0, 0.0))
+			var offset := Vector2(_repeat_noise(warp, point), _repeat_noise(warp, point + Vector2(41, 59)))
+			var glaze: float = _repeat_noise(wash, point + offset * 10.0)
+			var fleck: float = _repeat_noise(cells, point + offset * 2.0)
+			pixels[y * BRUSH_SIZE + x] = clampf(glaze * 0.82 + (fleck + 0.66) * 0.16, -0.55, 0.55)
+	for y: int in range(BRUSH_SIZE):
+		for x: int in range(BRUSH_SIZE):
+			var shade: float = pixels[y * BRUSH_SIZE + x]
+			var du: float = _texel(pixels, x + 1, y) - _texel(pixels, x - 1, y)
+			var dv: float = _texel(pixels, x, y + 1) - _texel(pixels, x, y - 1)
+			image.set_pixel(x, y, Color(0.5 + shade * 0.82,
+					clampf(0.5 - du * 2.15, 0.0, 1.0), clampf(0.5 - dv * 2.15, 0.0, 1.0)))
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
 
 
-static func _repeat_noise(noise: FastNoiseLite, point: Vector2, stretch: float) -> float:
-	var u: float = point.x + point.y * 0.15
-	var v: float = point.y * stretch
-	var horizontal: float = smoothstep(0.0, float(BRUSH_SIZE), point.x)
-	var vertical: float = smoothstep(0.0, float(BRUSH_SIZE), point.y)
+static func _texel(values: PackedFloat32Array, x: int, y: int) -> float:
+	return values[posmod(y, BRUSH_SIZE) * BRUSH_SIZE + posmod(x, BRUSH_SIZE)]
+
+
+static func _repeat_noise(noise: FastNoiseLite, point: Vector2) -> float:
+	var u: float = fposmod(point.x, BRUSH_SIZE)
+	var v: float = fposmod(point.y, BRUSH_SIZE)
+	var horizontal: float = smoothstep(0.0, float(BRUSH_SIZE), u)
+	var vertical: float = smoothstep(0.0, float(BRUSH_SIZE), v)
 	var top: float = lerpf(noise.get_noise_2d(u, v), noise.get_noise_2d(u - BRUSH_SIZE, v), horizontal)
-	u -= BRUSH_SIZE * 0.15
-	v -= BRUSH_SIZE * stretch
-	var bottom: float = lerpf(noise.get_noise_2d(u, v), noise.get_noise_2d(u - BRUSH_SIZE, v), horizontal)
+	var bottom: float = lerpf(noise.get_noise_2d(u, v - BRUSH_SIZE),
+			noise.get_noise_2d(u - BRUSH_SIZE, v - BRUSH_SIZE), horizontal)
 	return lerpf(top, bottom, vertical)

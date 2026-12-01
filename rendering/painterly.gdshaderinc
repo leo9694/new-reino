@@ -1,5 +1,8 @@
 uniform bool terrain_surface = false;
 uniform bool detailed_brush = false;
+uniform bool micro_normals = false;
+uniform bool slope_projection = false;
+uniform bool grass_motion = false;
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap;
 uniform float strength = 0.87;
 uniform float softness = 0.57;
@@ -8,11 +11,44 @@ uniform vec3 cool_tint : source_color = vec3(0.56, 0.71, 0.94);
 
 varying vec3 pigment;
 varying float wash;
+varying vec3 terrain_coord;
+varying vec3 terrain_normal;
+
+vec4 terrain_detail(vec3 coord, vec3 weights) {
+	vec3 top = texture(brush, coord.xz).rgb;
+	vec4 detail = vec4(top.r, top.g - 0.5, 0.0, top.b - 0.5);
+	if (slope_projection && weights.y < 0.92) {
+		vec3 side_x = texture(brush, coord.zy + vec2(0.31, 0.63)).rgb;
+		vec3 side_z = texture(brush, coord.xy + vec2(0.62, 0.21)).rgb;
+		vec3 blend = weights * weights;
+		blend /= dot(blend, vec3(1.0));
+		vec4 slopes = detail * blend.y
+				+ vec4(side_x.r, 0.0, side_x.b - 0.5, side_x.g - 0.5) * blend.x
+				+ vec4(side_z.r, side_z.g - 0.5, side_z.b - 0.5, 0.0) * blend.z;
+		detail = mix(detail, slopes, 1.0 - smoothstep(0.72, 0.92, weights.y));
+	}
+	return detail;
+}
 
 void vertex() {
 	pigment = COLOR.rgb;
 	wash = 0.28;
+	if (grass_motion) {
+		vec3 center = MODEL_MATRIX[3].xyz;
+		float distance_m = length(center.xz - CAMERA_POSITION_WORLD.xz);
+		float fade = 1.0 - smoothstep(32.0, 49.0, distance_m);
+		if (COLOR.a < 0.65) {
+			fade *= 1.0 - smoothstep(11.0, 24.0, distance_m);
+		}
+		float height = max(VERTEX.y, 0.0);
+		float bend = sin(TIME * 1.65 + dot(center.xz, vec2(0.19634954, 0.29452431)));
+		VERTEX.xz += vec2(0.24, 0.13) * bend * height * height;
+		VERTEX *= fade;
+		NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.47));
+	}
 	if (terrain_surface) {
+		terrain_coord = vec3(UV.x, VERTEX.y * 0.0625, UV.y);
+		terrain_normal = NORMAL;
 		vec2 packed = floor(UV2 * 65535.0 + 0.5);
 		vec2 high = floor(packed / 256.0);
 		vec2 low = packed - high * 256.0;
@@ -27,11 +63,21 @@ void vertex() {
 
 void fragment() {
 	vec3 paint = pigment;
-	if (detailed_brush && -VERTEX.z < 88.0) {
-		float falloff = 1.0 - smoothstep(25.0, 88.0, -VERTEX.z);
-		float stroke = (texture(brush, UV).r - 0.5) * strength * falloff;
-		vec3 glaze = mix(vec3(0.33, 0.24, 0.31), vec3(0.25, 0.24, 0.28), wash);
+	if (detailed_brush && -VERTEX.z < 66.0) {
+		float falloff = 1.0 - smoothstep(19.0, 66.0, -VERTEX.z);
+		vec4 sample_data = terrain_detail(terrain_coord, abs(normalize(terrain_normal)));
+		float stroke = (sample_data.r - 0.5) * strength * falloff;
+		vec3 glaze = mix(vec3(0.57, 0.32, 0.45), vec3(0.47, 0.41, 0.34), wash);
 		paint *= vec3(1.0) + stroke * glaze;
+		if (micro_normals) {
+			vec3 gradient = mat3(VIEW_MATRIX) * sample_data.gba;
+			NORMAL = normalize(NORMAL + (gradient - NORMAL * dot(NORMAL, gradient)) * falloff * 0.26);
+		}
+	}
+	if (grass_motion) {
+		vec3 up = VIEW_MATRIX[1].xyz;
+		vec3 face_normal = dot(NORMAL, up) < 0.0 ? -NORMAL : NORMAL;
+		NORMAL = normalize(mix(face_normal, up, 0.35));
 	}
 	ALBEDO = clamp(paint, 0.0, 1.0);
 	ROUGHNESS = 1.0;

@@ -18,6 +18,7 @@ var _paint: bool
 var _shadows: bool
 var _vegetation: bool
 var _landscape: bool
+var _fields: bool
 
 
 func _initialize() -> void:
@@ -33,7 +34,8 @@ func _run() -> void:
 	_capture = args.has("--capture")
 	_art = args.has("--art")
 	_paint = args.has("--painter-benchmark")
-	if _paint:
+	_fields = args.has("--fields")
+	if _paint or _fields:
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	_shadows = args.has("--shadow-benchmark")
 	_vegetation = args.has("--vegetation")
@@ -100,7 +102,54 @@ func _run() -> void:
 		return
 	if _vegetation and not await _compare_layers(keys):
 		return
+	if _fields:
+		if not await _compare_fields(keys):
+			return
+		if _capture and not await _capture_trail(keys[0]):
+			return
 	quit()
+
+
+func _compare_fields(keys: Array[Vector2i]) -> bool:
+	var vsync: DisplayServer.VSyncMode = DisplayServer.window_get_vsync_mode()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var options: Options = _demo.stream.options
+	var painter: ShaderMaterial = _demo.stream.painter.ground
+	var density: float = options.grass
+	var normals: bool = painter.get_shader_parameter(&"micro_normals")
+	var triplanar: bool = painter.get_shader_parameter(&"slope_projection")
+	_demo.travel_to(keys[0], Vector2(32, 32), 4.0)
+	if not await _settle():
+		return false
+	_orient(keys[0], 0)
+	for fraction: float in [0.0, density * 0.5, density, 1.0]:
+		options.grass = fraction
+		_demo.apply_graphics()
+		await create_timer(0.6).timeout
+		await _measure("grama_%03d" % roundi(fraction * 100.0), 3.0)
+	options.grass = density
+	options.vegetation = false
+	_demo.apply_graphics()
+	if _capture and not await _snapshot("campos_solo_floresta"):
+		return false
+	_demo.travel_to(keys[2], Vector2(32, 32), 4.0)
+	if not await _settle():
+		return false
+	_orient(keys[2], 2)
+	if _capture and not await _snapshot("campos_solo_transicao"):
+		return false
+	for mode: int in range(4):
+		painter.set_shader_parameter(&"detailed_brush", mode > 0)
+		painter.set_shader_parameter(&"micro_normals", mode >= 2)
+		painter.set_shader_parameter(&"slope_projection", mode == 3)
+		await create_timer(0.6).timeout
+		await _measure(["pigmento", "planar", "normal", "triplanar"][mode], 3.0)
+	options.vegetation = true
+	_demo.apply_graphics()
+	painter.set_shader_parameter(&"micro_normals", normals)
+	painter.set_shader_parameter(&"slope_projection", triplanar)
+	DisplayServer.window_set_vsync_mode(vsync)
+	return true
 
 
 func _compare_shadows(keys: Array[Vector2i]) -> bool:
@@ -371,10 +420,12 @@ func _capture_trail(forest: Vector2i) -> bool:
 	var camera: Camera3D = _demo.explorer.camera
 	var position: Vector3 = camera.global_position
 	camera.look_at(position + Vector3(view.x * 25.0, -1.8, view.y * 25.0))
-	return await _snapshot("paisagem_trilha_floresta")
+	return await _snapshot("campos_trilha" if _fields else "paisagem_trilha_floresta")
 
 
 func _capture_prefix() -> String:
+	if _fields:
+		return "campos_depois_"
 	if _landscape:
 		return "paisagem_depois_"
 	if _paint:
@@ -433,7 +484,7 @@ func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, fini
 		if elapsed >= stats_at:
 			stats_at += 0.20
 			ticks += 1
-			if _paint:
+			if _paint or _fields:
 				render_cpu += RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid())
 				render_gpu += RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid())
 			if not _demo.stream.ready_to_walk(_demo.explorer.position):
@@ -451,7 +502,7 @@ func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, fini
 		samples[ceili(samples.size() * 0.95) - 1], samples[ceili(samples.size() * 0.99) - 1],
 		worst, total_draws / ticks, total_primitives / ticks, total_render_objects / ticks, float(total_instances) / ticks,
 		peak_retained, peak_pending, missed_ground, ticks, str(climates.keys())])
-	if _paint:
+	if _paint or _fields:
 		print("%s viewport_cpu_ms=%.3f viewport_gpu_ms=%.3f" % [label, render_cpu / ticks, render_gpu / ticks])
 	if _vegetation:
 		var visible: Vector2i = _visible_vegetation()

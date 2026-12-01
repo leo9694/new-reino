@@ -53,3 +53,8 @@ As árvores ganham troncos curvos, raízes aparentes e ramificações que susten
 ## Acabamento das superfícies
 
 Mantenha a cor dos sólidos em gradientes por vértice. Use manchas grandes para organizar a leitura do terreno à distância e reserve o grão para a visão próxima do chão. Na floresta, use verdes frios na base das copas, ocre na trilha e azul nas fraturas de rocha. No deserto, deixe a areia contínua e concentre terracota e violeta nos recortes. [Comparativo do acabamento](ACABAMENTO_PAINTERLY.md)
+
+
+## Campos instanciados
+
+Organize a grama perto do jogador em manchas com clareiras e trilhas legíveis. A cor do chão sustenta a leitura da vegetação à distância. Em relevo inclinado, use projeção triplanar de perto e mantenha o micro-relevo fosco. [Implementação e medições](CAMPOS_PAINTERLY.md)

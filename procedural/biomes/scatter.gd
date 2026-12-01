@@ -42,11 +42,11 @@ func _init(world_seed: int, tree_scale_variation: float = 0.72, clustering: floa
 
 
 func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: Callable,
-		groups: Dictionary[int, Array]) -> void:
+		groups: Dictionary[int, Array], pigment_at: Callable) -> void:
 	var stride: int = 8 >> band
 	var rng: RandomNumberGenerator = Seed.generator(_seed, CELL_CATEGORIES[band], cell, Seed.STREAM_VERSION)
 	var roll: float = rng.randf()
-	if roll > [0.81, 0.53, 0.54][band]:
+	if roll > [0.81, 0.53, 0.73][band]:
 		return
 	var local: Vector2 = Vector2(cell - key * (Settings.CHUNK_SIZE >> (3 - band))) * stride
 	local += Vector2(rng.randf_range(0.20, 0.80), rng.randf_range(0.20, 0.80)) * stride
@@ -78,7 +78,34 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 	if kind == Kind.DRY:
 		variant = int(band == 2)
 	var size: float = _plant_size(kind, variant, patch, appearance)
-	_place(groups, kind, variant, local, geometry.x, size, appearance)
+	var placement: Placement = _place(groups, kind, variant, local, geometry.x, size, appearance)
+	if kind == Kind.GRASS:
+		var ground: Color = pigment_at.call(local)
+		var multiplier := Color(0.74 + ground.r * 0.32, 0.72 + ground.g * 0.39, 0.78 + ground.b * 0.52)
+		placement.tint *= multiplier
+		if path < 0.40:
+			_fill_grass(groups, variant, local, point, size, patch, climate.desert, field, surface, appearance, multiplier)
+
+
+func _fill_grass(groups: Dictionary[int, Array], variant: int, local: Vector2, point: Vector2,
+		size: float, patch: float, aridity: float, field: Field, surface: Callable,
+		rng: RandomNumberGenerator, multiplier: Color) -> void:
+	var meadow: float = smoothstep(0.23, 0.70, field.tint(point.x, point.y))
+	var extra: int = 1 + roundi(meadow * (2.3 - patch * 0.84))
+	var cell_origin: Vector2 = (local / 2.0).floor() * 2.0
+	var corner: int = rng.randi_range(0, 3)
+	for i: int in range(extra):
+		var slot: int = (corner + i) % 4
+		var spread := Vector2(0.37 + (slot % 2) * 1.26, 0.37 + float(slot >= 2) * 1.26)
+		var neighbor: Vector2 = cell_origin + spread + Vector2(rng.randf_range(-0.15, 0.15), rng.randf_range(-0.15, 0.15))
+		if local.distance_squared_to(neighbor) < 0.16:
+			continue
+		var sample: Vector2 = surface.call(neighbor)
+		var absolute: Vector2 = point + neighbor - local
+		if sample.y < 0.89 or field.trail(absolute.x, absolute.y, 1.0 - sample.y, aridity) > 0.52:
+			continue
+		var blade: Placement = _place(groups, Kind.GRASS, variant, neighbor, sample.x, size * rng.randf_range(0.83, 1.18), rng)
+		blade.tint *= multiplier
 
 
 func _reserved_rock(band: int, point: Vector2, roll: float, desert: bool, growth: float,
@@ -114,7 +141,9 @@ func _plant_kind(band: int, point: Vector2, roll: float, desert: bool, growth: f
 			var light: float = 1.0 - smoothstep(0.65, 0.84, patch)
 			if slope < 0.14 and humidity > 0.35 and roll < growth * flower_patch * light * 0.87:
 				return Kind.FLOWER
-			if roll < growth * lerpf(1.02, 0.65, patch):
+			var meadow_growth: float = growth * lerpf(1.66, 0.78, patch)
+			meadow_growth += (1.0 - smoothstep(0.03, 0.11, slope)) * humidity * 0.15
+			if roll < meadow_growth:
 				return Kind.GRASS
 	return -1
 
@@ -134,7 +163,7 @@ func _plant_size(kind: int, variant: int, patch: float, rng: RandomNumberGenerat
 
 
 func _place(groups: Dictionary[int, Array], kind: int, variant: int, local: Vector2,
-		height: float, size: float, rng: RandomNumberGenerator) -> void:
+		height: float, size: float, rng: RandomNumberGenerator) -> Placement:
 	var rock: bool = is_rock(kind)
 	var embed: float = size * 0.14 if rock else 0.045
 	var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU))
@@ -142,16 +171,19 @@ func _place(groups: Dictionary[int, Array], kind: int, variant: int, local: Vect
 	var placement := Placement.new()
 	placement.rank = rng.randf()
 	if not rock:
-		var leaning: float = _scale_variation if kind == Kind.TREE else 0.33
+		var leaning: float = _scale_variation if kind == Kind.TREE else (0.71 if kind == Kind.GRASS else 0.33)
 		basis = basis.rotated(basis.x, rng.randf_range(-0.13, 0.13) * leaning)
 		if kind == Kind.TREE:
 			proportions = Vector3.ONE.lerp(proportions, _scale_variation)
 		placement.tint = Color(rng.randf_range(0.86, 1.0), rng.randf_range(0.89, 1.0), rng.randf_range(0.84, 1.0))
+		if kind == Kind.GRASS:
+			placement.tint = placement.tint.lerp(Color("#abc879") if variant == 0 else Color("#83aa85"), placement.rank * 0.36)
 	placement.transform = Transform3D(basis.scaled_local(proportions * size), Vector3(local.x, height - embed, local.y))
 	var batch: int = kind + variant * VARIANTS.size()
 	if not groups.has(batch):
 		groups[batch] = []
 	groups[batch].append(placement)
+	return placement
 
 
 static func kind_of(batch: int) -> int:

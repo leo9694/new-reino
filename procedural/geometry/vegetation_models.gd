@@ -114,7 +114,7 @@ static func _leaf_face(mesh: Builder, a: Vector3, b: Vector3, c: Vector3, center
 		var shaded: Color = mid.lerp(LEAF_SHADE, 0.70)
 		var leaf: Color = shaded.lerp(mid, upper).lerp(lit, sunny * (0.16 + upper * 0.66))
 		colors.append(leaf.lerp(LEAF_LIGHT, smoothstep(0.02, 0.16, mottling) * sunny * upper * 0.23))
-	mesh.painted_triangle(a, b, c, normals, colors, 0.79)
+	mesh.painted_triangle(a, b, c, normals, colors, 0.81)
 
 
 static func cactus(mesh: Builder, variant: int, tier: int) -> void:
@@ -125,7 +125,7 @@ static func cactus(mesh: Builder, variant: int, tier: int) -> void:
 	var skin: Color = CACTUS.lerp(Color("#9abb75"), variant * 0.16)
 	var tips := PackedVector3Array([Vector3(0, -0.045, 0), Vector3(-swerved * 0.36, h * 0.31, 0.03),
 			Vector3(swerved * 0.73, h * 0.68, 0.075), Vector3(swerved, h * 0.94, 0.04), Vector3(swerved, h, 0.03)])
-	mesh.tube(tips, PackedFloat32Array([width * 0.78, width, width * 0.93, width * 0.83, width * 0.33]),
+	mesh.tube(tips, PackedFloat32Array([width * 0.78, width, width * 0.93, width * 0.83, width * 0.27]),
 			sides, skin, 0.58, 0.15)
 	for i: int in range([2, 3, 3][variant]):
 		var angle: float = (i - 1) * 2.45 + variant * 0.94
@@ -152,7 +152,7 @@ static func shrub(mesh: Builder, variant: int, tier: int) -> void:
 		var phase: float = i * 2.24 + variant * 0.9
 		var spread := Vector3(cos(phase), 0, sin(phase))
 		var center: Vector3 = spread * (0.32 + 0.10 * variant) + Vector3.UP * (0.29 + 0.08 * i)
-		var size := Vector3(0.65 - 0.07 * i, 0.31 + 0.05 * variant + 0.027 * i, 0.55 - 0.02 * i)
+		var size := Vector3(0.65 - 0.07 * i, 0.32 + 0.05 * variant + 0.034 * i, 0.55 - 0.02 * i)
 		_crown(mesh, center, size, Color("#548c67").lerp(Color("#798eb1"), variant * 0.48), Color("#b3c77c"), phase, mini(2, tier + 1), false)
 
 
@@ -172,21 +172,30 @@ static func dry(mesh: Builder, variant: int, tier: int) -> void:
 
 
 static func ground_cover(mesh: Builder, variant: int, tier: int, drought: bool = false) -> void:
-	for i: int in range([9, 5, 3][tier]):
-		var angle: float = i * 2.4 + float(variant)
+	var count: int = [16, 4, 3][tier] if not drought else [5, 4, 3][tier]
+	for i: int in range(count):
+		var angle: float = i * 2.4 + float(variant) * 0.71
 		var outward := Vector3(cos(angle), 0, sin(angle))
-		var base: Vector3 = outward * (0.055 + float(i % 4) * 0.065)
-		var height: float = (0.30 + (i % 4) * 0.075) * (0.78 if drought else 1.0)
+		var base: Vector3 = outward * (0.043 + float(i % 4) * 0.070)
+		var height: float = (0.32 + (i % 4) * 0.105) * (0.76 if drought else 1.0)
+		if i >= 4 and not drought:
+			var cluster: float = float((i - 4) % 3) * TAU / 3.0 + variant * 0.8
+			base = Vector3(cos(cluster), -0.012, sin(cluster)) * (0.31 + (i % 2) * 0.13) + base * 0.56
+			height *= 0.84 + (i % 3) * 0.09
 		var bend: Vector3 = outward.cross(Vector3.UP) * (0.045 * sin(angle + 0.8))
 		var middle: Vector3 = base + outward * (0.09 + variant * 0.028) + Vector3.UP * height * 0.67
 		var tip: Vector3 = middle + outward * (0.17 + variant * 0.059) + bend + Vector3.UP * height * 0.24
-		var sunlit: Color = Color("#c6ad72") if drought else Color("#9bbd59").lerp(Color("#c5cd83"), 0.22 * (i % 3))
-		_blade(mesh, base, middle, tip, outward, (0.054 if variant == 0 else 0.039),
-				Color("#866e45") if drought else Color("#39704c"), sunlit, tier)
+		var sunlit: Color = Color("#c6ad72") if drought else Color("#9fbe5d").lerp(Color("#d5d383"), 0.22 * (i % 3))
+		var shade := Color("#866e45") if drought else Color("#4c8056")
+		if i >= 4 and not drought:
+			shade.a = 0.40
+			sunlit.a = 0.40
+		var width: float = (0.055 if variant == 0 else 0.040) * (0.90 + 0.09 * (i % 3))
+		_blade(mesh, base, middle, tip, outward, width, shade, sunlit, tier if i < 4 else 1)
 
 
 static func flowers(mesh: Builder, variant: int, tier: int) -> void:
-	var petals: Array[Color] = [Color("#a6dbe9"), Color("#f0ca77"), Color("#c991cf")]
+	var petals: Array[Color] = [Color("#ade0e8"), Color("#f6d88a"), Color("#c997d3")]
 	for i: int in range(4 if tier == 0 else 3 - int(tier == 2)):
 		var angle: float = i * 2.4
 		var direction := Vector3(cos(angle), 0.0, sin(angle))
@@ -216,7 +225,8 @@ static func _blade(mesh: Builder, base: Vector3, bend: Vector3, tip: Vector3, ou
 	var side: Vector3 = outward.cross(Vector3.UP) * width
 	var normal: Vector3 = outward * -0.65 + Vector3.UP
 	if tier > 0:
-		mesh.triangle(base - side, base + side, tip, normal, bottom.lerp(top, 0.56), 0.17)
+		var up := PackedVector3Array([normal.normalized(), normal.normalized(), normal.normalized()])
+		mesh.painted_triangle(base - side, base + side, tip, up, PackedColorArray([bottom, bottom, top]), 0.24)
 		return
 	var left: Vector3 = bend - side * 0.66
 	var right: Vector3 = bend + side * 0.66
