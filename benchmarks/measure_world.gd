@@ -8,6 +8,7 @@ const Options = preload("res://core/configuration/visual_settings.gd")
 const Scatter = preload("res://procedural/biomes/scatter.gd")
 const ChunkNature = preload("res://rendering/chunk_nature.gd")
 const Job = preload("res://world/chunk_job.gd")
+const Field = preload("res://procedural/terrain/world_field.gd")
 
 const NAMES: Array[String] = ["floresta", "deserto", "transicao"]
 var _demo: Demo
@@ -16,6 +17,7 @@ var _art: bool
 var _paint: bool
 var _shadows: bool
 var _vegetation: bool
+var _landscape: bool
 
 
 func _initialize() -> void:
@@ -35,6 +37,7 @@ func _run() -> void:
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	_shadows = args.has("--shadow-benchmark")
 	_vegetation = args.has("--vegetation")
+	_landscape = args.has("--landscape")
 	var profile: Options.Profile = Options.Profile.LIGHT
 	if args.has("--ultra"):
 		profile = Options.Profile.ULTRA
@@ -65,10 +68,10 @@ func _run() -> void:
 		await create_timer(0.8).timeout
 		print("%s chunk=%s peso_deserto=%.3f" % [NAMES[i], keys[i],
 			climate.desert_weight(_demo.global_flat().x, _demo.global_flat().y)])
-		if _capture and not await _snapshot(("painterly_depois_" if _paint else ("sombras_" if _shadows else ("arte_" if _art else ("vegetacao_" if _vegetation else "")))) + NAMES[i]):
+		if _capture and not await _snapshot(_capture_prefix() + NAMES[i]):
 			return
 		await _measure(NAMES[i], 4.0)
-		if _capture and _vegetation and i < 2:
+		if _capture and (_vegetation or _landscape) and i < 2:
 			if not await _capture_detail(i):
 				return
 	var origin: Vector2 = Vector2(keys[0]) * Job.SIZE + Vector2(32, 32)
@@ -86,7 +89,10 @@ func _run() -> void:
 	if _paint:
 		if not await _compare_painter(keys):
 			return
-		if _capture and not await _painter_gallery():
+		if _capture and not await _seed_gallery("painterly_seeds"):
+			return
+	if _capture and _landscape:
+		if not await _capture_trail(keys[0]) or not await _seed_gallery("paisagem_seeds"):
 			return
 	if _shadows and not await _compare_shadows(keys):
 		return
@@ -168,7 +174,7 @@ func _compare_painter(keys: Array[Vector2i]) -> bool:
 	return true
 
 
-func _painter_gallery() -> bool:
+func _seed_gallery(name: String) -> bool:
 	var original: Settings = _demo.settings
 	var original_radius: int = _demo.stream.options.radius
 	_demo.stream.options.radius = 1
@@ -182,7 +188,8 @@ func _painter_gallery() -> bool:
 		for row: int in range(2):
 			var region: Climate.Region = Climate.Region.FOREST if row == 0 else Climate.Region.DESERT
 			var key: Vector2i = _demo.stream.field.climate.locate(region, Vector2i.ZERO)
-			_demo.travel_to(key, Vector2(32, 32), 3.0)
+			var height: float = 7.0 if _landscape else 3.0
+			_demo.travel_to(key, Vector2(32, 32), height)
 			if not await _settle():
 				return false
 			_orient(key, row)
@@ -191,8 +198,8 @@ func _painter_gallery() -> bool:
 			preview.convert(Image.FORMAT_RGB8)
 			preview.resize(320, 180, Image.INTERPOLATE_LANCZOS)
 			gallery.blit_rect(preview, Rect2i(0, 0, 320, 180), Vector2i(column * 320, row * 180))
-	print("Galeria painterly validada em %d seeds." % seeds.size())
-	var path: String = ProjectSettings.globalize_path("res://docs/screenshots/painterly_seeds.png")
+	print("Galeria %s renderizada em %d seeds." % [name, seeds.size()])
+	var path: String = ProjectSettings.globalize_path("res://docs/screenshots/" + name + ".png")
 	if gallery.save_png(path) != OK:
 		printerr("Falha ao gravar a galeria painterly.")
 		quit(1)
@@ -261,7 +268,9 @@ func _settle() -> bool:
 	while _demo.waiting or _demo.stream.busy():
 		await process_frame
 		if Time.get_ticks_msec() > deadline:
-			printerr("Streaming excedeu 14 segundos.")
+			printerr("Streaming excedeu 14 segundos: %d FPS, %d chunks, %d na fila, centro %s, posição %s." % [
+				Engine.get_frames_per_second(), _demo.stream.chunks.size(), _demo.stream.pending_count(),
+				_demo.stream.center, _demo.explorer.position])
 			quit(1)
 			return false
 	return true
@@ -320,9 +329,61 @@ func _capture_detail(region: int) -> bool:
 	var clearance: float = maxf(target.size.y * 1.55, target.size.x * 1.35)
 	camera.global_position = center + Vector3(-0.48, 0.03, 0.88) * clearance
 	camera.look_at(center)
-	var captured: bool = await _snapshot("vegetacao_detalhe_" + NAMES[region])
+	var captured: bool = await _snapshot(("paisagem_detalhe_" if _landscape else "vegetacao_detalhe_") + NAMES[region])
 	camera.global_transform = original
 	return captured
+
+
+func _capture_trail(forest: Vector2i) -> bool:
+	var field: Field = _demo.stream.field
+	var origin := Vector2(forest) * Job.SIZE + Vector2.ONE * (Job.SIZE * 0.5)
+	var best: float = -INF
+	var chosen := origin
+	var direction := Field.TRAIL_DIRECTION.normalized()
+	var view := direction
+	for z: int in range(-54, 55, 2):
+		for x: int in range(-54, 55, 2):
+			var point := origin + Vector2(x, z)
+			var aridity: float = field.climate.desert_weight(point.x, point.y)
+			if aridity > 0.18 or field.trail(point.x, point.y, 0.0, aridity) < 0.82:
+				continue
+			var height: float = field.height(point.x, point.y)
+			for heading: Vector2 in [direction, -direction]:
+				var ahead: Vector2 = point + heading * 14.0
+				var flank: Vector2 = ahead + heading.orthogonal() * 10.0
+				var rise: float = field.height(ahead.x, ahead.y) - height
+				var framing: float = field.height(flank.x, flank.y) - height
+				var line: float = field.trail(ahead.x, ahead.y, 0.0, aridity)
+				var score: float = line * 2.7 + clampf(framing, 0.0, 6.0) * 0.17
+				score -= absf(rise + 0.8) * 0.35 + origin.distance_to(point) * 0.014
+				if score > best:
+					best = score
+					chosen = point
+					view = heading
+	if best == -INF:
+		printerr("Trilha indisponível para captura na floresta de referência.")
+		quit(1)
+		return false
+	var key := Vector2i((chosen / Job.SIZE).floor())
+	_demo.travel_to(key, chosen - Vector2(key) * Job.SIZE, 0.7)
+	if not await _settle():
+		return false
+	var camera: Camera3D = _demo.explorer.camera
+	var position: Vector3 = camera.global_position
+	camera.look_at(position + Vector3(view.x * 25.0, -1.8, view.y * 25.0))
+	return await _snapshot("paisagem_trilha_floresta")
+
+
+func _capture_prefix() -> String:
+	if _landscape:
+		return "paisagem_depois_"
+	if _paint:
+		return "painterly_depois_"
+	if _shadows:
+		return "sombras_"
+	if _art:
+		return "arte_"
+	return "vegetacao_" if _vegetation else ""
 
 
 func _snapshot(name: String) -> bool:

@@ -6,7 +6,8 @@ param(
     [switch]$Vegetacao,
     [switch]$Arte,
     [switch]$Sombras,
-    [switch]$Pintura
+    [switch]$Pintura,
+    [switch]$Paisagem
 )
 
 $ErrorActionPreference = 'Stop'
@@ -23,6 +24,7 @@ if ($Vegetacao -and -not $Referencia) { $arguments += '--vegetation' }
 if ($Arte -and -not $Referencia) { $arguments += '--art' }
 if ($Sombras -and -not $Referencia) { $arguments += '--shadow-benchmark' }
 if ($Pintura -and -not $Referencia) { $arguments += '--painter-benchmark' }
+if ($Paisagem -and -not $Referencia) { $arguments += '--landscape' }
 $process = Start-Process -FilePath $GodotGui -WorkingDirectory $ProjectPath -ArgumentList $arguments -PassThru
 $peakWorkingSet = 0L
 try {

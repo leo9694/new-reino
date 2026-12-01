@@ -17,6 +17,7 @@ func _run() -> void:
 	root.add_child(_demo)
 	var start: Vector2i = _demo.stream.anchor
 	_demo.travel_to(start, Vector2(32, 3.0))
+	_demo.explorer.rotation.y = 0.0
 	if not await _settle():
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -160,7 +161,9 @@ func _settle() -> bool:
 	while _demo.waiting or _demo.stream.busy():
 		await process_frame
 		if Time.get_ticks_msec() > deadline:
-			printerr("Tempo limite na preparação da região.")
+			printerr("Tempo limite na preparação da região %s: %d FPS, %d chunks, %d na fila, pronto=%s." % [
+				_demo.stream.center, Engine.get_frames_per_second(), _demo.stream.chunks.size(),
+				_demo.stream.pending_count(), not _demo.waiting])
 			quit(1)
 			return false
 	return true

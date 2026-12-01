@@ -1,11 +1,11 @@
 extends RefCounted
 
 const Art = preload("res://core/configuration/art_settings.gd")
-const Palette = preload("res://rendering/world_palette.gd")
+
 const Builder = preload("res://procedural/geometry/natural_mesh.gd")
 const Models = preload("res://procedural/geometry/vegetation_models.gd")
 const Scatter = preload("res://procedural/biomes/scatter.gd")
-const Seed = preload("res://core/seeds/world_seed.gd")
+const Rocks = preload("res://procedural/geometry/rock_models.gd")
 
 var _meshes: Dictionary[Vector3i, ArrayMesh] = {}
 var _art := Art.new()
@@ -55,8 +55,5 @@ func _generate(kind: int, tier: int, variant: int) -> ArrayMesh:
 			Models.flowers(paint, variant, tier)
 			material = _two_sided
 		Scatter.Kind.FOREST_ROCK, Scatter.Kind.DESERT_ROCK:
-			var rng: RandomNumberGenerator = Seed.generator(721, "mesh_variant", Vector2i(kind, tier), Seed.STREAM_VERSION)
-			var rock_color := Palette.FOREST_ROCK if kind == Scatter.Kind.FOREST_ROCK else Palette.DESERT_ROCK
-			paint.volume(Vector3(0, 0.40, 0), Vector3(0.93, 0.72, 0.78), 7 - tier, 4 if tier == 0 else 3,
-					rng, rock_color, 0.29)
+			Rocks.outcrop(paint, kind == Scatter.Kind.DESERT_ROCK, variant, tier)
 	return paint.surface(material, _art)

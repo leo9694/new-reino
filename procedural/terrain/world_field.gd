@@ -2,6 +2,7 @@ extends "res://procedural/terrain/height_field.gd"
 
 const Climate = preload("res://procedural/biomes/climate.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
+const TRAIL_DIRECTION := Vector2(0.65, 0.76)
 
 var climate: Climate
 var _continental: FastNoiseLite
@@ -12,6 +13,7 @@ var _wind: FastNoiseLite
 var _warp: FastNoiseLite
 var _paint: FastNoiseLite
 var _height_scale: float
+var _trail_offset: float
 
 
 func _init(settings: Settings) -> void:
@@ -25,7 +27,8 @@ func _init(settings: Settings) -> void:
 	_local = _noise(settings, "surface", settings.frequency * 3.7 / scale, 1)
 	_wind = _noise(settings, "sand", settings.frequency * 1.4 / scale, 2)
 	_warp = _noise(settings, "bend", 0.0044 / scale, 1)
-	_paint = _noise(settings, "ground_color", 0.041 / scale, 2)
+	_paint = _noise(settings, "ground_color", 0.052 / scale, 2)
+	_trail_offset = float(Seed.derive(settings.world_seed, "footpaths", Vector2i.ZERO, Seed.LANDSCAPE_VERSION) % 8041)
 
 
 func height(x: float, z: float) -> float:
@@ -38,15 +41,34 @@ func height(x: float, z: float) -> float:
 	var foothill: float = Math.smooth_range(ranges, 0.25, 0.85)
 	var base: float = continental * 0.91 + mountain * lerpf(ranges, foothill, 0.45) * 1.34
 	var valley: float = 1.0 - Math.smooth_range(absf(regions + 0.06), 0.0, 0.20)
-	var meadow: float = regions * lerpf(0.24, 0.58, mountain) - valley * 0.046 + grain
+	var ledge: float = Math.smooth_range(ranges + regions * 0.39, 0.66, 0.77)
+	var bluff: float = Math.smooth_range(continental + regions * 0.30, -0.09, 0.26)
+	var meadow: float = regions * lerpf(0.37, 0.66, mountain) - valley * 0.09 + ledge * bluff * 0.28 + grain * 0.61
 	var wind_x: float = x * 0.79 + z * 0.61
 	var wind_z: float = z * 0.79 - x * 0.61
 	var dune: float = _wind.get_noise_2d(wind_x * 1.52 + span * 1.18, wind_z * 0.24)
 	var gully: float = 1.0 - Math.smooth_range(absf(regions + 0.10), 0.0, 0.16)
 	var crest: float = dune + 0.44 * dune * dune
 	var escarpment: float = Math.smooth_range(ranges + regions * 0.14, 0.54, 0.76)
-	var desert: float = crest * 0.33 + regions * 0.12 + escarpment * mountain * 0.25 - gully * mountain * 0.39 + grain * 0.29
+	var mesa: float = Math.smooth_range(ranges + regions * 0.29, 0.68, 0.80)
+	var desert: float = crest * 0.43 + regions * 0.15 + lerpf(escarpment, mesa, 0.67) * (0.10 + mountain * 0.29)
+	desert -= gully * (0.075 + mountain * 0.32)
+	desert += grain * 0.29
 	return _height_scale * (base + lerpf(meadow, desert, climate.desert_weight(x, z)))
+
+
+func trail(x: float, z: float, slope: float, desert: float) -> float:
+	# Global winding ribbons read as footpaths on meadows and faint washes in arid terrain.
+	if slope >= 0.18:
+		return 0.0
+	var across: float = x * TRAIL_DIRECTION.y - z * TRAIL_DIRECTION.x + _trail_offset
+	var along: float = x * TRAIL_DIRECTION.x + z * TRAIL_DIRECTION.y
+	across += sin(along * 0.021 + _trail_offset) * 15.0 + sin(along * 0.059) * 3.2
+	var edge: float = absf(fposmod(across + 57.0, 114.0) - 57.0)
+	if edge >= 4.36:
+		return 0.0
+	var width: float = lerpf(2.9, 3.9, desert) + sin(along * 0.077) * 0.46
+	return (1.0 - Math.smooth_range(edge, width * 0.29, width)) * (1.0 - Math.smooth_range(slope, 0.038, 0.18))
 
 
 func view_heading(point: Vector2) -> Vector2:
@@ -74,9 +96,9 @@ func view_heading(point: Vector2) -> Vector2:
 
 
 func tint(x: float, z: float) -> float:
-	var wash: float = _paint.get_noise_2d(x, z)
+	var wash: float = _paint.get_noise_2d(x * 0.93 + z * 0.32, z * 0.61 - x * 0.22)
 	var broad: float = _regional.get_noise_2d(x - 52.0, z + 84.0)
-	return Math.unit_range(wash * 0.65 + broad * 0.35, -0.39, 0.39)
+	return Math.unit_range(wash * 0.71 + broad * 0.39, -0.35, 0.35)
 
 
 static func _noise(settings: Settings, category: String, frequency: float, octaves: int,

@@ -28,7 +28,8 @@ func _initialize() -> void:
 		var east: Job = build(field, key + Vector2i.RIGHT, topology, settings.amplitude)
 		var south: Job = build(field, key + Vector2i.DOWN, topology, settings.amplitude)
 		var repeated: Job = build(Field.new(settings), key, topology, settings.amplitude)
-		check(main.grid.vertices == repeated.grid.vertices and main.colors == repeated.colors, "reprodução do terreno v2")
+		check(main.grid.vertices == repeated.grid.vertices and main.colors == repeated.colors
+				and main.paint_uv == repeated.paint_uv, "reprodução do terreno e pigmento")
 		var line: int = Job.CELLS + 1
 		for i: int in range(line):
 			_same_edge(main, i * line + Job.CELLS, east, i * line, context + " leste")
@@ -63,7 +64,7 @@ func _check_paint() -> void:
 func _same_edge(a: Job, i: int, b: Job, j: int, context: String) -> void:
 	check(a.grid.vertices[i].y == b.grid.vertices[j].y and a.grid.normals[i] == b.grid.normals[j]
 			and a.colors[i] == b.colors[j] and a.grid.tint[i] == b.grid.tint[j]
-			and a.paint_uv[i] == b.paint_uv[j], "borda v2: %s, vértice %d" % [context, i])
+			and a.paint_uv[i] == b.paint_uv[j], "borda contínua: %s, vértice %d" % [context, i])
 
 
 func _locate(field: Field, region: Climate.Region) -> Vector2:

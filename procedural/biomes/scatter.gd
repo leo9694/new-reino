@@ -9,7 +9,7 @@ const NoiseFactory = preload("res://procedural/noise/natural_noise.gd")
 
 enum Kind { TREE, CACTUS, SHRUB, DRY, GRASS, FLOWER, FOREST_ROCK, DESERT_ROCK }
 
-const VARIANTS: Array[int] = [5, 3, 2, 2, 2, 3, 1, 1]
+const VARIANTS: Array[int] = [5, 3, 2, 2, 2, 3, 2, 2]
 const CELL_CATEGORIES: Array[String] = ["canopy", "undergrowth", "ground_cover"]
 
 class Placement:
@@ -54,14 +54,18 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 	var geometry: Vector2 = surface.call(local)
 	var climate := field.climate.sample(point.x, point.y, geometry.x, geometry.y)
 	var desert: bool = rng.randf() < climate.desert
-	var growth: float = climate.growth * lerpf(0.82, 1.12, climate.temperature)
+	var path: float = field.trail(point.x, point.y, climate.slope, climate.desert)
+	if path > 0.72:
+		return
+	var growth: float = climate.growth * lerpf(0.82, 1.12, climate.temperature) * (1.0 - path * 0.69)
 	var grove: float = Math.smooth_range(_groves.get_noise_2d(point.x, point.y), -0.52, 0.32)
 	if band < 2 and _reserved_rock(band, point, roll, desert, growth, grove, climate):
 		var stone: int = Kind.DESERT_ROCK if desert else Kind.FOREST_ROCK
 		var rock_size: float = rng.randf_range(0.85, 1.95) if band == 0 else rng.randf_range(0.18, 0.58)
 		if band == 0:
 			rock_size = lerpf(rock_size * 0.89, maxf(rock_size, 1.50), climate.exposure)
-		_place(groups, stone, 0, local, geometry.x, rock_size, rng)
+		var landmark: bool = band == 0 and (roll < 0.023 or (climate.exposure > 0.37 and roll < 0.095))
+		_place(groups, stone, int(landmark), local, geometry.x, rock_size, rng)
 		return
 	var glade: float = Math.smooth_range(_glades.get_noise_2d(point.x, point.y), -0.38, 0.45)
 	var patch: float = lerpf(grove, glade, 0.55)
@@ -93,8 +97,8 @@ func _plant_kind(band: int, point: Vector2, roll: float, desert: bool, growth: f
 			if desert:
 				growth *= lerpf(0.50, 1.0, aridity)
 				return Kind.CACTUS if slope < 0.13 and roll < growth * lerpf(0.17, 0.42, patch) else -1
-			var grove_weight: float = Math.smooth_range(patch, 0.28, 0.79)
-			var canopy: float = lerpf(0.60, lerpf(0.035, 1.39, grove_weight), _clustering)
+			var grove_weight: float = Math.smooth_range(patch, 0.38, 0.79)
+			var canopy: float = lerpf(0.60, lerpf(0.025, 1.64, grove_weight), _clustering)
 			return Kind.TREE if slope < 0.14 and roll < growth * canopy * (1.0 - aridity * 0.44) else -1
 		1:
 			var scrub: float = lerpf(0.08, 0.21, aridity) if desert else lerpf(0.44, 0.12 + patch * 0.73, _clustering)
@@ -104,9 +108,9 @@ func _plant_kind(band: int, point: Vector2, roll: float, desert: bool, growth: f
 			if desert:
 				return Kind.DRY if roll < growth * (0.07 + patch * 0.13) * lerpf(0.55, 1.0, aridity) else -1
 			var bloom: float = _blooms.get_noise_2d(point.x, point.y)
-			if bloom > 0.19 and patch < 0.72 and slope < 0.11 and humidity > 0.40 and roll < growth * 0.55:
+			if bloom > lerpf(0.12, 0.29, patch) and patch < 0.78 and slope < 0.15 and humidity > 0.35 and roll < growth * 0.80:
 				return Kind.FLOWER
-			if roll < growth * lerpf(0.73, 1.04, patch):
+			if roll < growth * lerpf(1.09, 0.67, patch):
 				return Kind.GRASS
 	return -1
 

@@ -49,6 +49,7 @@ func request_generation(next: Settings) -> void:
 	laboratory.sync_fields(next)
 	stream.configure(next)
 	travel_to(stream.field.climate.locate(Climate.Region.FOREST, Vector2i.ZERO))
+	_face_landscape()
 	laboratory.world_changed(global_flat())
 
 
@@ -125,6 +126,10 @@ func global_flat() -> Vector2:
 
 func locate_region(region: Climate.Region) -> void:
 	travel_to(stream.field.climate.locate(region, stream.center))
+	_face_landscape()
+
+
+func _face_landscape() -> void:
 	var heading: Vector2 = stream.field.view_heading(global_flat())
 	explorer.rotation.y = atan2(-heading.x, -heading.y)
 

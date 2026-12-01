@@ -40,3 +40,11 @@ O [shader compartilhado](../rendering/painterly.gdshaderinc) usa uma rampa de lu
 Em **F1 → Pintura**, alterne **Painterly ativo** para comparar os acabamentos com a mesma câmera, seed e geometria. Ajuste a força, a suavidade da luz e as cores do sol e da sombra. O Marco A muda a aparência dos materiais. [Capturas dos dois biomas em cinco seeds](screenshots/painterly_seeds.png) · [Comparativo de desempenho e imagens antes e depois](PAINTERLY_PERFORMANCE.md)
 
 A fantasia estilizada painterly orienta os próximos biomas. Cor, forma, material e composição devem resultar de regras procedurais. Use floresta baixa e deserto como referência de qualidade e meça o custo de cada novo recurso na Intel UHD.
+
+## Paisagem e vegetação v5
+
+A floresta combina prados verdes, áreas sombreadas azuladas e trilhas ocres que conduzem o olhar entre colinas. Os vales separam as colinas e expõem degraus de rocha. Lajes oblíquas nas vertentes servem de marcos visuais. No deserto, dunas e mesas se alternam, com areia quente, faces violetas e vegetação esparsa nas áreas de menor inclinação.
+
+As árvores ganham troncos curvos, raízes aparentes e ramificações que sustentam volumes de folhagem menores. Arbustos frios e flores claras criam pontos de destaque nas bordas de clareiras. A pincelada tem contraste moderado para deixar o relevo legível. O fundo usa nuvens de bordas suaves, cadeias distantes azuladas e névoa que preserva o contraste no plano médio.
+
+[Comparativo visual, implementação e desempenho](PAISAGEM_V5.md)

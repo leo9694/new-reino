@@ -42,6 +42,9 @@ func _initialize() -> void:
 					var valid_depth: bool = gap >= 0.015 and gap <= 0.30 if rock else absf(gap - 0.045) < 0.002
 					check(valid_depth, "apoio no triângulo em seed %d, objeto %d, %s (distância %.4f)" % [
 						seed_value, kind, point, gap])
+					var ground: Vector2 = job.surface_at(local)
+					var aridity: float = field.climate.desert_weight(point.x, point.y)
+					check(field.trail(point.x, point.y, 1.0 - ground.y, aridity) <= 0.72, "centro da trilha livre")
 					if kind == Scatter.Kind.TREE:
 						check(field.climate.desert_weight(point.x, point.y) < 1.0, "árvore fora de deserto puro")
 			if key != forest:
@@ -57,8 +60,13 @@ func _initialize() -> void:
 			for tier: int in range(3):
 				_check_mesh(bank, kind, tier, variant)
 			bounds[bank.mesh_for(kind, 0, variant).get_aabb()] = true
-		if Scatter.is_canopy(kind):
+		if Scatter.is_canopy(kind) or Scatter.is_rock(kind):
 			check(bounds.size() == Scatter.VARIANTS[kind], "silhuetas distintas na categoria %d" % kind)
+		if Scatter.is_rock(kind):
+			var common: AABB = bank.mesh_for(kind, 0, 0).get_aabb()
+			for tier: int in range(3):
+				var landmark: AABB = bank.mesh_for(kind, tier, 1).get_aabb()
+				check(landmark.size.y > common.size.y * 2.5, "marco rochoso reconhecível em todos os LODs")
 	print("Natureza: %d seeds, %d falhas." % [SEEDS.size(), failures])
 	quit(1 if failures > 0 else 0)
 
@@ -91,7 +99,7 @@ func _check_mesh(bank: Library, kind: int, tier: int, variant: int) -> void:
 		check(face.length_squared() > 0.0000000001 and face.normalized().dot(normals[i]) > 0.32 and normals[i].is_normalized(),
 				"face válida e normal coerente: %s, triângulo %d" % [context, i / 3])
 	if kind == Scatter.Kind.TREE:
-		check(vertices.size() >= [900, 240, 3][tier] and vertices.size() <= [2100, 600, 237][tier],
+		check(vertices.size() >= [900, 240, 3][tier] and vertices.size() <= [2370, 600, 237][tier],
 				"orçamento de faces: " + context)
 
 

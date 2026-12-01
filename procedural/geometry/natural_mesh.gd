@@ -87,33 +87,3 @@ func tube(centers: PackedVector3Array, radii: PackedFloat32Array, sides: int, co
 	var outward: Vector3 = centers[top] - centers[top - 1]
 	for k: int in range(sides):
 		triangle(centers[top], rings[top][k], rings[top][(k + 1) % sides], outward, color.lightened(0.16))
-
-
-func volume(center: Vector3, scale: Vector3, sides: int, belts: int,
-		rng: RandomNumberGenerator, color: Color, roughness: float) -> void:
-	var rings: Array[PackedVector3Array] = []
-	for i: int in range(1, belts):
-		var lat: float = PI * i / belts
-		var ring := PackedVector3Array()
-		for j: int in range(sides):
-			var angle: float = TAU * (j + float(i % 2) * 0.3) / sides
-			var radial := Vector3(sin(lat) * cos(angle), cos(lat), sin(lat) * sin(angle))
-			var noise: float = rng.randf_range(1.0 - roughness, 1.0 + roughness)
-			ring.append(center + radial * scale * noise)
-		rings.append(ring)
-	var top: Vector3 = center + Vector3.UP * scale.y
-	var bottom: Vector3 = center - Vector3.UP * scale.y
-	for j: int in range(sides):
-		var next: int = (j + 1) % sides
-		_volume_face(top, rings[0][j], rings[0][next], center, color, rng)
-		for i: int in range(rings.size() - 1):
-			_volume_face(rings[i][j], rings[i + 1][j], rings[i][next], center, color, rng)
-			_volume_face(rings[i][next], rings[i + 1][j], rings[i + 1][next], center, color, rng)
-		_volume_face(bottom, rings.back()[next], rings.back()[j], center, color, rng)
-
-
-func _volume_face(a: Vector3, b: Vector3, c: Vector3, center: Vector3, color: Color,
-		rng: RandomNumberGenerator) -> void:
-	var outward: Vector3 = (a + b + c) / 3.0 - center
-	var shade: Color = color.lightened(rng.randf_range(0.0, 0.13) + maxf(outward.y, 0.0) * 0.08)
-	triangle(a, b, c, outward, shade)

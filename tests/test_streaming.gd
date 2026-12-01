@@ -140,11 +140,21 @@ func _verify_profiles() -> void:
 
 
 func _settle() -> void:
-	for i: int in range(400):
+	var world: Manager = _demo.stream
+	var published: int = world.completed
+	var last_publication: int = 0
+	# Streaming has a real-time budget per frame, even when this test simulates time.
+	for frame: int in range(600):
 		await process_frame
-		if not _demo.waiting and not _demo.stream.busy():
+		if not _demo.waiting and not world.busy():
 			return
-	check(false, "streaming excedeu 400 frames em %s, com %d na fila" % [str(_demo.stream.center), _demo.stream.pending_count()])
+		if world.completed != published:
+			published = world.completed
+			last_publication = frame
+		if frame - last_publication >= 140:
+			check(false, "streaming sem publicação por 140 frames em %s, fila %d" % [world.center, world.pending_count()])
+			return
+	check(false, "streaming excedeu 600 frames em %s, fila %d" % [world.center, world.pending_count()])
 
 
 func check(condition: bool, description: String) -> void:

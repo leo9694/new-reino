@@ -57,7 +57,8 @@ func advance(deadline: int) -> bool:
 		var env := _field.climate.sample(_origin.x + vertex.x, _origin.y + vertex.z,
 				vertex.y, grid.normals[_cursor].y)
 		colors[_cursor] = Palette.ground(env, grid.tint[_cursor], _amplitude, Palette.Overlay.OFF, grid.normals[_cursor], _art)
-		var paint: Color = Palette.painted_ground(env, grid.tint[_cursor], _amplitude, grid.normals[_cursor], _art)
+		var trail: float = _field.trail(_origin.x + vertex.x, _origin.y + vertex.z, env.slope, env.desert)
+		var paint: Color = Palette.painted_ground(env, grid.tint[_cursor], _amplitude, grid.normals[_cursor], _art, trail)
 		var rg: int = roundi(paint.r * 255.0) * 256 + roundi(paint.g * 255.0)
 		var bd: int = roundi(paint.b * 255.0) * 256 + roundi(env.desert * 255.0)
 		paint_uv[_cursor] = Vector2(float(rg), float(bd)) / 65535.0
