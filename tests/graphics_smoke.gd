@@ -129,6 +129,30 @@ func _run() -> void:
 			"comparação restaura a pintura e reutiliza a malha")
 	check(_demo.explorer.camera.global_transform == position_before and _demo.stream.options.dynamic_shadows(),
 			"comparação preserva câmera e sombras")
+	tabs.current_tab = 8
+	var library_ready: bool = _demo.stream.painter.bank.ready
+	check(library_ready and _demo.stream.painter.bank.colors.get_layers() == 9, "galeria com nove materiais")
+	if library_ready:
+		var gallery: Control = tabs.get_tab_control(8)
+		var map_picker: OptionButton = gallery.find_child("Mapa", true, false)
+		var tile: TextureRect = gallery.find_child("MapaProcedural", true, false)
+		check(tile.texture != null, "galeria exibe a textura de cor")
+		map_picker.select(1)
+		map_picker.item_selected.emit(1)
+		await RenderingServer.frame_post_draw
+		var expected_height: ImageTexture = _demo.stream.painter.bank.preview(0, 1)
+		check(tile.texture == expected_height, "galeria exibe o mapa de altura")
+		var generate: Button = gallery.find_child("RegenerarPrevia", true, false)
+		var publish: Button = gallery.find_child("AplicarMaterial", true, false)
+		generate.pressed.emit()
+		var deadline: int = Time.get_ticks_msec() + 9000
+		while publish.disabled and Time.get_ticks_msec() < deadline:
+			await process_frame
+		check(not publish.disabled, "rascunho procedural disponível")
+		if not publish.disabled:
+			publish.pressed.emit()
+			check(_demo.stream.chunks[painter_chunk].terrain.mesh == original_mesh,
+					"aplicar material mantém a malha")
 	tabs.current_tab = 1
 	var profile: OptionButton = _demo.laboratory.find_children("*", "OptionButton", true, false).front()
 	profile.select(Options.Profile.ULTRA)
@@ -136,6 +160,8 @@ func _run() -> void:
 	await process_frame
 	check(_demo.stream.radius == 1 and _demo.stream.options.profile == Options.Profile.ULTRA, "troca de perfil")
 	check(not _demo.stream.painter.ground.get_shader_parameter(&"detailed_brush"), "Ultra Leve evita amostrar o grão")
+	var low_resolution: Texture2DArray = _demo.stream.painter.ground.get_shader_parameter(&"material_colors")
+	check(low_resolution != null and low_resolution.get_width() == 128, "Ultra Leve usa materiais de 128")
 	profile.select(Options.Profile.BALANCED)
 	profile.item_selected.emit(Options.Profile.BALANCED)
 	var resolution: OptionButton = _demo.laboratory.find_children("*", "OptionButton", true, false)[1]

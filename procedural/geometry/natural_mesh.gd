@@ -6,6 +6,8 @@ const Palette = preload("res://rendering/world_palette.gd")
 var _vertices := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _colors := PackedColorArray()
+var _material_coordinates := PackedVector2Array()
+var material_kind: int = -1
 
 
 func surface(material: Material, art: Art) -> ArrayMesh:
@@ -16,6 +18,7 @@ func surface(material: Material, art: Art) -> ArrayMesh:
 	for i: int in range(_colors.size()):
 		_colors[i] = Palette.tone(_colors[i], art)
 	arrays[Mesh.ARRAY_COLOR] = _colors
+	arrays[Mesh.ARRAY_TEX_UV] = _material_coordinates
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, material)
@@ -32,6 +35,7 @@ func triangle(a: Vector3, b: Vector3, c: Vector3, outward: Vector3, shade: Color
 		normal = -normal
 	for point: Vector3 in [a, b, c]:
 		_vertices.append(point)
+		_material_coordinates.append(Vector2(material_kind, 0))
 		_normals.append(normal)
 		var amount: float = point.y * gradient + normal.y * 0.08
 		_colors.append(Color(clampf(shade.r + amount, 0.0, 1.0), clampf(shade.g + amount, 0.0, 1.0), clampf(shade.b + amount, 0.0, 1.0)))
@@ -48,6 +52,7 @@ func painted_triangle(a: Vector3, b: Vector3, c: Vector3, normals: PackedVector3
 	for i: int in ([0, 2, 1] if flipped else [0, 1, 2]):
 		var safe_weight: float = smooth_weight if normal.dot(normals[i]) > 0.12 else 0.0
 		_vertices.append(points[i])
+		_material_coordinates.append(Vector2(material_kind, 0))
 		_normals.append(normal.lerp(normals[i], safe_weight).normalized())
 		_colors.append(colors[i])
 
@@ -80,12 +85,8 @@ func tube(centers: PackedVector3Array, radii: PackedFloat32Array, sides: int, co
 			var next_at: float = float(i + 1) / (rings.size() - 1)
 			var low: Color = color.darkened(0.21 * (1.0 - at)).lightened(0.15 * at)
 			var high: Color = color.darkened(0.21 * (1.0 - next_at)).lightened(0.15 * next_at)
-			var stripe: float = 0.06 + 0.06 * cos(float(j) * TAU / sides * 2.0)
-			var next_stripe: float = 0.06 + 0.06 * cos(float(next) * TAU / sides * 2.0)
-			painted_triangle(a, b, c, PackedVector3Array([n0, n1, n2]),
-					PackedColorArray([low.lightened(stripe), low.lightened(next_stripe), high.lightened(stripe)]), smooth_weight)
-			painted_triangle(b, d, c, PackedVector3Array([n1, n3, n2]),
-					PackedColorArray([low.lightened(next_stripe), high.lightened(next_stripe), high.lightened(stripe)]), smooth_weight)
+			painted_triangle(a, b, c, PackedVector3Array([n0, n1, n2]), PackedColorArray([low, low, high]), smooth_weight)
+			painted_triangle(b, d, c, PackedVector3Array([n1, n3, n2]), PackedColorArray([low, high, high]), smooth_weight)
 	var top: int = rings.size() - 1
 	var outward: Vector3 = centers[top] - centers[top - 1]
 	for k: int in range(sides):

@@ -58,6 +58,12 @@ func advance(deadline: int) -> bool:
 				vertex.y, grid.normals[_cursor].y)
 		colors[_cursor] = Palette.ground(env, grid.tint[_cursor], _amplitude, Palette.Overlay.OFF, grid.normals[_cursor], _art)
 		var trail: float = _field.trail(_origin.x + vertex.x, _origin.y + vertex.z, env.slope, env.desert)
+		var moss: float = smoothstep(0.40, 0.75, env.humidity + (0.5 - grid.tint[_cursor]) * 0.27)
+		moss *= 1.0 - smoothstep(_amplitude * 0.22, _amplitude * 1.10, vertex.y)
+		var earth: float = maxf(trail * 0.96, smoothstep(0.09, 0.28, env.slope + (1.0 - env.humidity) * 0.074))
+		var terrain_color: Color = colors[_cursor]
+		terrain_color.a = float(roundi(moss * 15.0) * 16 + roundi(earth * 15.0)) / 255.0
+		colors[_cursor] = terrain_color
 		var paint: Color = Palette.painted_ground(env, grid.tint[_cursor], _amplitude, grid.normals[_cursor], _art, trail)
 		var rg: int = roundi(paint.r * 255.0) * 256 + roundi(paint.g * 255.0)
 		var bd: int = roundi(paint.b * 255.0) * 256 + roundi(env.desert * 255.0)

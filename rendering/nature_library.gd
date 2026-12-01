@@ -6,6 +6,7 @@ const Builder = preload("res://procedural/geometry/natural_mesh.gd")
 const Models = preload("res://procedural/geometry/vegetation_models.gd")
 const Scatter = preload("res://procedural/biomes/scatter.gd")
 const Rocks = preload("res://procedural/geometry/rock_models.gd")
+const MaterialIds = preload("res://procedural/geometry/procedural_material_generator.gd")
 
 var _meshes: Dictionary[Vector3i, ArrayMesh] = {}
 var _art := Art.new()
@@ -42,10 +43,13 @@ func _generate(kind: int, tier: int, variant: int) -> ArrayMesh:
 		Scatter.Kind.TREE:
 			Models.tree(paint, variant, tier)
 		Scatter.Kind.CACTUS:
+			paint.material_kind = MaterialIds.Kind.CACTUS
 			Models.cactus(paint, variant, tier)
 		Scatter.Kind.SHRUB:
+			paint.material_kind = MaterialIds.Kind.LEAF
 			Models.shrub(paint, variant, tier)
 		Scatter.Kind.DRY:
+			paint.material_kind = MaterialIds.Kind.DRY
 			Models.dry(paint, variant, tier)
 			material = _two_sided
 		Scatter.Kind.GRASS:
@@ -55,5 +59,6 @@ func _generate(kind: int, tier: int, variant: int) -> ArrayMesh:
 			Models.flowers(paint, variant, tier)
 			material = _two_sided
 		Scatter.Kind.FOREST_ROCK, Scatter.Kind.DESERT_ROCK:
+			paint.material_kind = MaterialIds.Kind.ROCK
 			Rocks.outcrop(paint, kind == Scatter.Kind.DESERT_ROCK, variant, tier)
 	return paint.surface(material, _art)

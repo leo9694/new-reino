@@ -2,6 +2,7 @@ extends RefCounted
 
 const Palette = preload("res://rendering/world_palette.gd")
 const Builder = preload("res://procedural/geometry/natural_mesh.gd")
+const MaterialIds = preload("res://procedural/geometry/procedural_material_generator.gd")
 
 const BARK := Palette.BARK
 const CACTUS := Palette.CACTUS
@@ -20,6 +21,7 @@ const LEAVES = Palette.LEAVES
 
 
 static func tree(mesh: Builder, variant: int, tier: int) -> void:
+	mesh.material_kind = MaterialIds.Kind.BARK
 	var form: Vector4 = TREES[variant]
 	var h: float = form.x
 	var crown: float = form.y
@@ -49,6 +51,7 @@ static func tree(mesh: Builder, variant: int, tier: int) -> void:
 	var span: float = crown * (0.72 if mass_count > 2 else 0.79)
 	var main_size := Vector3(span, h * (0.187 if variant == 3 else 0.207), span * 0.92)
 	var lit: Color = LEAVES[variant].lerp(LEAF_LIGHT, 0.71)
+	mesh.material_kind = MaterialIds.Kind.LEAF
 	_crown(mesh, top, main_size, LEAVES[variant], lit, variant * 0.91 + 0.20, tier, true)
 	for i: int in range(1, mass_count):
 		var angle: float = (i - 1) * 2.33 + variant * 0.92
@@ -60,7 +63,9 @@ static func tree(mesh: Builder, variant: int, tier: int) -> void:
 		var branch: Vector3 = join.lerp(lobe, 0.56) - Vector3.UP * h * 0.054 + direction.cross(Vector3.UP) * crown * 0.09
 		var points := PackedVector3Array([join, branch, lobe]) if tier < 2 else PackedVector3Array([join, lobe])
 		var widths := PackedFloat32Array([root * 0.64, root * 0.39, root * 0.10]) if tier < 2 else PackedFloat32Array([root * 0.52, root * 0.11])
+		mesh.material_kind = MaterialIds.Kind.BARK
 		mesh.tube(points, widths, [5, 3, 3][tier], BARK.lightened(0.035), 0.62)
+		mesh.material_kind = MaterialIds.Kind.LEAF
 		var lobe_size := Vector3(crown * (0.61 - 0.046 * i), main_size.y * (0.70 + 0.075 * i), crown * (0.62 - 0.046 * i))
 		var leaf_tint: Color = LEAVES[variant].lerp(LEAF_SHADE if i % 2 else LEAF_LIGHT, 0.21)
 		_crown(mesh, lobe, lobe_size, leaf_tint, lit, angle + i * 0.8, tier, false)
@@ -113,7 +118,7 @@ static func _leaf_face(mesh: Builder, a: Vector3, b: Vector3, c: Vector3, center
 		var sunny: float = smoothstep(-0.13, 0.95, normal.dot(Vector3(-0.48, 0.82, 0.31)))
 		var shaded: Color = mid.lerp(LEAF_SHADE, 0.70)
 		var leaf: Color = shaded.lerp(mid, upper).lerp(lit, sunny * (0.16 + upper * 0.66))
-		colors.append(leaf.lerp(LEAF_LIGHT, smoothstep(0.02, 0.16, mottling) * sunny * upper * 0.23))
+		colors.append(leaf.lerp(LEAF_LIGHT, smoothstep(0.02, 0.16, mottling) * sunny * upper * 0.10))
 	mesh.painted_triangle(a, b, c, normals, colors, 0.81)
 
 
@@ -142,6 +147,7 @@ static func cactus(mesh: Builder, variant: int, tier: int) -> void:
 				sides - 2, skin.lightened(0.06 + 0.03 * i), 0.60, 0.14)
 
 	if tier == 0 and variant == 2:
+		mesh.material_kind = -1
 		_crown(mesh, tips[tips.size() - 1] + Vector3.UP * 0.045, Vector3(0.13, 0.09, 0.13),
 				Color("#d98657"), Color("#f8d77b"), 1.8, 2, false)
 

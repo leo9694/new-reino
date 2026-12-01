@@ -56,6 +56,8 @@ var _dirty: bool = true
 
 func _ready() -> void:
 	_topology = Grid.create_indices(Job.CELLS)
+	if DisplayServer.get_name() != "headless":
+		painter.bank.start()
 	_material = GroundMaterial.create()
 	_line_material = StandardMaterial3D.new()
 	_line_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -101,7 +103,12 @@ func ready_to_walk(local: Vector3) -> bool:
 	return chunk != null and chunk.ground != null
 
 
+func _exit_tree() -> void:
+	painter.bank.close()
+
+
 func stream(local: Vector3, direction: Vector3) -> void:
+	painter.poll_materials()
 	var frame_start: int = Time.get_ticks_usec()
 	_view = local
 	var current: Vector2i = logical_key(local)

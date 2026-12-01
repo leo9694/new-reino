@@ -8,7 +8,8 @@ param(
     [switch]$Sombras,
     [switch]$Pintura,
     [switch]$Paisagem,
-    [switch]$Campos
+    [switch]$Campos,
+    [switch]$Materiais
 )
 
 $ErrorActionPreference = 'Stop'
@@ -27,6 +28,7 @@ if ($Sombras -and -not $Referencia) { $arguments += '--shadow-benchmark' }
 if ($Pintura -and -not $Referencia) { $arguments += '--painter-benchmark' }
 if ($Paisagem -and -not $Referencia) { $arguments += '--landscape' }
 if ($Campos -and -not $Referencia) { $arguments += '--fields' }
+if ($Materiais -and -not $Referencia) { $arguments += '--materials' }
 $process = Start-Process -FilePath $GodotGui -WorkingDirectory $ProjectPath -ArgumentList $arguments -PassThru
 $peakWorkingSet = 0L
 try {
@@ -41,6 +43,8 @@ try {
     }
     if (-not $process.HasExited) {
         Stop-Process -InputObject $process
+        [void]$process.WaitForExit(5000)
+        if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Encoding UTF8 }
         throw 'Benchmark excedeu 110 segundos.'
     }
     $process.WaitForExit()
@@ -49,6 +53,6 @@ try {
     Write-Host ('Pico de RAM residente do processo (MiB): {0:F1}' -f ($peakWorkingSet / 1MB))
     if ($process.ExitCode -ne 0 -or $output -match '(^|\s)(ERROR|SCRIPT ERROR):') { exit 1 }
 } finally {
-    if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log }
+    if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue }
 }
 exit 0

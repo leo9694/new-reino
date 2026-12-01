@@ -16,6 +16,7 @@ const Manager = preload("res://world/chunk_manager.gd")
 const Palette = preload("res://rendering/world_palette.gd")
 const InspectionMap = preload("res://debug/inspection_map.gd")
 const Job = preload("res://world/chunk_job.gd")
+const MaterialGallery = preload("res://debug/material_gallery.gd")
 
 var stream: Manager
 var _options: Options
@@ -75,6 +76,9 @@ func _ready() -> void:
 	_build_art(_tab(tabs, "Arte"))
 	_build_shadows(_tab(tabs, "Sombras"))
 	_build_painter(_tab(tabs, "Pintura"))
+	var gallery := MaterialGallery.new()
+	gallery.painter = stream.painter
+	_tab(tabs, "Materiais").add_child(gallery)
 	_body = base
 	tabs.tab_changed.connect(func(index: int) -> void:
 		if index == 3:

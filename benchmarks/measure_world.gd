@@ -9,6 +9,7 @@ const Scatter = preload("res://procedural/biomes/scatter.gd")
 const ChunkNature = preload("res://rendering/chunk_nature.gd")
 const Job = preload("res://world/chunk_job.gd")
 const Field = preload("res://procedural/terrain/world_field.gd")
+const Painter = preload("res://rendering/painter_renderer.gd")
 
 const NAMES: Array[String] = ["floresta", "deserto", "transicao"]
 var _demo: Demo
@@ -19,6 +20,7 @@ var _shadows: bool
 var _vegetation: bool
 var _landscape: bool
 var _fields: bool
+var _materials: bool
 
 
 func _initialize() -> void:
@@ -35,7 +37,8 @@ func _run() -> void:
 	_art = args.has("--art")
 	_paint = args.has("--painter-benchmark")
 	_fields = args.has("--fields")
-	if _paint or _fields:
+	_materials = args.has("--materials")
+	if _paint or _fields or _materials:
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	_shadows = args.has("--shadow-benchmark")
 	_vegetation = args.has("--vegetation")
@@ -51,6 +54,8 @@ func _run() -> void:
 	_demo.stream.options.height = 720
 	_demo.apply_graphics()
 	_demo.toggle_flight()
+	if _materials and not await _wait_for_materials():
+		return
 	print("GPU: ", RenderingServer.get_video_adapter_name(), " | ", RenderingServer.get_video_adapter_api_version())
 	print("Perfil %s | interno %s | janela %s | raio %d | sombras %s" % [
 		Options.PROFILE_NAMES[profile], root.content_scale_size, root.size,
@@ -107,7 +112,66 @@ func _run() -> void:
 			return
 		if _capture and not await _capture_trail(keys[0]):
 			return
+	if _materials and not await _compare_materials(keys[2], keys[0]):
+		return
 	quit()
+
+
+func _wait_for_materials() -> bool:
+	var deadline: int = Time.get_ticks_msec() + 18000
+	while not _demo.stream.painter.bank.ready:
+		await process_frame
+		if Time.get_ticks_msec() > deadline:
+			printerr("Texturas procedurais excederam 18 segundos.")
+			quit(1)
+			return false
+	print("materiais_bake_ms=%.1f" % _demo.stream.painter.bank.elapsed_ms)
+	return true
+
+
+func _compare_materials(key: Vector2i, forest: Vector2i) -> bool:
+	_demo.travel_to(key, Vector2(32, 32), 4.0)
+	if not await _settle():
+		return false
+	_orient(key, 2)
+	var renderer: Painter = _demo.stream.painter
+	var vsync: DisplayServer.VSyncMode = DisplayServer.window_get_vsync_mode()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	for phase: int in range(5):
+		renderer.library_enabled = phase > 0
+		renderer.refresh_library()
+		renderer.ground.set_shader_parameter(&"blend_world_materials", phase != 1)
+		renderer.ground.set_shader_parameter(&"micro_normals", phase == 0 or phase >= 3)
+		renderer.ground.set_shader_parameter(&"slope_projection", phase == 0 or phase == 4)
+		await create_timer(0.7).timeout
+		await _measure(["material_anterior", "material_dominante", "material_mistura",
+				"material_normal", "material_triplanar"][phase], 3.0)
+	DisplayServer.window_set_vsync_mode(vsync)
+	if _capture:
+		if not await _capture_trail(forest) or not await _capture_material_gallery():
+			return false
+	return true
+
+
+func _capture_material_gallery() -> bool:
+	var sheet := Image.create_empty(576, 576, false, Image.FORMAT_RGB8)
+	for kind: int in range(9):
+		var preview: Image = _demo.stream.painter.bank.preview(kind).get_image()
+		preview.clear_mipmaps()
+		preview.convert(Image.FORMAT_RGB8)
+		preview.resize(192, 192, Image.INTERPOLATE_LANCZOS)
+		@warning_ignore("integer_division")
+		sheet.blit_rect(preview, Rect2i(0, 0, 192, 192), Vector2i(kind % 3, kind / 3) * 192)
+	if sheet.save_png(ProjectSettings.globalize_path("res://docs/screenshots/materiais_amostras.png")) != OK:
+		printerr("Falha ao gravar amostras de materiais.")
+		quit(1)
+		return false
+	var tabs: TabContainer = _demo.laboratory.find_children("*", "TabContainer", true, false).front()
+	_demo.laboratory.toggle_panel()
+	tabs.current_tab = tabs.get_tab_count() - 1
+	await process_frame
+	await RenderingServer.frame_post_draw
+	return await _snapshot("materiais_galeria")
 
 
 func _compare_fields(keys: Array[Vector2i]) -> bool:
@@ -420,10 +484,13 @@ func _capture_trail(forest: Vector2i) -> bool:
 	var camera: Camera3D = _demo.explorer.camera
 	var position: Vector3 = camera.global_position
 	camera.look_at(position + Vector3(view.x * 25.0, -1.8, view.y * 25.0))
-	return await _snapshot("campos_trilha" if _fields else "paisagem_trilha_floresta")
+	var caption: String = "materiais_trilha" if _materials else ("campos_trilha" if _fields else "paisagem_trilha_floresta")
+	return await _snapshot(caption)
 
 
 func _capture_prefix() -> String:
+	if _materials:
+		return "materiais_depois_"
 	if _fields:
 		return "campos_depois_"
 	if _landscape:
@@ -484,7 +551,7 @@ func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, fini
 		if elapsed >= stats_at:
 			stats_at += 0.20
 			ticks += 1
-			if _paint or _fields:
+			if _paint or _fields or _materials:
 				render_cpu += RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid())
 				render_gpu += RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid())
 			if not _demo.stream.ready_to_walk(_demo.explorer.position):
@@ -502,7 +569,7 @@ func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, fini
 		samples[ceili(samples.size() * 0.95) - 1], samples[ceili(samples.size() * 0.99) - 1],
 		worst, total_draws / ticks, total_primitives / ticks, total_render_objects / ticks, float(total_instances) / ticks,
 		peak_retained, peak_pending, missed_ground, ticks, str(climates.keys())])
-	if _paint or _fields:
+	if _paint or _fields or _materials:
 		print("%s viewport_cpu_ms=%.3f viewport_gpu_ms=%.3f" % [label, render_cpu / ticks, render_gpu / ticks])
 	if _vegetation:
 		var visible: Vector2i = _visible_vegetation()

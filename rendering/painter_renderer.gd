@@ -8,6 +8,10 @@ var ground := ShaderMaterial.new()
 var solid := ShaderMaterial.new()
 var foliage := ShaderMaterial.new()
 var grass := ShaderMaterial.new()
+var bank := preload("res://rendering/procedural_material_bank.gd").new()
+var library_enabled: bool = true
+var scales := PackedFloat32Array([1, 1, 1, 1, 1, 1, 1, 1, 1])
+var _profile: Options.Profile = Options.Profile.LIGHT
 
 
 func _init() -> void:
@@ -21,7 +25,40 @@ func _init() -> void:
 	ground.set_shader_parameter(&"brush", GroundMaterial.painter_brush())
 
 
+func poll_materials() -> void:
+	if bank.poll():
+		_bind_library()
+
+
+func _bind_library() -> void:
+	var simple: bool = _profile == Options.Profile.ULTRA
+	for material: ShaderMaterial in [ground, solid, foliage]:
+		material.set_shader_parameter(&"material_colors", bank.small_colors if simple else bank.colors)
+		material.set_shader_parameter(&"material_surfaces", bank.small_surfaces if simple else bank.surfaces)
+	refresh_library()
+
+
+func set_material_scale(kind: int, value: float) -> void:
+	# Four texture repeats fit each chunk. A quarter step keeps edited layers periodic across its edges.
+	scales[kind] = clampf(snappedf(value, 0.25), 0.5, 4.0)
+	refresh_library()
+
+
+func refresh_library() -> void:
+	var enabled: bool = bank.ready and library_enabled
+	for material: ShaderMaterial in [ground, solid, foliage]:
+		material.set_shader_parameter(&"use_material_library", enabled)
+		if bank.ready:
+			material.set_shader_parameter(&"material_scale", scales)
+	ground.set_shader_parameter(&"low_cost_library", _profile == Options.Profile.ULTRA)
+
+
 func apply(look: Look, profile: Options.Profile) -> void:
+	_profile = profile
+	if bank.ready:
+		_bind_library()
+	else:
+		refresh_library()
 	ground.set_shader_parameter(&"detailed_brush", profile != Options.Profile.ULTRA)
 	ground.set_shader_parameter(&"micro_normals", profile != Options.Profile.ULTRA)
 	ground.set_shader_parameter(&"slope_projection", profile != Options.Profile.ULTRA)

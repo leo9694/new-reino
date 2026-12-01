@@ -58,3 +58,8 @@ Mantenha a cor dos sólidos em gradientes por vértice. Use manchas grandes para
 ## Campos instanciados
 
 Organize a grama perto do jogador em manchas com clareiras e trilhas legíveis. A cor do chão sustenta a leitura da vegetação à distância. Em relevo inclinado, use projeção triplanar de perto e mantenha o micro-relevo fosco. [Implementação e medições](CAMPOS_PAINTERLY.md)
+
+
+## Materiais por receita
+
+Use traços e formas de relevo próprios de cada material. Nas encostas próximas, reserve a projeção triplanar para rochas. Mantenha madeira, folhas e areia foscas, com normais moderadas. Confira as receitas em esfera, placa ou cilindro e compare o material no terreno antes de aplicar uma revisão. [Laboratório e benchmark](MATERIAIS_PROCEDURAIS.md)

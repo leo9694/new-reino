@@ -1,0 +1,85 @@
+extends RefCounted
+## CPU-only image generation. The renderer uploads and shares completed tiles.
+
+const Recipes = preload("res://procedural/geometry/material_recipes.gd")
+const Kind = Recipes.Kind
+
+const NAMES: Array[String] = ["Solo com grama", "Solo com musgo", "Terra exposta", "Areia desértica",
+		"Rocha", "Casca de árvore", "Folhagem", "Vegetação seca", "Cacto"]
+const Palette = preload("res://procedural/geometry/material_palette.gd")
+const NoiseFactory = preload("res://procedural/noise/natural_noise.gd")
+
+class Tile:
+	var albedo: Image
+	var surface: Image
+
+
+static func bake_set(size: int = 256) -> Array[Tile]:
+	var result: Array[Tile] = []
+	for id: int in range(NAMES.size()):
+		result.append(bake(id, size))
+	return result
+
+
+static func bake(kind: int, requested_size: int = 256, seed_value: int = 0,
+		detail: float = 1.0, tint: Color = Color.WHITE) -> Tile:
+	var size: int = 512 if requested_size >= 512 else (128 if requested_size <= 128 else 256)
+	var wash: FastNoiseLite = NoiseFactory.create(seed_value + 631 + kind, "manchas", 1.0, 4)
+	var marks: FastNoiseLite = NoiseFactory.create(seed_value + 261 + kind, "pinceladas", 1.0, 3)
+	var cells: FastNoiseLite = NoiseFactory.create(seed_value + 934 + kind, "celulas", 1.0, 1, FastNoiseLite.TYPE_CELLULAR)
+	var ramp := PackedColorArray(Palette.RAMPS[kind])
+	var use_cells: bool = kind not in [Kind.GRASS, Kind.ROCK, Kind.BARK]
+	var mark_phase: float = fposmod(float(seed_value) * 0.6180339 + float(kind), TAU)
+	var bend: float = 0.045 if kind in [Kind.GRASS, Kind.LEAF] else 0.083
+	var color_bytes := PackedByteArray()
+	var height := PackedFloat32Array()
+	var surface_bytes := PackedByteArray()
+	color_bytes.resize(size * size * 3)
+	height.resize(size * size)
+	surface_bytes.resize(color_bytes.size())
+	var detail_scale: Vector2 = [Vector2(24, 14), Vector2(27, 29), Vector2(43, 39),
+			Vector2(34, 37), Vector2(20, 16), Vector2(25, 7), Vector2(18, 20),
+			Vector2(30, 12), Vector2(24, 31)][kind]
+	for y: int in range(size):
+		for x: int in range(size):
+			var uv := Vector2(float(x) / size, float(y) / size)
+			var broad: float = _periodic(wash, uv, Vector2(4.3, 4.3))
+			var warp: float = _periodic(wash, uv + Vector2(0.37, 0.61), Vector2(3.7, 3.7))
+			var p: Vector2 = uv + Vector2(broad, warp) * bend
+			var fine: float = _periodic(marks, p, detail_scale)
+			var cellular: float = _periodic(cells, p, Vector2(19, 18)) if use_cells else 0.0
+			var pigment: Vector2 = Recipes.sample(kind, p, broad, warp, fine, cellular, mark_phase)
+			var shade: float = clampf(lerpf(0.5, pigment.x, detail), 0.0, 1.0)
+			var color: Color = ramp[0].lerp(ramp[1], shade * 2.0) if shade < 0.5 else ramp[1].lerp(ramp[2], shade * 2.0 - 1.0)
+			color *= tint
+			var index: int = y * size + x
+			color_bytes[index * 3] = roundi(color.r * 255.0)
+			color_bytes[index * 3 + 1] = roundi(color.g * 255.0)
+			color_bytes[index * 3 + 2] = roundi(color.b * 255.0)
+			height[index] = clampf(lerpf(0.5, pigment.y, detail), 0.0, 1.0)
+	for y: int in range(size):
+		var north: int = posmod(y - 1, size) * size
+		var south: int = posmod(y + 1, size) * size
+		for x: int in range(size):
+			var index: int = y * size + x
+			var dx: float = height[y * size + posmod(x + 1, size)] - height[y * size + posmod(x - 1, size)]
+			var dy: float = height[south + x] - height[north + x]
+			surface_bytes[index * 3] = roundi(height[index] * 255.0)
+			surface_bytes[index * 3 + 1] = roundi(clampf(0.5 - dx * 1.05, 0.0, 1.0) * 255.0)
+			surface_bytes[index * 3 + 2] = roundi(clampf(0.5 - dy * 1.05, 0.0, 1.0) * 255.0)
+	var tile := Tile.new()
+	tile.albedo = Image.create_from_data(size, size, false, Image.FORMAT_RGB8, color_bytes)
+	tile.surface = Image.create_from_data(size, size, false, Image.FORMAT_RGB8, surface_bytes)
+	tile.albedo.generate_mipmaps()
+	tile.surface.generate_mipmaps()
+	return tile
+
+
+static func _periodic(noise: FastNoiseLite, uv: Vector2, scale: Vector2) -> float:
+	var local := Vector2(fposmod(uv.x, 1.0), fposmod(uv.y, 1.0))
+	var p: Vector2 = local * scale
+	var tx: float = smoothstep(0.0, 1.0, local.x)
+	var ty: float = smoothstep(0.0, 1.0, local.y)
+	var a: float = lerpf(noise.get_noise_2d(p.x, p.y), noise.get_noise_2d(p.x - scale.x, p.y), tx)
+	var b: float = lerpf(noise.get_noise_2d(p.x, p.y - scale.y), noise.get_noise_2d(p.x - scale.x, p.y - scale.y), tx)
+	return lerpf(a, b, ty)

@@ -4,6 +4,20 @@ uniform bool micro_normals = false;
 uniform bool slope_projection = false;
 uniform bool grass_motion = false;
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap;
+uniform sampler2DArray material_colors : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2DArray material_surfaces : repeat_enable, filter_linear_mipmap;
+uniform bool use_material_library = false;
+uniform bool low_cost_library = false;
+uniform bool blend_world_materials = true;
+uniform float material_scale[9];
+
+const float GRASS_SOIL = 0.0;
+const float MOSS_SOIL = 1.0;
+const float EARTH_SOIL = 2.0;
+const float DESERT_SAND = 3.0;
+const float STONE = 4.0;
+const float BARK = 5.0;
+const float LEAVES = 6.0;
 uniform float strength = 0.87;
 uniform float softness = 0.57;
 uniform vec3 warm_tint : source_color = vec3(1.0, 0.95, 0.87);
@@ -13,6 +27,64 @@ varying vec3 pigment;
 varying float wash;
 varying vec3 terrain_coord;
 varying vec3 terrain_normal;
+varying vec2 ground_masks;
+varying float object_kind;
+
+vec3 surface_color(vec2 uv, float layer) {
+	return texture(material_colors, vec3(uv * material_scale[int(layer)], layer)).rgb;
+}
+
+vec2 surface_gradient(vec2 uv, float layer) {
+	return texture(material_surfaces, vec3(uv * material_scale[int(layer)], layer)).gb - vec2(0.5);
+}
+
+vec3 grassland(vec2 uv, float moss, float earth) {
+	vec3 ground = moss > 0.975 ? surface_color(uv, MOSS_SOIL) : surface_color(uv, GRASS_SOIL);
+	if (moss > 0.025 && moss <= 0.975) {
+		ground = mix(ground, surface_color(uv, MOSS_SOIL), moss);
+	}
+	if (earth > 0.025) {
+		ground = mix(ground, surface_color(uv * 2.0 + vec2(0.33, 0.61), EARTH_SOIL), earth);
+	}
+	return ground;
+}
+
+vec3 rock_paint(vec3 position, vec3 axis) {
+	vec3 color = surface_color(position.xz, STONE);
+	if (slope_projection && axis.y < 0.84) {
+		vec3 weight = axis * axis;
+		weight /= dot(weight, vec3(1.0));
+		vec3 mapped = weight.x * surface_color(position.zy, STONE)
+				+ weight.y * color + weight.z * surface_color(position.xy, STONE);
+		color = mix(color, mapped, 1.0 - smoothstep(0.59, 0.84, axis.y));
+	}
+	return color;
+}
+
+vec3 terrain_paint(vec3 position, vec3 axis, vec2 masks, float desert) {
+	float stone = smoothstep(0.16, 0.43, 1.0 - axis.y);
+	if (!blend_world_materials || low_cost_library) {
+		float layer = stone > 0.53 ? STONE : (desert > 0.57 ? DESERT_SAND :
+				(masks.y > 0.56 ? EARTH_SOIL : (masks.x > 0.54 ? MOSS_SOIL : GRASS_SOIL)));
+		return surface_color(position.xz, layer);
+	}
+	vec3 color;
+	if (stone > 0.96) {
+		return rock_paint(position * 2.0, axis);
+	}
+	if (desert > 0.975) {
+		color = surface_color(position.xz, DESERT_SAND);
+	} else {
+		color = grassland(position.xz, masks.x, masks.y);
+		if (desert > 0.025) {
+			color = mix(color, surface_color(position.xz, DESERT_SAND), desert);
+		}
+	}
+	if (stone > 0.025) {
+		color = mix(color, rock_paint(position * 2.0, axis), stone);
+	}
+	return color;
+}
 
 vec4 terrain_detail(vec3 coord, vec3 weights) {
 	vec3 top = texture(brush, coord.xz).rgb;
@@ -33,6 +105,9 @@ vec4 terrain_detail(vec3 coord, vec3 weights) {
 void vertex() {
 	pigment = COLOR.rgb;
 	wash = 0.28;
+	object_kind = UV.x;
+	terrain_coord = VERTEX;
+	terrain_normal = NORMAL;
 	if (grass_motion) {
 		vec3 center = MODEL_MATRIX[3].xyz;
 		float distance_m = length(center.xz - CAMERA_POSITION_WORLD.xz);
@@ -54,6 +129,9 @@ void vertex() {
 		vec2 low = packed - high * 256.0;
 		pigment = mix(pigment, vec3(high.x, low.x, high.y) / 255.0, strength);
 		wash = low.y / 255.0;
+		float masks = floor(COLOR.a * 255.0 + 0.5);
+		float moss = floor(masks / 16.0);
+		ground_masks = vec2(moss, masks - moss * 16.0) / 15.0;
 	}
 	// Bias crevices and downward-facing surfaces without evaluating noise on the GPU.
 	float underside = 1.0 - smoothstep(-0.55, 0.32, NORMAL.y);
@@ -63,7 +141,35 @@ void vertex() {
 
 void fragment() {
 	vec3 paint = pigment;
-	if (detailed_brush && -VERTEX.z < 66.0) {
+	if (use_material_library && terrain_surface && (detailed_brush || low_cost_library) && -VERTEX.z < 77.0) {
+		float falloff = 1.0 - smoothstep(24.0, 77.0, -VERTEX.z);
+		vec3 axis = abs(normalize(terrain_normal));
+		vec3 surface = terrain_paint(terrain_coord, axis, ground_masks, wash);
+		paint = mix(paint, surface, strength * falloff * (low_cost_library ? 0.27 : mix(0.74, 0.67, wash)));
+		if (micro_normals && -VERTEX.z < 48.0) {
+			float layer = wash > 0.57 ? DESERT_SAND : (ground_masks.y > 0.6 ? EARTH_SOIL : (ground_masks.x > 0.55 ? MOSS_SOIL : GRASS_SOIL));
+			vec2 uv = terrain_coord.xz;
+			if (layer == EARTH_SOIL) {
+				uv = uv * 2.0 + vec2(0.33, 0.61);
+			}
+			vec3 gradient = vec3(0.0);
+			if (axis.y < 0.71 && slope_projection) {
+				vec3 p = terrain_coord * 2.0;
+				vec2 side_x = surface_gradient(p.zy, STONE);
+				vec2 side_z = surface_gradient(p.xy, STONE);
+				vec2 top = surface_gradient(p.xz, STONE);
+				vec3 weight = axis * axis;
+				weight /= dot(weight, vec3(1.0));
+				gradient = weight.x * vec3(0.0, side_x.y, side_x.x) + weight.y * vec3(top.x, 0.0, top.y)
+						+ weight.z * vec3(side_z.x, side_z.y, 0.0);
+			} else {
+				vec2 detail = surface_gradient(uv, layer);
+				gradient = vec3(detail.x, 0.0, detail.y);
+			}
+			gradient = mat3(VIEW_MATRIX) * gradient;
+			NORMAL = normalize(NORMAL + (gradient - NORMAL * dot(NORMAL, gradient)) * falloff * 0.29);
+		}
+	} else if (!use_material_library && detailed_brush && -VERTEX.z < 66.0) {
 		float falloff = 1.0 - smoothstep(19.0, 66.0, -VERTEX.z);
 		vec4 sample_data = terrain_detail(terrain_coord, abs(normalize(terrain_normal)));
 		float stroke = (sample_data.r - 0.5) * strength * falloff;
@@ -73,6 +179,23 @@ void fragment() {
 			vec3 gradient = mat3(VIEW_MATRIX) * sample_data.gba;
 			NORMAL = normalize(NORMAL + (gradient - NORMAL * dot(NORMAL, gradient)) * falloff * 0.26);
 		}
+	}
+	if (use_material_library && !terrain_surface && object_kind >= 0.0 && -VERTEX.z < 37.0) {
+		float layer = floor(object_kind + 0.5);
+		vec3 axis = abs(normalize(terrain_normal));
+		vec3 p = terrain_coord * 0.73;
+		vec3 color;
+		if (layer == BARK) {
+			vec2 bark_uv = vec2(atan(p.z, p.x) * 0.15915494, p.y * 0.67);
+			color = surface_color(bark_uv, layer);
+		} else {
+			vec3 top = surface_color(p.xz, layer);
+			vec2 side = mix(p.zy, p.xy + vec2(0.36, 0.0), smoothstep(-0.26, 0.26, axis.z - axis.x));
+			color = mix(surface_color(side, layer), top, smoothstep(0.25, 0.82, axis.y));
+		}
+		float detail_fade = 1.0 - smoothstep(15.0, 37.0, -VERTEX.z);
+		float coverage = layer == LEAVES ? 0.42 : 0.52;
+		paint = mix(paint, color * (0.55 + paint * 0.65), coverage * detail_fade * strength);
 	}
 	if (grass_motion) {
 		vec3 up = VIEW_MATRIX[1].xyz;
