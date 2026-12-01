@@ -25,5 +25,9 @@ func publish(region: Region) -> void:
 		_regions.erase(_lru.pop_front())
 
 
+func regions() -> Array:
+	return _regions.values()
+
+
 func count() -> int:
 	return _regions.size()

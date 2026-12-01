@@ -1,6 +1,8 @@
 extends MeshInstance3D
 ## Visual-only terrain beyond the streamed chunks, sampled from the same world field.
 
+const Hydrology = preload("res://procedural/hydrology/hydrology_manager.gd")
+const Riverbed = preload("res://procedural/hydrology/riverbed_carving.gd")
 const Field = preload("res://procedural/terrain/world_field.gd")
 const Settings = preload("res://core/configuration/terrain_settings.gd")
 const SIZE: int = Settings.CHUNK_SIZE
@@ -26,7 +28,7 @@ func _ready() -> void:
 	material_override = backdrop
 
 
-func update_region(field: Field, center: Vector2i, anchor: Vector2i, radius: int) -> void:
+func update_region(field: Field, center: Vector2i, anchor: Vector2i, radius: int, hydrology: Hydrology = null) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	if field != _requested_field or radius != _requested_radius:
@@ -45,12 +47,24 @@ func update_region(field: Field, center: Vector2i, anchor: Vector2i, radius: int
 		position = Vector3(offset.x, 0.0, offset.y)
 	if _job.is_started() or (mesh != null and _visible_center == center and field == _requested_field and radius == _requested_radius):
 		return
+	var border: Dictionary[Vector2i, Riverbed] = {}
+	if hydrology != null:
+		for offset: int in range(-radius, radius + 1):
+			for side: Vector2i in [Vector2i(offset, -radius), Vector2i(offset, radius),
+					Vector2i(radius, offset), Vector2i(-radius, offset)]:
+				var key: Vector2i = center + side
+				if border.has(key):
+					continue
+				var patch: Riverbed = hydrology.patch_for_chunk(key)
+				if patch == null:
+					return
+				border[key] = patch
 	_requested_radius = radius
 	_requested_field = field
 	_building_center = center
 	_building_radius = radius
 	_building_field = field
-	_job.start(build.bind(field, center, radius))
+	_job.start(build.bind(field, center, radius, border))
 
 
 func _exit_tree() -> void:
@@ -63,7 +77,8 @@ static func distance(a: Vector2i, b: Vector2i) -> int:
 	return maxi(delta.x, delta.y)
 
 
-static func build(field: Field, center: Vector2i, radius: int) -> Array:
+static func build(field: Field, center: Vector2i, radius: int,
+		border: Dictionary[Vector2i, Riverbed] = {}) -> Array:
 	var vertices := PackedVector3Array()
 	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
@@ -88,6 +103,11 @@ static func build(field: Field, center: Vector2i, radius: int) -> Array:
 				var local: Vector2 = _edge_point(side, axis, span)
 				var at: Vector2 = world_center + local
 				var elevation: float = field.height(at.x, at.y)
+				if ring == 0 and not border.is_empty():
+					var inset: Vector2 = at.lerp(world_center, 0.0001)
+					var chunk := Vector2i((inset / SIZE).floor())
+					if border.has(chunk):
+						elevation = border[chunk].carve(at.x, at.y, elevation)
 				var depth: float = local.length()
 				var desert: float = field.climate.desert_weight(at.x, at.y)
 				var sample_step: float = lerpf(7.0, 48.0, smoothstep(280.0, 1500.0, depth))

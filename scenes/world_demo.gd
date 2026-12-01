@@ -91,8 +91,8 @@ func _process(delta: float) -> void:
 	heading.y = 0.0
 	if heading.length_squared() < 0.1 or explorer.flying:
 		heading = -explorer.global_basis.z
-	stream.stream(explorer.position, heading.normalized())
-	_distant_landscape.update_region(stream.field, stream.center, stream.anchor, stream.radius)
+	stream.stream(explorer.position, heading.normalized(), delta)
+	_distant_landscape.update_region(stream.field, stream.center, stream.anchor, stream.radius, stream.hydrology)
 	painted_sky.follow(explorer.camera, delta)
 	if waiting and stream.ready_to_walk(explorer.position):
 		waiting = false

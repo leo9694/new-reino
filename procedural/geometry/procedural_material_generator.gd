@@ -17,6 +17,21 @@ class Tile:
 	var surface: Image
 
 
+static func bake_water_pattern() -> Image:
+	const WATER_SIZE: int = 64
+	var image := Image.create_empty(WATER_SIZE, WATER_SIZE, false, Image.FORMAT_RGB8)
+	var noise: FastNoiseLite = NoiseFactory.create(4221, "aquatic_wash", 1.0, 3)
+	for row: int in range(WATER_SIZE):
+		for col: int in range(WATER_SIZE):
+			var uv := Vector2(float(col), float(row)) / WATER_SIZE
+			var bend: float = _periodic(noise, uv, Vector2(5.0, 5.0))
+			var crest: float = 0.5 + 0.5 * sin(TAU * (uv.y * 7.0 + uv.x * 2.0) + bend * 4.5)
+			var pigment: float = 0.5 + _periodic(noise, uv + Vector2(0.32, 0.56), Vector2(13.0, 8.0)) * 0.8
+			image.set_pixel(col, row, Color(crest, pigment, clampf(bend + 0.5, 0.0, 1.0)))
+	image.generate_mipmaps()
+	return image
+
+
 static func bake_set(size: int = 256) -> Array[Tile]:
 	var result: Array[Tile] = []
 	for id: int in range(NAMES.size()):

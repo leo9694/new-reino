@@ -96,6 +96,17 @@ static func painted_ground(e: Climate.Sample, tint: float, amplitude: float, nor
 	return tone(NEUTRAL.lerp(terrain, look.biome_palette), look)
 
 
+static func wet_bank(pigment: Color, environment: Climate.Sample, water: float) -> Color:
+	if water <= 0.0:
+		return pigment
+	var clay: Color = Color("#595b4b").lerp(Color("#89644e"), environment.desert)
+	var saturated_soil: Color = Color("#627965").lerp(Color("#a37c57"), environment.desert)
+	var mud: Color = saturated_soil.lerp(clay, smoothstep(0.40, 0.84, water))
+	var wet_rock: Color = Color("#536777").lerp(Color("#7d635f"), environment.desert)
+	var bank: Color = mud.lerp(wet_rock, smoothstep(0.28, 0.78, environment.exposure))
+	return pigment.lerp(bank, water * 0.70)
+
+
 static func tone(color: Color, look: Art) -> Color:
 	var lightness: float = color.r * 0.299 + color.g * 0.587 + color.b * 0.114
 	var chroma := Color(lightness, lightness, lightness).lerp(color, look.saturation)

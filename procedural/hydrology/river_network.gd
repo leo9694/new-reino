@@ -2,6 +2,7 @@ extends RefCounted
 
 const Direction = preload("res://procedural/hydrology/flow_direction.gd")
 const Watersheds = preload("res://procedural/hydrology/watershed_generator.gd")
+const Waterfalls = preload("res://procedural/hydrology/waterfall_generator.gd")
 const CHUNK_SIZE: int = 64
 const MIN_DRAINAGE_M2: float = 5504.0
 
@@ -19,12 +20,14 @@ class Reach:
 	var falls: bool
 	var boundary: bool
 
+	func level_at(t: float) -> float:
+		return lerpf(stage_a, stage_b, Waterfalls.interpolation(t) if falls else t)
+
 
 static func form(key: Vector2i, flow: Direction, heights: PackedFloat32Array, accumulation: PackedFloat32Array,
 		discharge: PackedFloat32Array, aridity: PackedFloat32Array, side: int,
 		links: Array[Watersheds.Link], lake_levels: PackedFloat32Array) -> Array[Reach]:
 	var result: Array[Reach] = []
-	var step_m: float = float(Watersheds.REGION_METERS) / side
 	var forced := PackedByteArray()
 	forced.resize(heights.size())
 	var stages := PackedFloat32Array()
@@ -49,14 +52,33 @@ static func form(key: Vector2i, flow: Direction, heights: PackedFloat32Array, ac
 		if lake_levels[cell] > -INF:
 			preferred = lake_levels[cell]
 		stages[cell] = maxf(preferred, floor_level)
+	var preferred_inlet := PackedInt32Array()
+	preferred_inlet.resize(heights.size())
+	preferred_inlet.fill(-1)
+	for cell: int in flow.order:
+		var target: int = flow.downstream[cell]
+		if target >= 0 and (preferred_inlet[target] < 0 or accumulation[cell] > accumulation[preferred_inlet[target]]):
+			preferred_inlet[target] = cell
+	var bends := PackedVector2Array()
+	bends.resize(heights.size())
+	for cell: int in flow.order:
+		var receiver: int = flow.downstream[cell]
+		var center: Vector2 = position(key, cell, side)
+		var previous: int = preferred_inlet[cell]
+		@warning_ignore("integer_division")
+		var row: int = cell / side
+		var column: int = cell % side
+		if previous >= 0 and receiver >= 0 and row > 0 and row < side - 1 and column > 0 and column < side - 1:
+			center = center.lerp((position(key, previous, side) + position(key, receiver, side)) * 0.5, 0.46)
+		bends[cell] = center
 	for cell: int in flow.order:
 		var receiver: int = flow.downstream[cell]
 		if receiver < 0 or (not forced[cell] and accumulation[cell] < MIN_DRAINAGE_M2):
 			continue
 		if lake_levels[cell] > -INF and lake_levels[receiver] > -INF:
 			continue
-		var a: Vector2 = position(key, cell, side)
-		var b: Vector2 = position(key, receiver, side)
+		var a: Vector2 = bends[cell]
+		var b: Vector2 = bends[receiver]
 		var amount: float = discharge[cell]
 		var piece: Reach = _make(a, b, stages[cell], stages[receiver], amount, aridity[cell])
 		# Full catchment approximation can run through a lake or ridge. A capped cut keeps the terrain sane.
@@ -103,5 +125,5 @@ static func _make(a: Vector2, b: Vector2, level_a: float, level_b: float, discha
 	var slope: float = maxf((reach.stage_a - level_b) / a.distance_to(b), 0.0004)
 	var hydraulic_radius: float = reach.width * reach.depth / (reach.width + 2.0 * reach.depth)
 	reach.speed = clampf(pow(hydraulic_radius, 0.6667) * sqrt(slope) / 0.055, 0.16, 5.6)
-	reach.falls = reach.stage_a - level_b > 2.2 and discharge > lerpf(0.11, 0.56, dry)
+	reach.falls = Waterfalls.qualifies(reach.stage_a - level_b, a.distance_to(b), discharge, dry)
 	return reach

@@ -42,7 +42,7 @@ func _init(world_seed: int, tree_scale_variation: float = 0.72, clustering: floa
 
 
 func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: Callable,
-		groups: Dictionary[int, Array], pigment_at: Callable) -> void:
+		groups: Dictionary[int, Array], pigment_at: Callable, moisture_at: Callable = Callable()) -> void:
 	var stride: int = 8 >> band
 	var rng: RandomNumberGenerator = Seed.generator(_seed, CELL_CATEGORIES[band], cell, Seed.STREAM_VERSION)
 	var roll: float = rng.randf()
@@ -57,6 +57,9 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 	var path: float = field.trail(point.x, point.y, climate.slope, climate.desert)
 	if path > 0.72:
 		return
+	var moisture: float = moisture_at.call(local) if moisture_at.is_valid() else 0.0
+	if moisture < 0.0:
+		return
 	var growth: float = climate.growth * lerpf(0.82, 1.12, climate.temperature) * (1.0 - path * 0.69)
 	var grove: float = Math.smooth_range(_groves.get_noise_2d(point.x, point.y), -0.52, 0.32)
 	if band < 2 and _reserved_rock(band, point, roll, desert, growth, grove, climate):
@@ -69,7 +72,9 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 		return
 	var glade: float = Math.smooth_range(_glades.get_noise_2d(point.x, point.y), -0.38, 0.45)
 	var patch: float = lerpf(grove, glade, 0.55)
-	var kind: int = _plant_kind(band, point, roll, desert, growth, patch, climate.slope, climate.humidity, climate.desert)
+	var marsh: float = moisture * (1.0 - climate.desert)
+	var kind: int = _plant_kind(band, point, roll, desert, growth + marsh * 0.21, patch, climate.slope,
+			clampf(climate.humidity + marsh * 0.18, 0.0, 1.0), climate.desert)
 	var version: int = Seed.VEGETATION_VERSION if band == 0 else Seed.UNDERGROWTH_VERSION
 	var category: String = CELL_CATEGORIES[band]
 	if kind < 0:

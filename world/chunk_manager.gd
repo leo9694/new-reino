@@ -1,5 +1,8 @@
 extends Node3D
 
+const Hydrology = preload("res://procedural/hydrology/hydrology_manager.gd")
+const WaterMaterial = preload("res://rendering/water_material.gd")
+const Riverbed = preload("res://procedural/hydrology/riverbed_carving.gd")
 const Painter = preload("res://rendering/painter_renderer.gd")
 const Look = preload("res://core/configuration/painter_settings.gd")
 const Shadows = preload("res://rendering/world_shadows.gd")
@@ -19,6 +22,7 @@ const COLLISION_RADIUS: int = 1
 const MAX_RADIUS: int = 4
 
 var field: Field
+var hydrology := Hydrology.new()
 var anchor := Vector2i.ZERO
 var center := Vector2i.ZERO
 var chunks: Dictionary[Vector2i, Chunk] = {}
@@ -48,6 +52,10 @@ var _flora: Scatter
 var _heading := Vector2i.ZERO
 var _topology: PackedInt32Array
 var _material: StandardMaterial3D
+var _water_material: ShaderMaterial
+var _water_look := Vector2(-1.0, -1.0)
+var _lake_clock: float = -1.0
+var _water_flags := Vector3i(-1, -1, -1)
 var _job: Job
 var _job_key: Vector2i
 var _amplitude: float
@@ -59,6 +67,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		painter.bank.start()
 	_material = GroundMaterial.create()
+	_water_material = WaterMaterial.create()
 	_line_material = StandardMaterial3D.new()
 	_line_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_line_material.albedo_color = Color("#fff290")
@@ -72,6 +81,7 @@ func configure(settings: Settings) -> void:
 	queue.clear()
 	_job = null
 	field = Field.new(settings)
+	hydrology.configure(settings)
 	_nature.configure_art(art)
 	_flora = Scatter.new(settings.world_seed, settings.tree_scale_variation, settings.plant_clustering)
 	_amplitude = settings.amplitude
@@ -93,6 +103,7 @@ func origin_of(key: Vector2i) -> Vector2:
 
 func set_anchor(next: Vector2i) -> void:
 	anchor = next
+	_water_material.set_shader_parameter(&"world_offset", Vector2(anchor) * Job.SIZE)
 	_visuals_dirty = true
 	for key: Vector2i in chunks:
 		_place(chunks[key], key)
@@ -105,9 +116,12 @@ func ready_to_walk(local: Vector3) -> bool:
 
 func _exit_tree() -> void:
 	painter.bank.close()
+	hydrology.close()
 
 
-func stream(local: Vector3, direction: Vector3) -> void:
+func stream(local: Vector3, direction: Vector3, delta: float = 0.0) -> void:
+	hydrology.update(delta)
+	_sync_water_material()
 	painter.poll_materials()
 	var frame_start: int = Time.get_ticks_usec()
 	_view = local
@@ -169,13 +183,20 @@ func _build_slice() -> void:
 	if _job == null:
 		if queue.is_empty():
 			return
-		_job_key = queue.pop_front()
-		_job = Job.new(field, _job_key, _topology, _amplitude, _flora, art)
+		_job_key = queue[0]
+		var patch: Riverbed = hydrology.patch_for_chunk(_job_key)
+		if patch == null:
+			return
+		queue.pop_front()
+		var water: Riverbed = patch if patch.has_water(_job_key) else null
+		_job = Job.new(field, _job_key, _topology, _amplitude, _flora, art, water)
 	var finished: bool = _job.advance(started + BUDGET_USEC)
 	if finished:
 		var chunk := Chunk.new()
 		_place(chunk, _job_key)
-		chunk.publish(_job, painter.ground if look.enabled else _material, shadow_renderer.contacts)
+		chunk.publish(_job, painter.ground if look.enabled else _material, shadow_renderer.contacts, _water_material)
+		if chunk.water != null:
+			chunk.water.visible = hydrology.visible
 		chunk.show_edge(edges, _line_material)
 		chunk.apply_shadows(options, _chunk_gap(chunk))
 		chunk.set_collision(distance(_job_key, center) <= COLLISION_RADIUS)
@@ -189,6 +210,27 @@ func _build_slice() -> void:
 		build_total_ms += last_build_ms
 		completed += 1
 		_job = null
+
+
+func _sync_water_material() -> void:
+	if _lake_clock != hydrology.simulated_s:
+		_lake_clock = hydrology.simulated_s
+		for chunk: Chunk in chunks.values():
+			chunk.update_lakes()
+	var weather := Vector2(hydrology.weather(), hydrology.evaporation)
+	if weather != _water_look:
+		_water_look = weather
+		_water_material.set_shader_parameter(&"weather", weather.x)
+		_water_material.set_shader_parameter(&"losses", weather.y)
+	var flags := Vector3i(int(hydrology.visible), int(hydrology.falls_visible), int(not hydrology.compare_material))
+	if flags != _water_flags:
+		_water_flags = flags
+		for chunk: Chunk in chunks.values():
+			if chunk.water != null:
+				chunk.water.visible = hydrology.visible
+		_water_material.set_shader_parameter(&"show_water", hydrology.visible)
+		_water_material.set_shader_parameter(&"show_falls", hydrology.falls_visible)
+		_water_material.set_shader_parameter(&"painted", not hydrology.compare_material)
 
 
 func _place(chunk: Chunk, key: Vector2i) -> void:

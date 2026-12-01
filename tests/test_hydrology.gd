@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Riverbed = preload("res://procedural/hydrology/riverbed_carving.gd")
 const Region = preload("res://procedural/hydrology/hydro_region.gd")
 const Rivers = preload("res://procedural/hydrology/river_network.gd")
 const Watersheds = preload("res://procedural/hydrology/watershed_generator.gd")
@@ -33,7 +34,9 @@ func _initialize() -> void:
 			check(region.heights[cell] <= region.flow.routed[cell] and region.discharge[cell] >= 0.0, "relevo original e vazão")
 			seen[cell] = 1
 		for reach: Rivers.Reach in region.reaches:
-			check(reach.stage_a >= reach.stage_b and reach.a != reach.b and reach.depth > 0.0, "geometria hidrológica")
+			check(reach.stage_a >= reach.level_at(0.25) and reach.level_at(0.25) >= reach.level_at(0.75)
+					and reach.level_at(0.75) >= reach.stage_b and reach.a != reach.b and reach.depth > 0.0,
+					"geometria e quedas não sobem")
 		total += region.reaches.size()
 		for link: Watersheds.Link in region.links:
 			if link.source != key:
@@ -50,6 +53,7 @@ func _initialize() -> void:
 	_check_depression()
 	_check_balance()
 	_check_cache()
+	_check_carving()
 	print("Hidrologia: %d seeds, %d falhas." % [seeds.size(), failures])
 	quit(1 if failures > 0 else 0)
 
@@ -77,6 +81,10 @@ func _check_depression() -> void:
 	if lakes.size() == 1:
 		check(lakes[0].level == 5.0 and lakes[0].area_m2 == 36.0 and lakes[0].capacity_m3 == 144.0,
 				"nível no vertedouro, área e capacidade coerentes")
+		lakes[0].volume_m3 = lakes[0].capacity_m3
+		check(lakes[0].level_drop() == 0.0, "lago cheio chega ao vertedouro")
+		lakes[0].volume_m3 *= 0.25
+		check(is_equal_approx(lakes[0].level_drop(), 2.0), "nível varia com o volume")
 
 
 func _check_balance() -> void:
@@ -86,6 +94,28 @@ func _check_balance() -> void:
 	check(rain.volume == 20.0 and rain.overflow == 1.0, "reabastecimento com transbordamento")
 	check(is_equal_approx(rain.volume, (rain.inflow - rain.evaporation - rain.infiltration - rain.overflow) * 10.0),
 			"balanço conserva a água")
+	check(not Balance.channel_wet(0.025, 0.95, 0.1, 2.3)
+			and Balance.channel_wet(0.025, 0.95, 2.7, 0.72), "leito seco volta a correr depois da chuva")
+
+
+func _check_carving() -> void:
+	var reach := Rivers.Reach.new()
+	reach.a = Vector2(59, 33)
+	reach.b = Vector2(69, 37)
+	reach.width = 4.0
+	reach.depth = 0.8
+	reach.stage_a = 7.0
+	reach.stage_b = 6.0
+	var region := Region.new()
+	region.by_chunk[Vector2i.ZERO] = [reach]
+	region.by_chunk[Vector2i.RIGHT] = [reach]
+	var first := Riverbed.new()
+	var second := Riverbed.new()
+	first.add(region, Vector2i.ZERO)
+	second.add(region, Vector2i.RIGHT)
+	check(first.carve(64.0, 35.0, 9.0) < 7.0 and first.carve(64.0, 35.0, 9.0) == second.carve(64.0, 35.0, 9.0),
+			"leito seco contínuo na costura do chunk")
+	check(first.carve(64.0, 53.0, 9.0) == 9.0, "escavação limitada às margens")
 
 
 func _check_cache() -> void:

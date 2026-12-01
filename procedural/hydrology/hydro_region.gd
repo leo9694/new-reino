@@ -16,6 +16,8 @@ var generation_ms: float
 var heights := PackedFloat32Array()
 var aridity := PackedFloat32Array()
 var lake_levels := PackedFloat32Array()
+var lake_ids := PackedInt32Array()
+var lake_order: Array[int] = []
 var accumulation := PackedFloat32Array()
 var discharge := PackedFloat32Array()
 var flow := Direction.new()
@@ -51,6 +53,8 @@ func _build(field: Field, outlet: Watersheds.Link) -> void:
 	aridity.resize(count)
 	lake_levels.resize(count)
 	lake_levels.fill(-INF)
+	lake_ids.resize(count)
+	lake_ids.fill(-1)
 	runoff.resize(count)
 	area.resize(count)
 	area.fill(step_m * step_m)
@@ -76,16 +80,35 @@ func _build(field: Field, outlet: Watersheds.Link) -> void:
 	accumulation = Accumulation.accumulate(flow.order, flow.downstream, area, no_loss)
 	discharge = Accumulation.accumulate(flow.order, flow.downstream, runoff, retained)
 	lakes = Depressions.find(heights, flow, side, step_m, aridity)
-	for lake: Depressions.Lake in lakes:
-		if lake.aridity > 0.82 and discharge[lake.spill] < 0.075:
-			continue
+	if outlet == null:
+		var closed: Depressions.Lake = Depressions.terminal(heights, side, step_m, lowest, aridity)
+		if closed != null:
+			lakes.append(closed)
+	for id: int in range(lakes.size()):
+		var lake: Depressions.Lake = lakes[id]
+		lake_order.append(id)
+		lake.volume_m3 = lake.capacity_m3 * lerpf(0.93, 0.22, lake.aridity)
 		for cell: int in lake.cells:
+			lake_ids[cell] = id
 			lake_levels[cell] = lake.level - 0.18
 			var point: Vector2 = Rivers.position(key, cell, side)
 			var chunk := Vector2i((point / Rivers.CHUNK_SIZE).floor())
 			if not lake_by_chunk.has(chunk):
 				lake_by_chunk[chunk] = []
 			lake_by_chunk[chunk].append(cell)
+	var order_index := PackedInt32Array()
+	order_index.resize(heights.size())
+	for i: int in range(flow.order.size()):
+		order_index[flow.order[i]] = i
+	lake_order.sort_custom(func(a: int, b: int) -> bool: return order_index[lakes[a].spill] > order_index[lakes[b].spill])
+	for id: int in lake_order:
+		var outlet_cell: int = flow.downstream[lakes[id].spill]
+		while outlet_cell >= 0:
+			var other: int = lake_ids[outlet_cell]
+			if other >= 0 and other != id:
+				lakes[id].downstream_lake = other
+				break
+			outlet_cell = flow.downstream[outlet_cell]
 	reaches = Rivers.form(key, flow, heights, accumulation, discharge, aridity, side, links, lake_levels)
 	for reach: Rivers.Reach in reaches:
 		var first := Vector2i(((reach.a.min(reach.b) - Vector2.ONE * 17.0) / Rivers.CHUNK_SIZE).floor())

@@ -1,5 +1,6 @@
 extends Node3D
 
+const Depressions = preload("res://procedural/hydrology/depression_lakes.gd")
 const Options = preload("res://core/configuration/visual_settings.gd")
 const Nature = preload("res://rendering/chunk_nature.gd")
 const Library = preload("res://rendering/nature_library.gd")
@@ -9,13 +10,15 @@ var nature := Nature.new()
 var groups: Dictionary[int, Array]
 var pending: Array[int]
 var terrain: MeshInstance3D
+var water: MeshInstance3D
+var _water_lakes: Array[Depressions.Lake] = []
 var contacts: MeshInstance3D
 var heights: PackedFloat32Array
 var ground: StaticBody3D
 var _edge: MeshInstance3D
 
 
-func publish(job: Job, material: Material, contact_material: Material) -> void:
+func publish(job: Job, material: Material, contact_material: Material, water_material: Material = null) -> void:
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = job.grid.vertices
@@ -34,6 +37,16 @@ func publish(job: Job, material: Material, contact_material: Material) -> void:
 	terrain.material_override = material
 	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(terrain)
+	if job.water_mesh != null and water_material != null:
+		var surface: ArrayMesh = job.water_mesh.mesh()
+		if surface != null:
+			water = MeshInstance3D.new()
+			water.mesh = surface
+			water.material_override = water_material
+			water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(water)
+			_water_lakes.assign(job.water_mesh.lakes)
+			update_lakes()
 	var patch: ArrayMesh = job.contacts.build()
 	if patch != null:
 		contacts = MeshInstance3D.new()
@@ -41,6 +54,21 @@ func publish(job: Job, material: Material, contact_material: Material) -> void:
 		contacts.material_override = contact_material
 		contacts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(contacts)
+
+
+func update_lakes() -> void:
+	if water == null or _water_lakes.is_empty():
+		return
+	var slots: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
+	for i: int in range(_water_lakes.size()):
+		@warning_ignore("integer_division")
+		var lane: int = i / 4
+		var values: Vector4 = slots[lane]
+		values[i % 4] = _water_lakes[i].level_drop()
+		slots[lane] = values
+	water.set_instance_shader_parameter(&"lake_drop_a", slots[0])
+	water.set_instance_shader_parameter(&"lake_drop_b", slots[1])
+	water.set_instance_shader_parameter(&"lake_drop_c", slots[2])
 
 
 func apply_shadows(options: Options, gap: float) -> void:

@@ -16,12 +16,14 @@ var _cells: int
 var _step: float
 var _row: int = 0
 var _local_vertices: bool
+var _carve: Callable
 
 
-func _init(field: Field, origin: Vector2, cells: int, step: float, topology: PackedInt32Array, local_vertices: bool = false) -> void:
+func _init(field: Field, origin: Vector2, cells: int, step: float, topology: PackedInt32Array, local_vertices: bool = false, carve: Callable = Callable()) -> void:
 	_field = field
 	_origin = origin
 	_local_vertices = local_vertices
+	_carve = carve
 	_cells = cells
 	_step = step
 	indices = topology
@@ -69,7 +71,8 @@ func _sample_row(row: int, stride: int) -> void:
 	var z: float = _origin.y + (row - 1) * _step
 	for column: int in range(stride):
 		var x: float = _origin.x + (column - 1) * _step
-		_samples[row * stride + column] = _field.height(x, z)
+		var elevation: float = _field.height(x, z)
+		_samples[row * stride + column] = _carve.call(x, z, elevation) if _carve.is_valid() else elevation
 
 
 func _build_row(row: int, stride: int) -> void:

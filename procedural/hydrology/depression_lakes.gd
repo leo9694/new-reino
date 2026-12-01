@@ -14,6 +14,48 @@ class Lake:
 	var area_m2: float
 	var capacity_m3: float
 	var aridity: float
+	var volume_m3: float
+	var inflow_m3s: float
+	var evaporation_m3s: float
+	var infiltration_m3s: float
+	var overflow_m3s: float
+	var downstream_lake: int = -1
+
+	func level_drop() -> float:
+		var fraction: float = clampf(volume_m3 / maxf(capacity_m3, 0.001), 0.0, 1.0)
+		return (level - bottom) * (1.0 - sqrt(fraction))
+
+
+static func terminal(heights: PackedFloat32Array, side: int, step_m: float, center: int,
+		aridity: PackedFloat32Array) -> Lake:
+	var lake := Lake.new()
+	lake.bottom = heights[center]
+	lake.level = lake.bottom + 1.65
+	lake.spill = center
+	lake.cells.append(center)
+	var seen := PackedByteArray()
+	seen.resize(heights.size())
+	seen[center] = 1
+	var cursor: int = 0
+	var dry: float
+	while cursor < lake.cells.size():
+		var cell: int = lake.cells[cursor]
+		@warning_ignore("integer_division")
+		var point := Vector2i(cell % side, cell / side)
+		if point.x == 0 or point.y == 0 or point.x == side - 1 or point.y == side - 1 or cursor > MAX_CELLS:
+			return null
+		lake.capacity_m3 += (lake.level - heights[cell]) * step_m * step_m
+		dry += aridity[cell]
+		for neighbor: int in Direction._neighbors(cell, side):
+			if not seen[neighbor] and heights[neighbor] < lake.level:
+				lake.cells.append(neighbor)
+				seen[neighbor] = 1
+		cursor += 1
+	if lake.cells.size() < MIN_CELLS:
+		return null
+	lake.area_m2 = step_m * step_m * lake.cells.size()
+	lake.aridity = dry / lake.cells.size()
+	return lake
 
 
 static func find(heights: PackedFloat32Array, flow: Direction, side: int, step_m: float,

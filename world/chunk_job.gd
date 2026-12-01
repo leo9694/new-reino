@@ -1,6 +1,8 @@
 extends RefCounted
 
 const ContactPatch = preload("res://procedural/geometry/contact_patch.gd")
+const WaterMesh = preload("res://procedural/hydrology/water_mesh_generator.gd")
+const Riverbed = preload("res://procedural/hydrology/riverbed_carving.gd")
 const Art = preload("res://core/configuration/art_settings.gd")
 const GroundMaterial = preload("res://rendering/ground_material.gd")
 const Settings = preload("res://core/configuration/terrain_settings.gd")
@@ -14,6 +16,8 @@ const CELLS: int = 32
 const STEP: float = 2.0
 
 var grid: Grid
+var riverbed: Riverbed
+var water_mesh: WaterMesh
 var colors := PackedColorArray()
 var paint_uv := PackedVector2Array()
 var uv := PackedVector2Array()
@@ -35,14 +39,16 @@ var _cursor: int
 var _art: Art
 
 
-func _init(field: Field, key: Vector2i, topology: PackedInt32Array, amplitude: float, flora: Scatter = null, art: Art = null) -> void:
+func _init(field: Field, key: Vector2i, topology: PackedInt32Array, amplitude: float, flora: Scatter = null, art: Art = null, water: Riverbed = null) -> void:
 	_field = field
 	_key = key
 	_flora = flora
 	_art = art
 	_amplitude = amplitude
 	_origin = Vector2(key) * SIZE
-	grid = Grid.new(field, _origin, CELLS, STEP, topology, true)
+	riverbed = water
+	var carve: Callable = riverbed.carve if riverbed != null else Callable()
+	grid = Grid.new(field, _origin, CELLS, STEP, topology, true, carve)
 	colors.resize(grid.vertices.size())
 	paint_uv.resize(colors.size())
 	uv.resize(grid.vertices.size())
@@ -51,6 +57,11 @@ func _init(field: Field, key: Vector2i, topology: PackedInt32Array, amplitude: f
 func advance(deadline: int) -> bool:
 	if not grid.advance(maxi(0, deadline - Time.get_ticks_usec())):
 		return false
+	if riverbed != null:
+		if water_mesh == null:
+			water_mesh = WaterMesh.new(grid, riverbed, _origin, CELLS)
+		if not water_mesh.advance(deadline):
+			return false
 	while _cursor < colors.size() and Time.get_ticks_usec() < deadline:
 		var vertex: Vector3 = grid.vertices[_cursor]
 		uv[_cursor] = Vector2(vertex.x, vertex.z) / GroundMaterial.UV_REPEAT_METERS
@@ -66,6 +77,8 @@ func advance(deadline: int) -> bool:
 		terrain_color.a = float(roundi(moss * 7.0) * 32 + roundi(earth * 7.0) * 4 + roundi(substrate * 3.0)) / 255.0
 		colors[_cursor] = terrain_color
 		var paint: Color = Palette.painted_ground(env, grid.tint[_cursor], _amplitude, grid.normals[_cursor], _art, trail)
+		if water_mesh != null:
+			paint = Palette.wet_bank(paint, env, water_mesh.wet_ground[_cursor])
 		var rg: int = roundi(paint.r * 255.0) * 256 + roundi(paint.g * 255.0)
 		var bd: int = roundi(paint.b * 255.0) * 256 + roundi(env.desert * 255.0)
 		paint_uv[_cursor] = Vector2(float(rg), float(bd)) / 65535.0
@@ -107,7 +120,8 @@ func _distribute(deadline: int) -> bool:
 		var width: int = SIZE >> (3 - _band)
 		@warning_ignore("integer_division")
 		var cell := Vector2i(_candidate % width, _candidate / width)
-		_flora.candidate(_key * width + cell, _band, _key, _field, surface_at, groups, _paint_at)
+		var moisture: Callable = _water_at if water_mesh != null else Callable()
+		_flora.candidate(_key * width + cell, _band, _key, _field, surface_at, groups, _paint_at, moisture)
 		_candidate += 1
 		if _candidate == width * width:
 			_candidate = 0
@@ -131,6 +145,12 @@ func surface_at(point: Vector2) -> Vector2:
 
 func _vertex_surface(index: int) -> Vector2:
 	return Vector2(grid.vertices[index].y, grid.normals[index].y)
+
+
+func _water_at(point: Vector2) -> float:
+	var nearest: Vector2i = Vector2i((point / STEP).round()).clamp(Vector2i.ZERO, Vector2i(CELLS, CELLS))
+	var sample: int = nearest.y * (CELLS + 1) + nearest.x
+	return -1.0 if water_mesh.flooded[sample] else water_mesh.wet_ground[sample]
 
 
 func _paint_at(point: Vector2) -> Color:
