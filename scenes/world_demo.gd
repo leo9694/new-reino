@@ -10,6 +10,7 @@ const Manager = preload("res://world/chunk_manager.gd")
 const Job = preload("res://world/chunk_job.gd")
 const Laboratory = preload("res://debug/world_laboratory.gd")
 const Climate = preload("res://procedural/biomes/climate.gd")
+const DistantLandscape = preload("res://rendering/distant_landscape.gd")
 
 const REBASE_METERS: float = 1024.0
 
@@ -19,11 +20,13 @@ const REBASE_METERS: float = 1024.0
 var settings := Settings.new()
 var laboratory: Laboratory
 var waiting: bool = true
+var _distant_landscape := DistantLandscape.new()
 
 
 func _ready() -> void:
 	Explorer.register_controls()
 	Style.atmosphere($Environment.environment, $Sun)
+	add_child(_distant_landscape)
 	laboratory = Laboratory.new()
 	laboratory.stream = stream
 	add_child(laboratory)
@@ -86,6 +89,7 @@ func _process(_delta: float) -> void:
 	if heading.length_squared() < 0.1 or explorer.flying:
 		heading = -explorer.global_basis.z
 	stream.stream(explorer.position, heading.normalized())
+	_distant_landscape.update_region(stream.field, stream.center, stream.anchor, stream.radius)
 	if waiting and stream.ready_to_walk(explorer.position):
 		waiting = false
 		explorer.set_physics_process(true)
@@ -163,8 +167,7 @@ func apply_graphics(use_current_resolution: bool = false) -> void:
 	stream.graphics_changed()
 	var sun: DirectionalLight3D = $Sun
 	_update_atmosphere()
-	var distance_m: float = float(stream.radius * Job.SIZE)
-	explorer.camera.far = distance_m * 1.7 + 40.0
+	explorer.camera.far = DistantLandscape.FAR_PLANE
 	stream.shadow_renderer.apply_sun(sun, stream.options)
 	if DisplayServer.get_name() != "headless":
 		var window: Window = get_window()

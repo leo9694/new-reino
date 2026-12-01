@@ -87,13 +87,13 @@ static func _crown(mesh: Builder, center: Vector3, size: Vector3, mid: Color, li
 		var ring := PackedVector3Array()
 		for side: int in range(sides):
 			var angle: float = TAU * side / sides + phase * 0.35 + (row % 2) * 0.19
-			var wave: float = 1.0 + 0.13 * sin(3.0 * angle + phase + row * 0.31) + 0.047 * cos(5.0 * angle - phase)
+			var wave: float = 1.0 + 0.105 * sin(3.0 * angle + phase + row * 0.31) + 0.032 * cos(5.0 * angle - phase)
 			ring.append(center + Vector3((cos(angle) * shoulder * wave + rise * 0.15) * size.x,
 					(rise + 0.078 * cos(3.0 * angle + phase) * shoulder) * size.y,
 					(sin(angle) * shoulder * wave + rise * 0.08) * size.z))
 		rings.append(ring)
 	var cap: Vector3 = center + Vector3(size.x * 0.16, size.y, size.z * 0.09)
-	var base: Vector3 = center + Vector3(-size.x * 0.06, -size.y, 0)
+	var base: Vector3 = center + Vector3(-size.x * 0.06, -size.y * 0.94, 0)
 	for side: int in range(sides):
 		var next: int = (side + 1) % sides
 		_leaf_face(mesh, cap, rings[0][side], rings[0][next], center, size, mid, lit, phase)

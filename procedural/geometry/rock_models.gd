@@ -21,52 +21,59 @@ static func outcrop(mesh: Builder, desert: bool, variant: int, tier: int) -> voi
 
 
 static func _slab(mesh: Builder, origin: Vector3, size: Vector3, drift: Vector2, desert: bool, tier: int) -> void:
-	var rows: int = 3 if tier == 2 else 4
+	var levels: Array[float] = [-0.24, 0.04, 0.27, 0.62, 0.82, 0.92]
+	var widths: Array[float] = [0.83, 0.97, 1.06, 0.87, 0.67, 0.40]
+	if tier > 0:
+		levels.assign([-0.24, 0.20, 0.66, 0.91] if tier == 1 else [-0.24, 0.37, 0.86])
+		widths.assign([0.83, 1.06, 0.84, 0.43] if tier == 1 else [0.88, 0.99, 0.52])
 	var rings: Array[PackedVector3Array] = []
-	for row: int in range(rows):
-		var level: float = ([-0.24, 0.49, 0.91] if rows == 3 else [-0.24, 0.18, 0.64, 0.91])[row]
-		var width: float = ([0.91, 0.91, 0.45] if rows == 3 else [0.91, 1.04, 0.84, 0.45])[row]
-		if desert and row == rows - 1:
-			width *= 1.38
-		var ring := PackedVector3Array()
+	for row: int in range(levels.size()):
+		var level: float = levels[row]
+		var width: float = widths[row]
+		if desert and row == levels.size() - 1:
+			width *= 1.25
+		var raw := PackedVector3Array()
 		for i: int in range(FACES.size()):
 			var corner: Vector2 = FACES[i]
-			var offset: float = sin(i * 2.4 + row * 0.93) * 0.084 * float(row > 0)
-			var point: Vector2 = corner * (width + offset) + drift * level
-			var fracture: float = (corner.x * 0.17 + corner.y * 0.07) * float(row > 0)
-			ring.append(origin + Vector3(point.x * size.x, (level + fracture) * size.y, point.y * size.z))
+			var outline: float = sin(i * 2.4 + level * 3.1) * 0.064
+			var point: Vector2 = corner * (width + outline) + drift * level
+			var tilt: float = (corner.x * 0.13 + corner.y * 0.045) * smoothstep(-0.24, 0.7, level)
+			raw.append(origin + Vector3(point.x * size.x, (level + tilt) * size.y, point.y * size.z))
+		var ring := PackedVector3Array()
+		for i: int in range(raw.size()):
+			var next: Vector3 = raw[(i + 1) % raw.size()]
+			ring.append(raw[i].lerp(next, 0.24))
+			if tier < 2:
+				ring.append(raw[i].lerp(next, 0.76))
 		rings.append(ring)
-	for row: int in range(rows - 1):
-		for i: int in range(FACES.size()):
-			var j: int = (i + 1) % FACES.size()
+	var top: PackedVector3Array = rings.back()
+	var cap: Vector3 = origin + Vector3(drift.x * size.x * 0.96, size.y * 0.98, drift.y * size.z * 0.96)
+	for i: int in range(top.size()):
+		var j: int = (i + 1) % top.size()
+		for row: int in range(rings.size() - 1):
 			var a: Vector3 = rings[row][i]
 			var b: Vector3 = rings[row][j]
 			var c: Vector3 = rings[row + 1][i]
 			var d: Vector3 = rings[row + 1][j]
-			var outward: Vector2 = FACES[i] + FACES[j]
-			_facet(mesh, a, b, c, Vector3(outward.x, 0.0, outward.y), i, origin, size, desert)
-			_facet(mesh, b, d, c, Vector3(outward.x, 0.0, outward.y), i, origin, size, desert)
-	var top: PackedVector3Array = rings.back()
-	for i: int in range(1, top.size() - 1):
-		_facet(mesh, top[0], top[i], top[i + 1], Vector3.UP, 0, origin, size, desert)
+			_surface(mesh, a, b, c, origin, size, drift, desert)
+			_surface(mesh, b, d, c, origin, size, drift, desert)
+		_surface(mesh, cap, top[i], top[j], origin, size, drift, desert)
 
 
-static func _facet(mesh: Builder, a: Vector3, b: Vector3, c: Vector3, out: Vector3,
-		side: int, origin: Vector3, size: Vector3, desert: bool) -> void:
-	var face: Vector3 = (c - a).cross(b - a).normalized()
-	if face.dot(out) < 0.0:
-		face = -face
-	var lit: float = clampf(out.normalized().dot(Vector3(-0.58, 0.69, 0.41)) * 0.62 + 0.42, 0.0, 1.0)
-	var shadow := Color("#526781") if not desert else Color("#886976")
-	var sunlit := Color("#b9c8bc") if not desert else Color("#e3aa79")
-	var seam := Color("#546956") if not desert else Color("#a47862")
-	var deposit := Color("#8e9f69") if not desert else Color("#d0a177")
-	var pigment: Color = shadow.lerp(sunlit, lit).lightened(float(side % 3) * 0.028)
+static func _surface(mesh: Builder, a: Vector3, b: Vector3, c: Vector3, origin: Vector3,
+		size: Vector3, drift: Vector2, desert: bool) -> void:
+	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	var shade := Color("#526781") if not desert else Color("#886976")
+	var sunlit := Color("#b9c8bc") if not desert else Color("#e3aa79")
+	var deposit := Color("#8e9f69") if not desert else Color("#d0a177")
 	for point: Vector3 in [a, b, c]:
 		var local: Vector3 = (point - origin) / size
-		var band: float = smoothstep(0.02, 0.73, local.y + local.x * 0.12)
-		var mottling: float = sin(local.x * 4.6 + local.z * 3.4 + local.y * 4.4) * 0.11 + 0.35
-		var weathered: Color = pigment.lerp(seam, (1.0 - band) * 0.42)
-		colors.append(weathered.lerp(deposit, mottling * maxf(0.0, face.y) * band))
-	mesh.painted_triangle(a, b, c, PackedVector3Array([face, face, face]), colors, 0.0)
+		var side := Vector2(local.x, local.z) - drift * local.y
+		var crown: float = smoothstep(0.35, 0.97, local.y)
+		var normal := Vector3(side.x, crown * 0.95 - 0.13, side.y).normalized()
+		normals.append(normal)
+		var light: float = clampf(0.43 + normal.dot(Vector3(-0.58, 0.69, 0.41)) * 0.51, 0.0, 1.0)
+		var patina: float = 0.18 + sin(local.x * 4.6 + local.z * 3.4 + local.y * 4.4) * 0.12
+		colors.append(shade.lerp(sunlit, light).lerp(deposit, patina * crown))
+	mesh.painted_triangle(a, b, c, normals, colors, 0.79)
