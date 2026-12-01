@@ -6,6 +6,10 @@ const Climate = preload("res://procedural/biomes/climate.gd")
 const Settings = preload("res://core/configuration/terrain_settings.gd")
 const Options = preload("res://core/configuration/visual_settings.gd")
 const Scatter = preload("res://procedural/biomes/scatter.gd")
+const Depressions = preload("res://procedural/hydrology/depression_lakes.gd")
+const HydroRegion = preload("res://procedural/hydrology/hydro_region.gd")
+const Watersheds = preload("res://procedural/hydrology/watershed_generator.gd")
+const Rivers = preload("res://procedural/hydrology/river_network.gd")
 const ChunkNature = preload("res://rendering/chunk_nature.gd")
 const Job = preload("res://world/chunk_job.gd")
 const Field = preload("res://procedural/terrain/world_field.gd")
@@ -23,6 +27,7 @@ var _fields: bool
 var _materials: bool
 var _sky: bool
 var _biome_detail: bool
+var _hydrology: bool
 
 
 func _initialize() -> void:
@@ -42,7 +47,8 @@ func _run() -> void:
 	_materials = args.has("--materials")
 	_sky = args.has("--sky")
 	_biome_detail = args.has("--biome-detail")
-	if _paint or _fields or _materials:
+	_hydrology = args.has("--hydrology")
+	if _paint or _fields or _materials or _hydrology:
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	_shadows = args.has("--shadow-benchmark")
 	_vegetation = args.has("--vegetation")
@@ -128,6 +134,8 @@ func _run() -> void:
 	if _materials and not await _compare_materials(keys[2], keys[0]):
 		return
 	if _sky and _capture and not await _capture_cloud_motion(keys[0]):
+		return
+	if _hydrology and not await _measure_water(keys[0]):
 		return
 	quit()
 
@@ -391,7 +399,7 @@ func _compare_layers(keys: Array[Vector2i]) -> bool:
 
 
 func _settle() -> bool:
-	var limit_ms: int = 24000 if _materials or _sky or _biome_detail else 14000
+	var limit_ms: int = 24000 if _materials or _sky or _biome_detail or _hydrology else 14000
 	var deadline: int = Time.get_ticks_msec() + limit_ms
 	while _demo.waiting or _demo.stream.busy():
 		await process_frame
@@ -521,7 +529,88 @@ func _capture_cloud_motion(key: Vector2i) -> bool:
 	return true
 
 
+func _measure_water(forest: Vector2i) -> bool:
+	var home: Vector2 = (Vector2(forest) + Vector2(0.5, 0.5)) * Job.SIZE
+	var key: Vector2i = Watersheds.key_at(home)
+	var region: HydroRegion = _demo.stream.hydrology.request(key)
+	var deadline: int = Time.get_ticks_msec() + 15000
+	while region == null and Time.get_ticks_msec() < deadline:
+		await process_frame
+		region = _demo.stream.hydrology.request(key)
+	if region == null:
+		printerr("Região hidrográfica indisponível.")
+		quit(1)
+		return false
+	var chosen: Rivers.Reach
+	var fall: Rivers.Reach
+	var best: float = INF
+	var fall_distance: float = INF
+	var falls: int = 0
+	for reach: Rivers.Reach in region.reaches:
+		if reach.discharge < 0.024:
+			continue
+		var distance: float = reach.a.distance_squared_to(home)
+		if reach.stage_a - reach.stage_b < 1.4 and distance < best:
+			best = distance
+			chosen = reach
+		if reach.falls:
+			falls += 1
+			if distance < fall_distance:
+				fall_distance = distance
+				fall = reach
+	var clock: float = _demo.stream.hydrology.clock_scale
+	_demo.stream.hydrology.clock_scale = 2400.0
+	await create_timer(0.52).timeout
+	_demo.stream.hydrology.clock_scale = clock
+	print("hidrologia grade=%d² geração_ms=%.2f trechos=%d lagos=%d quedas=%d cache=%d sim_us=%.2f" % [
+			region.side, region.generation_ms, region.reaches.size(), region.lakes.size(), falls,
+			_demo.stream.hydrology.cache.count(), _demo.stream.hydrology.last_sim_usec])
+	if chosen != null:
+		if not await _water_view(chosen, "rio"):
+			return false
+		_demo.stream.hydrology.visible = false
+		await _measure("agua_oculta", 4.0)
+		_demo.stream.hydrology.visible = true
+	if fall != null and not await _water_view(fall, "cachoeira"):
+		return false
+	var lake: Depressions.Lake
+	var distance: float = INF
+	for candidate: Depressions.Lake in region.lakes:
+		var point: Vector2 = Rivers.position(region.key, candidate.spill, region.side)
+		if candidate.volume_m3 > 0.22 * candidate.capacity_m3 and point.distance_squared_to(home) - candidate.area_m2 < distance:
+			lake = candidate
+			distance = point.distance_squared_to(home) - candidate.area_m2
+	if lake != null:
+		var aim: Vector2 = Rivers.position(region.key, lake.cells[lake.cells.size() >> 1], region.side)
+		if not await _feature_view(aim, aim + Vector2(18.0, 13.0), lake.level, "lago"):
+			return false
+	return true
+
+
+func _water_view(reach: Rivers.Reach, caption: String) -> bool:
+	var middle: Vector2 = reach.a.lerp(reach.b, 0.56)
+	var downstream: Vector2 = (reach.b - reach.a).normalized()
+	var eye: Vector2 = middle + downstream.orthogonal() * maxf(reach.width * 1.48, 10.0) + downstream * 4.0
+	return await _feature_view(middle, eye, reach.level_at(0.56), caption)
+
+
+func _feature_view(aim: Vector2, eye: Vector2, height: float, caption: String) -> bool:
+	var key := Vector2i((eye / Job.SIZE).floor())
+	_demo.travel_to(key, eye - Vector2(key) * Job.SIZE, 6.0)
+	if not await _settle():
+		return false
+	var relative: Vector2 = aim - Vector2(_demo.stream.anchor) * Job.SIZE
+	_demo.explorer.camera.look_at(Vector3(relative.x, height, relative.y))
+	await create_timer(0.35).timeout
+	if _capture and not await _snapshot("hidrologia_" + caption):
+		return false
+	await _measure(caption, 4.0)
+	return true
+
+
 func _capture_prefix() -> String:
+	if _hydrology:
+		return "hidrologia_"
 	if _biome_detail:
 		return "biomas_"
 	if _sky:
@@ -588,7 +677,7 @@ func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, fini
 		if elapsed >= stats_at:
 			stats_at += 0.20
 			ticks += 1
-			if _paint or _fields or _materials:
+			if _paint or _fields or _materials or _hydrology:
 				render_cpu += RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid())
 				render_gpu += RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid())
 			if not _demo.stream.ready_to_walk(_demo.explorer.position):
@@ -606,7 +695,7 @@ func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, fini
 		samples[ceili(samples.size() * 0.95) - 1], samples[ceili(samples.size() * 0.99) - 1],
 		worst, total_draws / ticks, total_primitives / ticks, total_render_objects / ticks, float(total_instances) / ticks,
 		peak_retained, peak_pending, missed_ground, ticks, str(climates.keys())])
-	if _paint or _fields or _materials:
+	if _paint or _fields or _materials or _hydrology:
 		print("%s viewport_cpu_ms=%.3f viewport_gpu_ms=%.3f" % [label, render_cpu / ticks, render_gpu / ticks])
 	if _vegetation:
 		var visible: Vector2i = _visible_vegetation()

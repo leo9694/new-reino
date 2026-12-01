@@ -5,3 +5,47 @@ O núcleo consulta a superfície original em regiões de 1.024 m. A grade padrã
 Cada região pode drenar para um vizinho cardinal de menor altitude média. Um portal é escolhido de forma determinística ao longo da aresta e sua cota, largura e vazão nominal são compartilhadas pelas duas regiões. Quando duas saídas consecutivas subiriam, a primeira conexão é descartada e a região torna-se terminal. As demais arestas são fechadas. Isso limita o cálculo ao entorno, com vazão de contorno aproximada, e evita depender da ordem de carregamento. O cache publicado na thread principal retém até 12 regiões e um trabalhador gera uma por vez.
 
 Células afundadas com nível de enchimento aproximadamente igual formam depressões locais. A soma das profundidades fornece a capacidade no vertedouro. Depressões extensas, de borda ou com pouca alimentação no deserto permanecem fora da representação gráfica inicial. A grade representa bacias e portais em resolução regional, com a direção de fluxo separada das malhas dos chunks.
+
+## Terreno e água
+
+Os canais começam quando a área de contribuição passa de 5.504 m². O peso da chuva diminui no deserto, e o escoamento acumulado perde uma fração maior por célula. A largura e a profundidade crescem com a vazão nominal. A velocidade usa uma aproximação de Manning com seção retangular. As cotas de entrada e saída são ordenadas no sentido da corrente e os pontos interiores se aproximam da média dos vizinhos para suavizar as curvas.
+
+O leito é escavado antes da geração da malha final e da colisão. O corte arredonda o talude e tem limite de oito metros. As bordas dos chunks e o primeiro anel do horizonte usam a mesma amostragem do canal. A malha de água é cortada contra a grade de terreno, usa superfície horizontal nas áreas de lago e mantém a geometria pronta para reativar leitos secos. Os detalhes da água diminuem com a distância.
+
+Chuva, infiltração e evaporação são expressas em m³/s, área em m², volume em m³ e tempo em segundos simulados. Os lagos têm um balanço próprio, com transbordamento transferido às bacias seguintes quando a conexão está presente no grafo local. A simulação avança em passos de 900 s simulados por padrão. Uma aproximação de volume versus cota move a superfície de cada lago usando parâmetros por instância, sem reconstruir a malha. [Parâmetros por instância na Godot 4.7](https://docs.godotengine.org/en/4.7/tutorials/shaders/shader_reference/shading_language.html)
+
+O gerador de materiais produz um mapa periódico de 64 × 64 em memória. O shader opaco mistura água rasa, profunda, fluvial, lacustre e espuma. As pinceladas seguem a direção local da corrente, e os trechos íngremes usam animação vertical. Os pigmentos da margem variam entre solo úmido, lama, areia molhada e rocha molhada. A vegetação da floresta se concentra um pouco mais nas margens e evita os leitos classificados como inundados.
+
+## Laboratório
+
+Abra **F1 → Hidrologia** para ver a grade de acumulação ou direção D8, inspecionar vazão e profundidade e verificar o volume dos lagos. O painel ajusta chuva, evaporação e velocidade do tempo, inclui atalhos para estiagem e chuva, pausa a simulação e compara os materiais da água. Os botões de localização procuram o tipo escolhido na região atual e nas quatro vizinhas cardinais. O localizador posiciona a câmera em voo junto ao alvo.
+
+## Limites
+
+A rede de borda compartilha vazões nominais. O balanço dinâmico dos lagos usa o grafo de cada região em cache. Quando uma região sai do cache, uma visita posterior recria o relevo, a rede e o volume inicial procedurais. As conexões de depressões são simplificadas e a vazão dinâmica dos rios é modulada pelo clima, sem integração hidráulica bidirecional entre regiões. Trechos que exigiriam mais de oito metros de corte ficam secos para evitar abrir gargantas artificiais. As quedas são rampas íngremes com espuma procedural. A água termina no limite de renderização dos chunks ativos e o terreno distante permanece visível além deles.
+
+## Capturas
+
+- [Rio na transição](screenshots/hidrologia_rio.png)
+- [Lago da floresta](screenshots/hidrologia_lago.png)
+- [Cachoeira](screenshots/hidrologia_cachoeira.png)
+- [Floresta](screenshots/hidrologia_floresta.png) · [deserto](screenshots/hidrologia_deserto.png) · [transição](screenshots/hidrologia_transicao.png)
+
+## Desempenho
+
+Medição em 01/12/2026 com Godot 4.7.2 Standard, Compatibility, Intel UHD e driver OpenGL 3.3 32.0.101.7088. Perfil Leve a 1280 × 720, raio dois, sombras ativas e seed 28491. A base é a revisão dos biomas `24d832b`, medida com o mesmo trajeto no comparativo de detalhe. Reproduza a revisão com `./Medir.ps1 -Perfil Leve -Hidrologia -Capturar`.
+
+| Cena | FPS médio antes → depois | Quadro médio (ms) | p95 (ms) | p99 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Floresta | 120,06 → 120,08 | 8,33 → 8,33 | 8,80 → 9,15 | 9,00 → 9,61 |
+| Deserto | 120,11 → 120,07 | 8,33 → 8,33 | 8,85 → 8,96 | 9,21 → 9,63 |
+| Transição | 120,12 → 120,00 | 8,33 → 8,33 | 8,80 → 9,28 | 9,10 → 9,77 |
+| Travessia de 128 m | 119,01 → 119,62 | 8,40 → 8,36 | 9,13 → 9,16 | 12,95 → 10,70 |
+
+As 76 amostras da travessia mantiveram colisão. O pico de RAM residente foi de 370,4 para 398,9 MiB. A região de referência levou 393,83 ms em segundo plano e produziu 878 trechos, 20 bacias lacustres e quatro quedas. O passo hídrico medido com quatro regiões em cache levou 414 µs.
+
+Na vista de rio, a água levou o total de 96 a 105 chamadas e acrescentou 2.535 primitivas. A CPU de renderização medida passou de 1,050 para 1,156 ms. A variação da GPU de 4,761 para 4,745 ms ficou dentro da dispersão das amostras. Lago e cachoeira renderizaram a 120,19 e 119,98 FPS médios no perfil Leve, respectivamente.
+
+A suíte `./Testar.ps1 -Grafico` passou em 45,67 s. Os testes incluem cinco seeds, depressão sintética com vertedouro, níveis monotônicos, continuidade nos portais, reativação de um leito seco, conservação do balanço, limite do cache, costura da colisão e publicação da água no jogo.
+
+A repetição com `./Medir.ps1 -Perfil Ultra -Hidrologia` usou 720p, raio um e sombras direcionais desativadas. Foram 120,01 FPS médios na travessia com p99 de 9,65 ms, 120,24 FPS na cachoeira e 120,22 FPS no lago. O pico residente foi de 376,2 MiB e o passo hídrico medido levou 488 µs com quatro regiões.
