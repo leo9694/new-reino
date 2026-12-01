@@ -129,7 +129,18 @@ func _run() -> void:
 			"comparação restaura a pintura e reutiliza a malha")
 	check(_demo.explorer.camera.global_transform == position_before and _demo.stream.options.dynamic_shadows(),
 			"comparação preserva câmera e sombras")
-	tabs.current_tab = 8
+	_demo.laboratory.hide_panel()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var materials_key := InputEventKey.new()
+	materials_key.keycode = KEY_F3
+	materials_key.pressed = true
+	Input.parse_input_event(materials_key)
+	await process_frame
+	check(tabs.is_visible_in_tree() and tabs.current_tab == 8 and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE,
+			"F3 abre a galeria e libera o mouse")
+	tabs.current_tab = 1
+	_press("Materiais (F3)")
+	check(tabs.current_tab == 8, "botão abre a galeria sem rolar as abas")
 	var library_ready: bool = _demo.stream.painter.bank.ready
 	check(library_ready and _demo.stream.painter.bank.colors.get_layers() == 9, "galeria com nove materiais")
 	if library_ready:

@@ -57,6 +57,8 @@ var _map_modes: OptionButton
 var _map: InspectionMap
 var _player: Vector2
 var _settings: Settings
+var _tabs: TabContainer
+var _materials_tab: int
 
 
 func _ready() -> void:
@@ -64,10 +66,18 @@ func _ready() -> void:
 	_options = stream.options
 	_panel.custom_minimum_size.x = 432.0
 	var base: VBoxContainer = _body
+	_shortcut_help = "F1 Laboratório   F2 Câmera livre   F3 Materiais   Esc Libera mouse"
 	var tabs := TabContainer.new()
+	_tabs = tabs
 	tabs.custom_minimum_size = Vector2(396, 457)
 	_panel.remove_child(base)
-	_panel.add_child(tabs)
+	var layout := VBoxContainer.new()
+	_panel.add_child(layout)
+	var materials_button := Button.new()
+	materials_button.text = "Materiais (F3)"
+	materials_button.pressed.connect(open_materials)
+	layout.add_child(materials_button)
+	layout.add_child(tabs)
 	_build_world(_tab(tabs, "Mundo"), base)
 	_build_graphics(_tab(tabs, "Gráficos"))
 	_build_data(_tab(tabs, "Dados"))
@@ -78,12 +88,19 @@ func _ready() -> void:
 	_build_painter(_tab(tabs, "Pintura"))
 	var gallery := MaterialGallery.new()
 	gallery.painter = stream.painter
+	_materials_tab = tabs.get_tab_count()
 	_tab(tabs, "Materiais").add_child(gallery)
 	_body = base
 	tabs.tab_changed.connect(func(index: int) -> void:
 		if index == 3:
 			_refresh_map())
 	_sync_graphics()
+
+
+func open_materials() -> void:
+	_tabs.current_tab = _materials_tab
+	_panel.show()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _tab(tabs: TabContainer, title: String) -> VBoxContainer:

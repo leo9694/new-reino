@@ -16,6 +16,7 @@ var _frequency: SpinBox
 var _octaves: SpinBox
 var _next_update: int = 0
 var _generating: bool = true
+var _shortcut_help: String = "F1 Laboratório   F2 Câmera livre   Esc Libera mouse"
 
 
 func _ready() -> void:
@@ -121,7 +122,7 @@ func update_metrics(world_seed: int, version: int, generation_ms: float, triangl
 	_next_update = now + 200
 	var fps: int = Engine.get_frames_per_second()
 	var mode: String = "Câmera livre" if flying else "A pé"
-	_hud.text = "Seed %d  •  %d FPS  •  %s\nF1 Laboratório   F2 Câmera livre   Esc Libera mouse" % [world_seed, fps, mode]
+	_hud.text = "Seed %d  •  %d FPS  •  %s\n%s" % [world_seed, fps, mode, _shortcut_help]
 	if _generating:
 		_hud.text += "\nGerando terreno…"
 	var memory: float = Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0

@@ -13,6 +13,7 @@ Abra **Iniciar.cmd** com dois cliques. Em outro computador, execute `tools\Prepa
 | Esc e clique na cena | Liberar e recapturar o mouse |
 | F1 | Abrir ou fechar o laboratório |
 | F2 | Alternar a câmera livre |
+| F3 | Abrir diretamente a galeria de materiais |
 | Espaço e Ctrl em voo | Subir e descer |
 
 No laboratório, **Mundo** altera seed e geração, **Gráficos** troca perfis e detalhes, **Dados** exibe métricas e localiza biomas, e **Mapa** amostra as máscaras ambientais. Em **Vegetação**, controle densidades, LOD e composição. Em **Arte**, ajuste paleta, luz e profundidade atmosférica. Em **Sombras**, controle a projeção solar, o contato e a comparação entre os modos. Em **Pintura**, alterne entre Painterly e Original na mesma câmera e ajuste as cores da luz e da sombra. Para testar os dois biomas na mesma seed, abra **F1 → Dados** e escolha **Floresta**, **Deserto** ou **Transição**. Ao regenerar, o explorador retorna a um ponto de floresta determinado pela seed.

@@ -112,6 +112,9 @@ func _input(event: InputEvent) -> void:
 			KEY_F2:
 				toggle_flight()
 				get_viewport().set_input_as_handled()
+			KEY_F3:
+				laboratory.open_materials()
+				get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
