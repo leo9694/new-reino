@@ -114,12 +114,27 @@ func _run() -> void:
 		check(not sun.shadow_enabled and not _demo.stream.options.visible_contacts(), "comparação desliga as camadas")
 		comparison.button_pressed = false
 		check(sun.shadow_enabled and _demo.stream.options.visible_contacts(), "comparação restaura as camadas")
+	tabs.current_tab = 7
+	var paint_button: CheckBox = tabs.get_tab_control(7).find_children("*", "CheckBox", true, false).front()
+	var painter_chunk: Vector2i = _demo.stream.center
+	var original_mesh: Mesh = _demo.stream.chunks[painter_chunk].terrain.mesh
+	var position_before: Transform3D = _demo.explorer.camera.global_transform
+	paint_button.button_pressed = false
+	check(_demo.stream.chunks[painter_chunk].terrain.material_override is StandardMaterial3D,
+			"comparação seleciona o material original")
+	paint_button.button_pressed = true
+	check(_demo.stream.chunks[painter_chunk].terrain.material_override is ShaderMaterial
+			and _demo.stream.chunks[painter_chunk].terrain.mesh == original_mesh,
+			"comparação restaura a pintura e reutiliza a malha")
+	check(_demo.explorer.camera.global_transform == position_before and _demo.stream.options.dynamic_shadows(),
+			"comparação preserva câmera e sombras")
 	tabs.current_tab = 1
 	var profile: OptionButton = _demo.laboratory.find_children("*", "OptionButton", true, false).front()
 	profile.select(Options.Profile.ULTRA)
 	profile.item_selected.emit(Options.Profile.ULTRA)
 	await process_frame
 	check(_demo.stream.radius == 1 and _demo.stream.options.profile == Options.Profile.ULTRA, "troca de perfil")
+	check(not _demo.stream.painter.ground.get_shader_parameter(&"detailed_brush"), "Ultra Leve evita amostrar o grão")
 	profile.select(Options.Profile.BALANCED)
 	profile.item_selected.emit(Options.Profile.BALANCED)
 	var resolution: OptionButton = _demo.laboratory.find_children("*", "OptionButton", true, false)[1]

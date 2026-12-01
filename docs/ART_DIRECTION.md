@@ -28,3 +28,15 @@ Em **F1 → Arte**, ajuste saturação, contraste, temperatura solar, névoa, va
 
 
 A revisão de sombras acrescenta projeção solar de curto alcance e contato no chão. [Sistema de sombras](SOMBRAS.md)
+
+## Marco A — Painterly Fantasy
+
+A [referência visual](reference/painterly-fantasy.png) orienta o contraste entre prados luminosos, sombras frias, rocha azulada e planos que clareiam ao longe. Na floresta, o verde amarelado aparece nas áreas mais abertas e o verde frio nas áreas úmidas e sombreadas. No deserto, areia ocre clara e argila quente deixam o contraste frio concentrado nas faces que recebem menos sol. A transição mistura os pigmentos pelo peso climático contínuo.
+
+A [paleta do mundo](../rendering/world_palette.gd) aplica essas escolhas por posição global, altitude, umidade, inclinação e orientação da encosta. O terreno armazena o pigmento em UV2 e o shader decodifica a cor por vértice antes da interpolação. A pincelada direcionada usa uma textura procedural de 64 × 64 compartilhada. O perfil Ultra Leve dispensa essa amostra, mantendo a paleta e as rampas de luz.
+
+O [shader compartilhado](../rendering/painterly.gdshaderinc) usa uma rampa de luz suavizada, realces quentes e sombras frias. A atenuação da luz direcional preserva a sombra projetada. Solo, objetos sólidos e folhagem reutilizam materiais com o mesmo sombreamento. Céu e névoa nativos dão profundidade.
+
+Em **F1 → Pintura**, alterne **Painterly ativo** para comparar os acabamentos com a mesma câmera, seed e geometria. Ajuste a força, a suavidade da luz e as cores do sol e da sombra. O Marco A muda a aparência dos materiais. [Capturas dos dois biomas em cinco seeds](screenshots/painterly_seeds.png) · [Comparativo de desempenho e imagens antes e depois](PAINTERLY_PERFORMANCE.md)
+
+A fantasia estilizada painterly orienta os próximos biomas. Cor, forma, material e composição devem resultar de regras procedurais. Use floresta baixa e deserto como referência de qualidade e meça o custo de cada novo recurso na Intel UHD.

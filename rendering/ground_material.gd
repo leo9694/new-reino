@@ -32,3 +32,23 @@ static func _grain_texture() -> ImageTexture:
 			image.set_pixel(x, y, Color(shade, shade, shade))
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
+
+
+static func painter_brush() -> ImageTexture:
+	var image := Image.create_empty(GRAIN_SIZE, GRAIN_SIZE, false, Image.FORMAT_R8)
+	var wash: FastNoiseLite = NoiseFactory.create(711, "pincel", 0.31, 2)
+	for y: int in range(GRAIN_SIZE):
+		for x: int in range(GRAIN_SIZE):
+			var a: float = float(x) / GRAIN_SIZE
+			var b: float = float(y) / GRAIN_SIZE
+			var u: float = x + y * 0.20
+			var v: float = y * 0.27
+			var top: float = lerpf(wash.get_noise_2d(u, v), wash.get_noise_2d(u - GRAIN_SIZE, v), a)
+			var lower_u: float = u - GRAIN_SIZE * 0.20
+			var lower_v: float = v - GRAIN_SIZE * 0.27
+			var bottom: float = lerpf(wash.get_noise_2d(lower_u, lower_v),
+					wash.get_noise_2d(lower_u - GRAIN_SIZE, lower_v), a)
+			var stroke: float = 0.5 + lerpf(top, bottom, b) * 0.59
+			image.set_pixel(x, y, Color(clampf(stroke, 0.0, 1.0), 0.0, 0.0))
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)

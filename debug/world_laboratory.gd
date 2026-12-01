@@ -1,6 +1,8 @@
 extends "res://debug/laboratory.gd"
 
 signal graphics_requested
+signal painter_requested
+const PainterLook = preload("res://core/configuration/painter_settings.gd")
 signal art_requested(look: Art)
 signal depth_requested(enabled: bool)
 signal composition_requested(scale_variation: float, clustering: float)
@@ -34,6 +36,11 @@ var _rocks: SpinBox
 var _radius: SpinBox
 var _near: SpinBox
 var _far: SpinBox
+var _paint_enabled: CheckBox
+var _paint_strength: SpinBox
+var _paint_softness: SpinBox
+var _paint_warm: ColorPickerButton
+var _paint_cool: ColorPickerButton
 var _shadows: CheckBox
 var _contact_shadows: CheckBox
 var _compare_shadows: CheckBox
@@ -67,6 +74,7 @@ func _ready() -> void:
 	_build_vegetation(_tab(tabs, "Vegetação"))
 	_build_art(_tab(tabs, "Arte"))
 	_build_shadows(_tab(tabs, "Sombras"))
+	_build_painter(_tab(tabs, "Pintura"))
 	_body = base
 	tabs.tab_changed.connect(func(index: int) -> void:
 		if index == 3:
@@ -117,6 +125,58 @@ func _build_graphics(content: VBoxContainer) -> void:
 	_plants = _check("Vegetação", flags)
 	_plants.toggled.connect(func(_enabled: bool) -> void: _apply_graphics())
 	_button("Aplicar ajustes gráficos", _apply_graphics)
+
+
+func _build_painter(content: VBoxContainer) -> void:
+	_body = content
+	_paint_enabled = _check("Painterly ativo", content)
+	_paint_strength = _field("Intensidade da pintura", 0.0, 1.0, 0.01)
+	_paint_softness = _field("Suavidade das rampas", 0.0, 1.0, 0.01)
+	_paint_warm = _paint_color("Tinta da luz")
+	_paint_cool = _paint_color("Tinta da sombra")
+	_sync_painter()
+	_paint_enabled.toggled.connect(func(enabled: bool) -> void:
+		stream.look.enabled = enabled
+		painter_requested.emit())
+	for picker: ColorPickerButton in [_paint_warm, _paint_cool]:
+		picker.color_changed.connect(func(_color: Color) -> void: _apply_painter())
+	_button("Aplicar pintura", _apply_painter)
+	_button("Restaurar pintura", func() -> void:
+		stream.look = PainterLook.new()
+		_sync_painter()
+		painter_requested.emit())
+
+
+func _paint_color(title: String) -> ColorPickerButton:
+	var row := HBoxContainer.new()
+	var label := Label.new()
+	label.text = title
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var button := ColorPickerButton.new()
+	button.custom_minimum_size.x = 145
+	button.edit_alpha = false
+	row.add_child(label)
+	row.add_child(button)
+	_body.add_child(row)
+	return button
+
+
+func _sync_painter() -> void:
+	_paint_enabled.set_pressed_no_signal(stream.look.enabled)
+	_paint_strength.value = stream.look.strength
+	_paint_softness.value = stream.look.softness
+	_paint_warm.color = stream.look.sun_tint
+	_paint_cool.color = stream.look.shadow_tint
+
+
+func _apply_painter() -> void:
+	_paint_strength.apply()
+	_paint_softness.apply()
+	stream.look.strength = _paint_strength.value
+	stream.look.softness = _paint_softness.value
+	stream.look.sun_tint = _paint_warm.color
+	stream.look.shadow_tint = _paint_cool.color
+	painter_requested.emit()
 
 
 func _build_shadows(content: VBoxContainer) -> void:

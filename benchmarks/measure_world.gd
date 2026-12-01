@@ -3,6 +3,7 @@ extends SceneTree
 const Demo = preload("res://scenes/world_demo.gd")
 const SCENE = preload("res://scenes/world_demo.tscn")
 const Climate = preload("res://procedural/biomes/climate.gd")
+const Settings = preload("res://core/configuration/terrain_settings.gd")
 const Options = preload("res://core/configuration/visual_settings.gd")
 const Scatter = preload("res://procedural/biomes/scatter.gd")
 const ChunkNature = preload("res://rendering/chunk_nature.gd")
@@ -12,6 +13,7 @@ const NAMES: Array[String] = ["floresta", "deserto", "transicao"]
 var _demo: Demo
 var _capture: bool
 var _art: bool
+var _paint: bool
 var _shadows: bool
 var _vegetation: bool
 
@@ -28,6 +30,9 @@ func _run() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	_capture = args.has("--capture")
 	_art = args.has("--art")
+	_paint = args.has("--painter-benchmark")
+	if _paint:
+		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	_shadows = args.has("--shadow-benchmark")
 	_vegetation = args.has("--vegetation")
 	var profile: Options.Profile = Options.Profile.LIGHT
@@ -60,7 +65,7 @@ func _run() -> void:
 		await create_timer(0.8).timeout
 		print("%s chunk=%s peso_deserto=%.3f" % [NAMES[i], keys[i],
 			climate.desert_weight(_demo.global_flat().x, _demo.global_flat().y)])
-		if _capture and not await _snapshot(("sombras_" if _shadows else ("arte_" if _art else ("vegetacao_" if _vegetation else ""))) + NAMES[i]):
+		if _capture and not await _snapshot(("painterly_depois_" if _paint else ("sombras_" if _shadows else ("arte_" if _art else ("vegetacao_" if _vegetation else "")))) + NAMES[i]):
 			return
 		await _measure(NAMES[i], 4.0)
 		if _capture and _vegetation and i < 2:
@@ -78,6 +83,11 @@ func _run() -> void:
 	print("geracao chunks=%d media_ms=%.3f maior_fatia_ms=%.3f maior_tick_stream_ms=%.3f retidos_final=%d" % [
 		_demo.stream.completed, _demo.stream.build_total_ms / maxi(_demo.stream.completed, 1),
 		_demo.stream.max_slice_ms, _demo.stream.max_stream_ms, _demo.stream.chunks.size()])
+	if _paint:
+		if not await _compare_painter(keys):
+			return
+		if _capture and not await _painter_gallery():
+			return
 	if _shadows and not await _compare_shadows(keys):
 		return
 	if _art and not await _compare_art(keys):
@@ -142,7 +152,62 @@ func _denser_grove(center: Vector2i) -> Vector2i:
 	return best
 
 
+func _compare_painter(keys: Array[Vector2i]) -> bool:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	for region: int in range(keys.size()):
+		_demo.travel_to(keys[region], Vector2(32, 32), 4.0)
+		if not await _settle():
+			return false
+		_orient(keys[region], region)
+		for enabled: bool in [false, true]:
+			_demo.stream.look.enabled = enabled
+			_demo.stream.update_painter()
+			await create_timer(0.60).timeout
+			var mode: String = "pintura" if enabled else "original"
+			await _measure(NAMES[region] + "_" + mode, 3.0)
+	return true
+
+
+func _painter_gallery() -> bool:
+	var original: Settings = _demo.settings
+	var original_radius: int = _demo.stream.options.radius
+	_demo.stream.options.radius = 1
+	_demo.apply_graphics()
+	var gallery := Image.create_empty(1600, 360, false, Image.FORMAT_RGB8)
+	var seeds: Array[int] = [0, 1, -42, 28491, 2147483647]
+	for column: int in range(seeds.size()):
+		var next := Settings.new()
+		next.world_seed = seeds[column]
+		_demo.request_generation(next)
+		for row: int in range(2):
+			var region: Climate.Region = Climate.Region.FOREST if row == 0 else Climate.Region.DESERT
+			var key: Vector2i = _demo.stream.field.climate.locate(region, Vector2i.ZERO)
+			_demo.travel_to(key, Vector2(32, 32), 3.0)
+			if not await _settle():
+				return false
+			_orient(key, row)
+			await RenderingServer.frame_post_draw
+			var preview: Image = root.get_texture().get_image()
+			preview.convert(Image.FORMAT_RGB8)
+			preview.resize(320, 180, Image.INTERPOLATE_LANCZOS)
+			gallery.blit_rect(preview, Rect2i(0, 0, 320, 180), Vector2i(column * 320, row * 180))
+	print("Galeria painterly validada em %d seeds." % seeds.size())
+	var path: String = ProjectSettings.globalize_path("res://docs/screenshots/painterly_seeds.png")
+	if gallery.save_png(path) != OK:
+		printerr("Falha ao gravar a galeria painterly.")
+		quit(1)
+		return false
+	_demo.stream.options.radius = original_radius
+	_demo.apply_graphics()
+	_demo.request_generation(original)
+	return true
+
+
 func _compare_art(keys: Array[Vector2i]) -> bool:
+	# Historical material audit uses the standard material and its texture.
+	var previously_enabled: bool = _demo.stream.look.enabled
+	_demo.stream.look.enabled = false
+	_demo.stream.update_painter()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var environment: WorldEnvironment = _demo.get_node("Environment")
 	var sun: DirectionalLight3D = _demo.get_node("Sun")
@@ -164,6 +229,8 @@ func _compare_art(keys: Array[Vector2i]) -> bool:
 		material.albedo_texture = grain
 		sun.visible = true
 		environment.environment.fog_enabled = true
+	_demo.stream.look.enabled = previously_enabled
+	_demo.stream.update_painter()
 	return true
 
 
@@ -283,6 +350,8 @@ func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, fini
 	var total_render_objects: float
 	var ticks: int
 	var stats_at: float
+	var render_cpu: float
+	var render_gpu: float
 	if moving:
 		_steer(start, direction)
 	await RenderingServer.frame_post_draw
@@ -303,6 +372,9 @@ func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, fini
 		if elapsed >= stats_at:
 			stats_at += 0.20
 			ticks += 1
+			if _paint:
+				render_cpu += RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid())
+				render_gpu += RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid())
 			if not _demo.stream.ready_to_walk(_demo.explorer.position):
 				missed_ground += 1
 			total_instances += _demo.stream.active_instances()
@@ -318,6 +390,8 @@ func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, fini
 		samples[ceili(samples.size() * 0.95) - 1], samples[ceili(samples.size() * 0.99) - 1],
 		worst, total_draws / ticks, total_primitives / ticks, total_render_objects / ticks, float(total_instances) / ticks,
 		peak_retained, peak_pending, missed_ground, ticks, str(climates.keys())])
+	if _paint:
+		print("%s viewport_cpu_ms=%.3f viewport_gpu_ms=%.3f" % [label, render_cpu / ticks, render_gpu / ticks])
 	if _vegetation:
 		var visible: Vector2i = _visible_vegetation()
 		print("%s visiveis_estimados copas=%d secundarios=%d" % [label, visible.x, visible.y])

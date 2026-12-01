@@ -15,6 +15,7 @@ const STEP: float = 2.0
 
 var grid: Grid
 var colors := PackedColorArray()
+var paint_uv := PackedVector2Array()
 var uv := PackedVector2Array()
 var groups: Dictionary[int, Array] = {}
 var work_usec: int
@@ -43,6 +44,7 @@ func _init(field: Field, key: Vector2i, topology: PackedInt32Array, amplitude: f
 	_origin = Vector2(key) * SIZE
 	grid = Grid.new(field, _origin, CELLS, STEP, topology, true)
 	colors.resize(grid.vertices.size())
+	paint_uv.resize(colors.size())
 	uv.resize(grid.vertices.size())
 
 
@@ -55,6 +57,10 @@ func advance(deadline: int) -> bool:
 		var env := _field.climate.sample(_origin.x + vertex.x, _origin.y + vertex.z,
 				vertex.y, grid.normals[_cursor].y)
 		colors[_cursor] = Palette.ground(env, grid.tint[_cursor], _amplitude, Palette.Overlay.OFF, grid.normals[_cursor], _art)
+		var paint: Color = Palette.painted_ground(env, grid.tint[_cursor], _amplitude, grid.normals[_cursor], _art)
+		var rg: int = roundi(paint.r * 255.0) * 256 + roundi(paint.g * 255.0)
+		var bd: int = roundi(paint.b * 255.0) * 256 + roundi(env.desert * 255.0)
+		paint_uv[_cursor] = Vector2(float(rg), float(bd)) / 65535.0
 		_cursor += 1
 	if _cursor < colors.size():
 		return false

@@ -62,7 +62,8 @@ func _check_paint() -> void:
 
 func _same_edge(a: Job, i: int, b: Job, j: int, context: String) -> void:
 	check(a.grid.vertices[i].y == b.grid.vertices[j].y and a.grid.normals[i] == b.grid.normals[j]
-			and a.colors[i] == b.colors[j] and a.grid.tint[i] == b.grid.tint[j], "borda v2: %s, vértice %d" % [context, i])
+			and a.colors[i] == b.colors[j] and a.grid.tint[i] == b.grid.tint[j]
+			and a.paint_uv[i] == b.paint_uv[j], "borda v2: %s, vértice %d" % [context, i])
 
 
 func _locate(field: Field, region: Climate.Region) -> Vector2:

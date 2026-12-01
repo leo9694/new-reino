@@ -8,3 +8,10 @@
 - Versione mudanças incompatíveis em `core/seeds/world_seed.gd`. Preserve a v1 para a cena finita. Use a versão de paisagem para mudanças na forma do relevo. Use a versão de vegetação para mudanças de composição e aparência que preservam geografia e rochas. Perfis e LOD mudam somente a representação e a distância.
 - Use nomes descritivos, snake_case, tipos explícitos para valores variantes e blocos curtos.
 - Execute `Testar.ps1` antes da entrega e `Medir.ps1` para mudanças de desempenho. Registre build, hardware, resolução, perfil, trajeto e condições da medição.
+
+## Referência Painterly Fantasy
+
+- Use a [referência visual](docs/reference/painterly-fantasy.png) para orientar paleta, luz, contraste, silhuetas e planos atmosféricos. Mantenha o arquivo de referência fora da importação Godot e gere a arte do mundo em código.
+- Preserve o comparador em **F1 → Pintura** para conferir os dois acabamentos na mesma câmera. Compare-os com sombras funcionais no Compatibility e registre antes e depois para cada marco visual.
+- Trate a fantasia estilizada painterly como direção principal. Priorize cor, forma, material e composição e expresse essas escolhas em regras procedurais.
+- Use a floresta baixa e o deserto como referência de qualidade para biomas futuros. Avalie o ganho visual e o custo de cada recurso gráfico na Intel UHD de referência.

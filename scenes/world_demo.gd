@@ -31,6 +31,7 @@ func _ready() -> void:
 	laboratory.flight_requested.connect(toggle_flight)
 	laboratory.graphics_requested.connect(apply_graphics)
 	laboratory.art_requested.connect(apply_art)
+	laboratory.painter_requested.connect(stream.update_painter)
 	laboratory.depth_requested.connect(_set_depth_enabled)
 	laboratory.composition_requested.connect(regenerate_vegetation)
 	laboratory.region_requested.connect(locate_region)

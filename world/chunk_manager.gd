@@ -1,5 +1,7 @@
 extends Node3D
 
+const Painter = preload("res://rendering/painter_renderer.gd")
+const Look = preload("res://core/configuration/painter_settings.gd")
 const Shadows = preload("res://rendering/world_shadows.gd")
 const Art = preload("res://core/configuration/art_settings.gd")
 const GroundMaterial = preload("res://rendering/ground_material.gd")
@@ -27,6 +29,8 @@ var max_stream_ms: float
 var completed: int
 var options := Options.new()
 var art := Art.new()
+var painter := Painter.new()
+var look := Look.new()
 var shadow_renderer := Shadows.new()
 var edges: bool = false
 var _line_material: StandardMaterial3D
@@ -164,7 +168,7 @@ func _build_slice() -> void:
 	if finished:
 		var chunk := Chunk.new()
 		_place(chunk, _job_key)
-		chunk.publish(_job, _material, shadow_renderer.contacts)
+		chunk.publish(_job, painter.ground if look.enabled else _material, shadow_renderer.contacts)
 		chunk.show_edge(edges, _line_material)
 		chunk.apply_shadows(options, _chunk_gap(chunk))
 		chunk.set_collision(distance(_job_key, center) <= COLLISION_RADIUS)
@@ -202,12 +206,21 @@ func _grow_pending(deadline: int) -> void:
 	var gap: float = _chunk_gap(best)
 	while not best.pending.is_empty() and Time.get_ticks_usec() < deadline:
 		best.grow(_nature, options, gap)
+	best.nature.apply_materials(painter, look.enabled)
 
 
 func graphics_changed() -> void:
+	painter.apply(look, options.profile)
 	shadow_renderer.apply_contacts(options)
 	radius = options.radius
 	_visuals_dirty = true
+
+
+func update_painter() -> void:
+	painter.apply(look, options.profile)
+	for chunk: Chunk in chunks.values():
+		chunk.terrain.material_override = painter.ground if look.enabled else _material
+		chunk.nature.apply_materials(painter, look.enabled)
 
 
 func busy() -> bool:

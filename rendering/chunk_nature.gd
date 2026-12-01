@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Painter = preload("res://rendering/painter_renderer.gd")
 const Library = preload("res://rendering/nature_library.gd")
 const Options = preload("res://core/configuration/visual_settings.gd")
 const Scatter = preload("res://procedural/biomes/scatter.gd")
@@ -91,6 +92,16 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 	node.visible = count > 0 and (rock or (options.vegetation and (canopy or options.secondary_vegetation)))
 	node.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if options.dynamic_shadows() and gap < options.shadow_distance + 46.0 and (rock or canopy or (kind == Scatter.Kind.SHRUB and options.shadow_quality == Options.Profile.BALANCED))
 			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+
+
+func apply_materials(painter: Painter, enabled: bool) -> void:
+	for batch: int in batches:
+		var kind: int = Scatter.kind_of(batch)
+		var blades: bool = kind in [Scatter.Kind.GRASS, Scatter.Kind.FLOWER, Scatter.Kind.DRY]
+		var override: Material = null
+		if enabled:
+			override = painter.foliage if blades else painter.solid
+		batches[batch].material_override = override
 
 
 func count_active() -> int:

@@ -21,6 +21,14 @@ const CACTUS := Color("#63896b")
 const LEAF_SHADE := Color("#365e46")
 const DRY_LEAVES := Color("#9b865b")
 const LEAVES: Array[Color] = [Color("#83a450"), Color("#7a9b4f"), Color("#85a84f"), Color("#709b57"), Color("#85a65e")]
+const PAINT_GRASS_COOL := Color("#3a9970")
+const PAINT_GRASS_SUN := Color("#a9d651")
+const PAINT_GREEN_DRY := Color("#a9a564")
+const PAINT_EARTH := Color("#bb9a69")
+const PAINT_ROCK_COOL := Color("#5e78a2")
+const PAINT_SAND_SHADE := Color("#b97f68")
+const PAINT_SAND_LIGHT := Color("#f4cf87")
+const PAINT_TERRACOTTA := Color("#ad6b5d")
 const LIGHT_AXIS := Vector3(-0.52, 0.78, 0.36)
 static var defaults := Art.new()
 
@@ -53,6 +61,23 @@ static func ground(e: Climate.Sample, tint: float, amplitude: float, overlay: Ov
 	var pigment: Color = woods.lerp(sand, e.desert)
 	var neutral := Color("#9c9b7e")
 	return tone(neutral.lerp(pigment, look.biome_palette), look)
+
+
+static func painted_ground(e: Climate.Sample, tint: float, amplitude: float, normal: Vector3, art: Art = null) -> Color:
+	var look: Art = art if art != null else defaults
+	var wash: float = clampf(0.5 + (tint - 0.5) * look.terrain_variation, 0.0, 1.0)
+	var sunlight: float = Math.smooth_range(normal.dot(LIGHT_AXIS), 0.46, 0.95)
+	var hills: float = Math.smooth_range(e.altitude, -amplitude * 0.25, amplitude * 0.80)
+	var dry_grass: float = Math.smooth_range(e.desert, 0.09, 0.82) * look.transition
+	var meadow: Color = PAINT_GRASS_COOL.lerp(PAINT_GRASS_SUN,
+			clampf(wash * 0.58 + sunlight * 0.32 + hills * 0.15 - e.humidity * 0.07, 0.0, 1.0))
+	var soil: float = Math.smooth_range(e.slope + (1.0 - wash) * 0.035 + dry_grass * 0.04, 0.055, 0.27)
+	var outcrop: float = Math.smooth_range(e.exposure, 0.33, 0.90)
+	meadow = meadow.lerp(PAINT_GREEN_DRY, dry_grass * 0.74).lerp(PAINT_EARTH, soil * 0.87)
+	meadow = meadow.lerp(PAINT_ROCK_COOL, outcrop * 0.84)
+	var dune: Color = PAINT_SAND_SHADE.lerp(PAINT_SAND_LIGHT, wash * 0.57 + sunlight * 0.29 + hills * 0.09)
+	dune = dune.lerp(PAINT_TERRACOTTA, outcrop * 0.86)
+	return tone(Color("#9c9b7e").lerp(meadow.lerp(dune, e.desert), look.biome_palette), look)
 
 
 static func tone(color: Color, look: Art) -> Color:

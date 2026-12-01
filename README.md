@@ -15,7 +15,7 @@ Abra **Iniciar.cmd** com dois cliques. Em outro computador, execute `tools\Prepa
 | F2 | Alternar a câmera livre |
 | Espaço e Ctrl em voo | Subir e descer |
 
-No laboratório, **Mundo** altera seed e geração, **Gráficos** troca perfis e detalhes, **Dados** exibe métricas e localiza biomas, e **Mapa** amostra as máscaras ambientais. Em **Vegetação**, controle densidades, LOD e composição. Em **Arte**, ajuste paleta, luz e profundidade atmosférica. Em **Sombras**, controle a projeção solar, o contato e a comparação entre os modos. Para testar os dois biomas na mesma seed, abra **F1 → Dados** e escolha **Floresta**, **Deserto** ou **Transição**. Ao regenerar, o explorador retorna a um ponto de floresta determinado pela seed.
+No laboratório, **Mundo** altera seed e geração, **Gráficos** troca perfis e detalhes, **Dados** exibe métricas e localiza biomas, e **Mapa** amostra as máscaras ambientais. Em **Vegetação**, controle densidades, LOD e composição. Em **Arte**, ajuste paleta, luz e profundidade atmosférica. Em **Sombras**, controle a projeção solar, o contato e a comparação entre os modos. Em **Pintura**, alterne entre Painterly e Original na mesma câmera e ajuste as cores da luz e da sombra. Para testar os dois biomas na mesma seed, abra **F1 → Dados** e escolha **Floresta**, **Deserto** ou **Transição**. Ao regenerar, o explorador retorna a um ponto de floresta determinado pela seed.
 
 ## Desenvolvimento
 
@@ -35,8 +35,9 @@ No laboratório, **Mundo** altera seed e geração, **Gráficos** troca perfis e
 | `.\Medir.ps1 -Vegetacao -Capturar` | Medir por camada e salvar paisagens e detalhes da vegetação |
 | `.\Medir.ps1 -Arte -Capturar` | Medir material, névoa e iluminação |
 | `.\Medir.ps1 -Sombras -Capturar` | Comparar camadas de sombra e salvar as imagens |
+| `.\Medir.ps1 -Pintura -Capturar` | Comparar Painterly e Original e capturar os dois biomas em cinco seeds |
 | `.\Medir.ps1 -Referencia` | Repetir o benchmark da cena finita |
 
 O modo rápido mantém as verificações com cinco seeds, costuras, vegetação, colisão e recriação de chunks. A suíte completa acrescenta 20 mudanças de centro para verificar retenção e memória. As duas usam passos simulados fixos no modo headless e mostram a duração real de cada teste. A opção `-Grafico` acrescenta o teste em janela no relógio real e pode ser combinada com qualquer modo.
 
-[Arquitetura](docs/ARCHITECTURE.md) · [Algoritmos](docs/ALGORITHMS.md) · [Direção artística](docs/ART_DIRECTION.md) · [Desempenho](docs/PERFORMANCE.md) · [Roadmap](docs/ROADMAP.md) · [Vegetação](docs/VEGETACAO.md) · [Sombras](docs/SOMBRAS.md)
+[Arquitetura](docs/ARCHITECTURE.md) · [Algoritmos](docs/ALGORITHMS.md) · [Direção artística](docs/ART_DIRECTION.md) · [Desempenho](docs/PERFORMANCE.md) · [Roadmap](docs/ROADMAP.md) · [Vegetação](docs/VEGETACAO.md) · [Sombras](docs/SOMBRAS.md) · [Painterly e benchmarks](docs/PAINTERLY_PERFORMANCE.md)
