@@ -18,6 +18,8 @@ const Botanical = preload("res://rendering/botanical_cache.gd")
 const Appearance = preload("res://procedural/flora/plant_appearance.gd")
 const Graphics = preload("res://core/configuration/visual_settings.gd")
 const FloraOutline = preload("res://rendering/flora_outline.gdshader")
+const TimeEngine = preload("res://core/time/world_time.gd")
+const State = preload("res://procedural/flora/flora_state.gd")
 
 const REBASE_METERS: float = 1024.0
 
@@ -25,6 +27,11 @@ const REBASE_METERS: float = 1024.0
 @onready var stream: Manager = $Chunks
 
 var settings := Settings.new()
+var world_time := TimeEngine.new()
+var _clock_path: String
+var _clock_key: String
+var _sun_refresh: float
+var _save_clock_in: float = 30.0
 var laboratory: Laboratory
 var waiting: bool = true
 var _distant_landscape := DistantLandscape.new()
@@ -72,6 +79,7 @@ func _ready() -> void:
 
 
 func request_generation(next: Settings) -> void:
+	_open_clock(next)
 	if is_instance_valid(_flora_specimen):
 		_flora_specimen.queue_free()
 		_flora_specimen = null
@@ -264,7 +272,41 @@ func _update_flora_marker() -> void:
 
 
 func _exit_tree() -> void:
+	_save_clock()
 	botanical.close()
+
+
+func _open_clock(next: Settings) -> void:
+	var key: String = next.ecology_key()
+	if key == _clock_key:
+		return
+	_save_clock()
+	_clock_key = key
+	world_time = TimeEngine.new()
+	_clock_path = ""
+	if DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--benchmark"):
+		_clock_path = "user://world_clock_%s.dat" % key
+		world_time.restore(State.load_snapshot(_clock_path))
+	_update_atmosphere()
+
+
+func _save_clock() -> void:
+	if not _clock_path.is_empty():
+		var error: Error = State.save(_clock_path, world_time.snapshot())
+		if error != OK:
+			push_warning("Falha ao salvar o relógio do mundo: %s" % error_string(error))
+
+
+func _physics_process(delta: float) -> void:
+	world_time.tick(delta)
+	_sun_refresh -= delta
+	if _sun_refresh <= 0.0:
+		_sun_refresh = 0.20
+		_update_atmosphere()
+	_save_clock_in -= delta
+	if _save_clock_in <= 0.0:
+		_save_clock_in = 30.0
+		_save_clock()
 
 
 func locate_water(point: Vector2) -> void:
@@ -301,16 +343,31 @@ func _set_depth_enabled(enabled: bool) -> void:
 
 func _update_atmosphere() -> void:
 	var sun: DirectionalLight3D = $Sun
-	Style.light_and_depth($Environment.environment, sun, stream.art, float(stream.radius * Job.SIZE))
+	var environment: Environment = $Environment.environment
+	Style.light_and_depth(environment, sun, stream.art, float(stream.radius * Job.SIZE))
+	var angle: float = (world_time.hour() - 12.0) * TAU / 24.0
+	var direction := Vector3(-0.54 * cos(angle) - sin(angle) * 0.74, 0.59 * cos(angle),
+			0.60 * cos(angle) - sin(angle) * 0.67)
+	direction = direction.normalized()
+	sun.look_at(sun.global_position - direction)
+	var daylight: float = smoothstep(-0.17, 0.26, direction.y)
+	var twilight: float = (1.0 - smoothstep(0.02, 0.32, absf(direction.y)))
+	sun.light_color = sun.light_color.lerp(Color("#ff9d69"), twilight * 0.62)
+	sun.light_energy *= smoothstep(-0.025, 0.28, direction.y)
+	environment.ambient_light_color = Color("#5975b8").lerp(environment.ambient_light_color, daylight)
+	environment.ambient_light_energy *= lerpf(0.36, 1.0, daylight)
+	environment.fog_light_color = Color("#25365b").lerp(environment.fog_light_color, daylight)
 	Shadows.calibrate_exposure(sun, stream.options)
+	sun.shadow_enabled = stream.options.dynamic_shadows() and direction.y > 0.04
+	painted_sky.shade_at(direction, daylight, twilight)
 
 
 func apply_graphics(use_current_resolution: bool = false) -> void:
 	stream.graphics_changed()
 	var sun: DirectionalLight3D = $Sun
+	stream.shadow_renderer.apply_sun(sun, stream.options)
 	_update_atmosphere()
 	explorer.camera.far = DistantLandscape.FAR_PLANE
-	stream.shadow_renderer.apply_sun(sun, stream.options)
 	if DisplayServer.get_name() != "headless":
 		var window: Window = get_window()
 		window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_back, fog_disabled, shadows_disabled, specular_disabled;
+#include "res://rendering/sky_light.gdshaderinc"
 
 uniform sampler3D cloud_grain : filter_linear, repeat_enable;
 uniform float field_period = 7600.0;
@@ -56,7 +57,6 @@ void fragment() {
 	vec3 normal = normalize(world_normal);
 	float facing = clamp(dot(normal, -ray), 0.0, 1.0);
 	float brush = texture(cloud_grain, pigment_space).r;
-	vec3 sun_direction = vec3(-0.54, 0.59, 0.60);
 	float sunny_side = dot(normal, sun_direction);
 	float light = clamp(0.52 + sunny_side * 0.38 + (brush - 0.5) * 0.35, 0.0, 1.0);
 	float bounce = clamp(0.19 + light * 0.84 + (brush - 0.5) * 0.26, 0.0, 1.0);
@@ -71,5 +71,5 @@ void fragment() {
 	float sun = max(dot(ray, sun_direction), 0.0);
 	air = mix(air, sunwash, pow(sun, 12.0) * 0.19 + pow(sun, 70.0) * 0.16);
 	float clear_air = (1.0 - clamp(haze * 0.57 + high_layer * 0.21, 0.0, 0.77)) * visibility;
-	ALBEDO = mix(air, pigment, clear_air * mix(0.83, 1.0, smoothstep(0.0, 0.30, facing)));
+	ALBEDO = time_pigment(mix(air, pigment, clear_air * mix(0.83, 1.0, smoothstep(0.0, 0.30, facing))), altitude);
 }

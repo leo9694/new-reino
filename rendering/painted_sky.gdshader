@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_front, depth_draw_never, fog_disabled, shadows_disabled;
+#include "res://rendering/sky_light.gdshaderinc"
 
 uniform vec3 zenith : source_color = vec3(0.09, 0.43, 0.78);
 uniform vec3 middle : source_color = vec3(0.23, 0.64, 0.88);
@@ -17,9 +18,8 @@ void fragment() {
 	float height = max(ray.y, 0.0);
 	vec3 color = mix(horizon, middle, smoothstep(0.0, 0.53, height));
 	color = mix(color, zenith, smoothstep(0.24, 1.0, height));
-	vec3 sun_direction = vec3(-0.54, 0.59, 0.60);
 	float light = max(dot(ray, sun_direction), 0.0);
 	color = mix(color, sunwash, pow(light, 12.0) * 0.19 + pow(light, 70.0) * 0.16);
-	ALBEDO = color;
+	ALBEDO = time_pigment(color, height);
 	ALPHA = 1.0;
 }

@@ -59,6 +59,15 @@ func configure(world_seed: int) -> void:
 	cloud_layer.mesh = _build_cloud_mesh(world_seed)
 
 
+func shade_at(sun_direction: Vector3, daylight: float, twilight: float) -> void:
+	if cloud_layer == null:
+		return
+	for material: ShaderMaterial in [material_override, _cloud_material]:
+		material.set_shader_parameter(&"sun_direction", sun_direction)
+		material.set_shader_parameter(&"daylight", daylight)
+		material.set_shader_parameter(&"twilight", twilight)
+
+
 func follow(camera: Camera3D, delta: float, anchor: Vector2i) -> void:
 	if cloud_layer == null:
 		return
