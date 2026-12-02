@@ -60,10 +60,13 @@ func _run() -> void:
 		profile = Options.Profile.ULTRA
 	if args.has("--balanced"):
 		profile = Options.Profile.BALANCED
+	if args.has("--high"):
+		profile = Options.Profile.HIGH
 	_demo = SCENE.instantiate()
 	root.add_child(_demo)
 	_demo.stream.options.apply_profile(profile)
-	_demo.stream.options.height = 720
+	if not args.has("--profile-resolution"):
+		_demo.stream.options.height = 720
 	_demo.apply_graphics()
 	_demo.toggle_flight()
 	if (_materials or _biome_detail) and not await _wait_for_materials():
@@ -403,6 +406,9 @@ func _compare_layers(keys: Array[Vector2i]) -> bool:
 
 func _settle() -> bool:
 	var limit_ms: int = 24000 if _materials or _sky or _biome_detail or _hydrology else 14000
+	# The presets now stream the full 7 × 7 area.
+	if _demo.stream.radius >= 3:
+		limit_ms = maxi(limit_ms, 60000)
 	var deadline: int = Time.get_ticks_msec() + limit_ms
 	while _demo.waiting or _demo.stream.busy():
 		await process_frame

@@ -18,6 +18,8 @@ Abra **Iniciar.cmd** com dois cliques. Em outro computador, execute `tools\Prepa
 
 No laboratório, **Mundo** altera seed e geração, **Gráficos** troca perfis e detalhes, **Dados** exibe métricas e localiza biomas, e **Mapa** amostra as máscaras ambientais. Em **Vegetação**, controle densidades, LOD e composição. Em **Arte**, ajuste paleta, luz e profundidade atmosférica. Em **Sombras**, controle a projeção solar, o contato e a comparação entre os modos. Em **Pintura**, alterne entre Painterly e Original na mesma câmera e ajuste as cores da luz e da sombra. Para testar os dois biomas na mesma seed, abra **F1 → Dados** e escolha **Floresta**, **Deserto** ou **Transição**. Ao regenerar, o explorador retorna a um ponto de floresta determinado pela seed.
 
+Os quatro perfis usam densidade integral e raio de três chunks. **Ultra Leve** usa 540p, malhas simplificadas mais cedo e sombras de contato. **Leve** usa 720p e sombras solares de curto alcance. **Equilibrado** usa 900p e amplia as sombras e o detalhe. **Alto** usa 1080p, mantém as malhas detalhadas por mais distância e oferece sombras de maior resolução. A resolução e as densidades podem ser ajustadas separadamente pelo laboratório.
+
 ## Desenvolvimento
 
 | Comando PowerShell | Uso |
@@ -32,6 +34,8 @@ No laboratório, **Mundo** altera seed e geração, **Gráficos** troca perfis e
 | `.\Medir.ps1` | Medir o mundo no perfil Leve a 720p |
 | `.\Medir.ps1 -Perfil Ultra` | Medir o perfil Ultra Leve a 720p |
 | `.\Medir.ps1 -Perfil Equilibrado` | Medir o perfil Equilibrado a 720p |
+| `.\Medir.ps1 -Perfil Alto` | Medir o perfil Alto a 720p para comparar os perfis |
+| `.\Medir.ps1 -Perfil Alto -ResolucaoDoPerfil` | Medir o perfil Alto na resolução interna de 1080p |
 | `.\Medir.ps1 -Capturar` | Medir e salvar três capturas reais |
 | `.\Medir.ps1 -Vegetacao -Capturar` | Medir por camada e salvar paisagens e detalhes da vegetação |
 | `.\Medir.ps1 -Arte -Capturar` | Medir material, névoa e iluminação |

@@ -1,5 +1,42 @@
 # Benchmark da vegetação
 
+## Densidade igual nos quatro perfis
+
+O perfil padrão continua sendo Leve. Os quatro perfis carregam os mesmos 49 chunks ativos e exibem a densidade integral de árvores, cactos, arbustos, flores, grama e rochas. A troca de perfil ajusta a resolução, as distâncias de simplificação das malhas, a qualidade dos materiais e as sombras. Os alcances de visibilidade dos lotes são comuns com as densidades padrão. A simulação local da flora e os controles manuais continuam disponíveis.
+
+| Perfil | Resolução interna padrão | LOD de copas, rochas e outros elementos, próximo / intermediário | Sombras solares |
+| --- | ---: | ---: | --- |
+| Ultra Leve | 540p | Simplificado desde perto / 62 m | Contato |
+| Leve | 720p | 16 / 65 m | 34 m |
+| Equilibrado | 900p | 22 / 82 m | 68 m |
+| Alto | 1080p | 38 / 116 m | 86 m e atlas de 4096 |
+
+As distâncias de simplificação usam o centro de cada chunk, com margem para evitar trocas repetidas. Os tufos de grama têm distâncias próprias. O perfil não altera as posições procedurais.
+
+O teste de travessia usa a seed 28491, câmera livre por 128 m, Godot 4.7.2 Compatibility, Intel Core i5-1235U, Intel UHD OpenGL 3.3 (32.0.101.7088) e Windows 11. Usamos `Medir.ps1 -Ceu` para a janela de espera após o streaming e `-ResolucaoDoPerfil` para testar o Alto em sua resolução interna padrão. A janela foi de 1280 × 720.
+
+| Perfil | Resolução interna | FPS | Quadro médio (ms) | p95 (ms) | p99 (ms) | Geração média por chunk (ms) | Pico de RAM (MiB) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Leve anterior (`5da3ca6`, raio 2) | 720p | 105,81 | 9,45 | 16,61 | 17,99 | 81,62 | 404,7 |
+| Leve atual | 720p | 118,61 | 8,43 | 9,25 | 14,34 | 59,68 | 435,8 |
+| Alto | 720p | 108,68 | 9,20 | 15,11 | 16,46 | 76,36 | 493,0 |
+| Alto | 1080p | 98,56 | 10,15 | 16,31 | 20,26 | 97,46 | 510,5 |
+
+Houve colisão em todas as 76 amostras de cada travessia. O roteiro gerou 60 chunks na base e 98 com os perfis atuais. A vista fixa da floresta registrou 25.516 instâncias ativas, ante 9.979 no Leve anterior. Os tempos variam entre execuções. As rodadas iniciais com o tempo de espera menor foram interrompidas durante a preparação de chunks, e uma janela minimizada interrompeu uma medição.
+
+Na mesma câmera da floresta, com os 49 chunks prontos, um teste de quatro segundos por perfil a 720p observou exatamente **25.516 instâncias ativas em cada perfil**. A mudança de representação aparece na quantidade de primitivas. O teste em janela também alternou os quatro perfis e verificou a quantidade de instâncias e a resolução. A suíte passou em 96,41 s.
+
+| Perfil | FPS | p95 (ms) | p99 (ms) | Primitivas |
+| --- | ---: | ---: | ---: | ---: |
+| Ultra Leve | 118,70 | 9,18 | 14,62 | 138.957 |
+| Leve | 118,72 | 9,28 | 14,99 | 212.595 |
+| Equilibrado | 119,46 | 9,00 | 9,69 | 329.028 |
+| Alto | 111,76 | 13,66 | 16,56 | 352.422 |
+
+Comparação visual na mesma câmera em Compatibility com sombras solares ativas. A referência reproduz o raio e as densidades do Leve anterior no executável atual. [Valores anteriores](screenshots/densidade_leve_referencia.png) · [Leve atual](screenshots/densidade_leve_depois.png)
+
+## Comparativo histórico
+
 Execução em 01/12/2026 na Godot 4.7.2 Standard, Compatibility, OpenGL 3.3, Intel i5-1235U e Intel UHD com driver 32.0.101.7088. Os três perfis foram comparados a 1280 × 720, seed 28491, mesmas câmeras e travessia de 128 m. A referência é `d717b81`, medida no início do trabalho. Os FPS comparativos usam o modo de sincronização padrão do jogo. A repetição final usou o driver de áudio Dummy para eliminar interrupções de dispositivo no aplicativo silencioso. A referência foi coletada com WASAPI ocioso. Cada vista foi medida por quatro segundos e a travessia por quinze segundos.
 
 ## Antes e depois

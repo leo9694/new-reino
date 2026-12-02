@@ -30,6 +30,11 @@ func _run() -> void:
 	var tabs: TabContainer = _demo.laboratory.find_children("*", "TabContainer", true, false).front()
 	_demo.laboratory._panel.show()
 	await _check_resolution_vegetation(tabs)
+	# Keep the rest of the smoke test on a small window during repeated teleports.
+	tabs.current_tab = 1
+	_demo.laboratory._radius.value = 2
+	_demo.laboratory._radius.get_line_edit().text = "2"
+	_press("Aplicar ajustes gráficos")
 	tabs.current_tab = 0
 	_demo.laboratory._panel.hide()
 	check(_demo.stream.hydrology.cache.count() > 0 and _demo.stream.chunks.values().any(
@@ -331,14 +336,14 @@ func _run() -> void:
 	profile.select(Options.Profile.ULTRA)
 	profile.item_selected.emit(Options.Profile.ULTRA)
 	await process_frame
-	check(_demo.stream.radius == 1 and _demo.stream.options.profile == Options.Profile.ULTRA, "troca de perfil")
+	check(_demo.stream.radius == Options.DEFAULT_RADIUS and _demo.stream.options.profile == Options.Profile.ULTRA, "troca de perfil")
 	check(not _demo.stream.painter.ground.get_shader_parameter(&"detailed_brush"), "Ultra Leve evita amostrar o grão")
 	var low_resolution: Texture2DArray = _demo.stream.painter.ground.get_shader_parameter(&"material_colors")
 	check(low_resolution != null and low_resolution.get_width() == 128, "Ultra Leve usa materiais de 128")
 	profile.select(Options.Profile.BALANCED)
 	profile.item_selected.emit(Options.Profile.BALANCED)
 	var resolution: OptionButton = _demo.laboratory.find_children("*", "OptionButton", true, false)[1]
-	resolution.select(2)
+	resolution.select(3)
 	_press("Aplicar ajustes gráficos")
 	await RenderingServer.frame_post_draw
 	check(root.content_scale_size == Vector2i(1920, 1080) and _demo.stream.options.shadows, "1080p e sombras do perfil")
@@ -420,11 +425,22 @@ func _check_resolution_vegetation(tabs: TabContainer) -> void:
 	var initial_distances := Vector3(options.radius, options.near_detail, options.far_detail)
 	var initial: Vector2i = _plant_instances()
 	check(initial.x > 0 and initial.y > 0, "floresta tem árvores e flores antes de trocar a resolução")
-	for selection: int in [1, 2, 0]:
+	var all_instances: int = _demo.stream.active_instances()
+	for preset: Options.Profile in [Options.Profile.ULTRA, Options.Profile.BALANCED, Options.Profile.HIGH, Options.Profile.LIGHT]:
+		lab._presets.item_selected.emit(preset)
+		await RenderingServer.frame_post_draw
+		var height: int = Options.RESOLUTION_HEIGHTS[preset]
+		check(root.content_scale_size.y == height and options.radius == Options.DEFAULT_RADIUS,
+				"cada perfil aplica resolução própria com o mesmo raio")
+		check(options.trees == 1.0 and options.flowers == 1.0 and options.grass == 1.0
+				and options.shrubs == 1.0 and options.rocks == 1.0
+				and _demo.stream.active_instances() == all_instances and _plant_instances() == initial,
+				"os quatro perfis mantêm a abundância e as instâncias na mesma posição")
+	for selection: int in [0, 2, 3, 1]:
 		lab._resolution.select(selection)
 		_press("Aplicar ajustes gráficos")
 		await RenderingServer.frame_post_draw
-		var height: int = 720 + selection * 180
+		var height: int = Options.RESOLUTION_HEIGHTS[selection]
 		check(root.content_scale_size == Vector2i(roundi(height * 16.0 / 9.0), height), "resolução interna aplicada")
 		var densities := Vector4(options.trees, options.shrubs, options.flowers, options.grass)
 		check(densities.is_equal_approx(initial_densities) and is_equal_approx(options.rocks, initial_rocks)
@@ -467,7 +483,7 @@ func _press(label: String) -> void:
 
 func _settle() -> bool:
 	var progress: int = Time.get_ticks_msec()
-	var deadline: int = progress + 24000
+	var deadline: int = progress + 60000
 	var published: int = _demo.stream.completed
 	while _demo.waiting or _demo.stream.busy():
 		await process_frame

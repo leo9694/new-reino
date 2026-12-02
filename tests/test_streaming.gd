@@ -127,7 +127,9 @@ func _verify_profiles() -> void:
 	var natural_count: int = node.multimesh.instance_count
 	var first: Transform3D = node.multimesh.get_instance_transform(0)
 	var terrain: Mesh = center.terrain.mesh
+	var test_radius: int = world.radius
 	world.options.apply_profile(Options.Profile.ULTRA)
+	world.options.radius = test_radius
 	world.options.vegetation = false
 	_demo.apply_graphics()
 	await _settle()
@@ -153,8 +155,8 @@ func _settle() -> void:
 		if world.completed != published:
 			published = world.completed
 			last_publication = now
-		if now - last_publication >= 2200:
-			check(false, "streaming sem publicação por 2,2 s em %s, fila %d" % [world.center, world.pending_count()])
+		if now - last_publication >= 4000:
+			check(false, "streaming sem publicação por 4 s em %s, fila %d" % [world.center, world.pending_count()])
 			return
 	check(false, "streaming excedeu 8 s em %s, fila %d" % [world.center, world.pending_count()])
 

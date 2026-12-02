@@ -17,7 +17,7 @@ func _init() -> void:
 func apply_sun(sun: DirectionalLight3D, options: Options) -> void:
 	var quality: int = options.shadow_quality
 	var enabled: bool = options.dynamic_shadows()
-	var atlas: int = [512, 1024, 2048][quality] if enabled else 0
+	var atlas: int = [512, 1024, 2048, 4096][quality] if enabled else 0
 	if _atlas_size != atlas:
 		RenderingServer.directional_shadow_atlas_set_size(atlas, true)
 		_atlas_size = atlas
@@ -26,7 +26,7 @@ func apply_sun(sun: DirectionalLight3D, options: Options) -> void:
 		RenderingServer.directional_soft_shadow_filter_set_quality(base_filter)
 		_filter = base_filter
 	sun.shadow_enabled = enabled
-	sun.directional_shadow_mode = (DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality == Options.Profile.BALANCED
+	sun.directional_shadow_mode = (DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality >= Options.Profile.BALANCED
 			else DirectionalLight3D.SHADOW_ORTHOGONAL)
 	sun.directional_shadow_split_1 = 0.36
 	sun.directional_shadow_blend_splits = false

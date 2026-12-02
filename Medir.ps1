@@ -1,6 +1,7 @@
 param(
-    [ValidateSet('Ultra', 'Leve', 'Equilibrado')]
+    [ValidateSet('Ultra', 'Leve', 'Equilibrado', 'Alto')]
     [string]$Perfil = 'Leve',
+    [switch]$ResolucaoDoPerfil,
     [switch]$Referencia,
     [switch]$Capturar,
     [switch]$Vegetacao,
@@ -24,6 +25,8 @@ $arguments = @('--path', '.', '--audio-driver', 'Dummy', '--resolution', '1280x7
     '--script', $script, '--', '--benchmark')
 if ($Perfil -eq 'Ultra') { $arguments += '--ultra' }
 if ($Perfil -eq 'Equilibrado') { $arguments += '--balanced' }
+if ($Perfil -eq 'Alto') { $arguments += '--high' }
+if ($ResolucaoDoPerfil -and -not $Referencia) { $arguments += '--profile-resolution' }
 if ($Capturar -and -not $Referencia) { $arguments += '--capture' }
 if ($Vegetacao -and -not $Referencia) { $arguments += '--vegetation' }
 if ($Arte -and -not $Referencia) { $arguments += '--art' }
@@ -38,7 +41,7 @@ if ($Hidrologia -and -not $Referencia) { $arguments += '--hydrology' }
 $process = Start-Process -FilePath $GodotGui -WorkingDirectory $ProjectPath -ArgumentList $arguments -PassThru
 $peakWorkingSet = 0L
 try {
-    $timeout = if ($Materiais -or $Hidrologia -or (($Ceu -or $Biomas) -and $Capturar)) { 165 } else { 110 }
+    $timeout = if ($Referencia) { 110 } else { 225 }
     $deadline = [DateTime]::UtcNow.AddSeconds($timeout)
     while (-not $process.HasExited -and [DateTime]::UtcNow -lt $deadline) {
         $process.Refresh()

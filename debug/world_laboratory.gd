@@ -166,7 +166,7 @@ func _build_graphics(content: VBoxContainer) -> void:
 	_presets = _select("Perfil", Options.PROFILE_NAMES)
 	_presets.select(_options.profile)
 	_presets.item_selected.connect(_choose_profile)
-	_resolution = _select("Resolução interna", ["720p", "900p", "1080p"])
+	_resolution = _select("Resolução interna", Options.RESOLUTION_NAMES)
 	_radius = _field("Raio de renderização", 1, Manager.MAX_RADIUS, 1)
 	_rocks = _field("Densidade de rochas", 0, 1, 0.05)
 	_near = _field("LOD próximo (m)", 8, 60, 1)
@@ -416,7 +416,7 @@ func _choose_profile(id: int) -> void:
 func _sync_graphics() -> void:
 	_presets.select(_options.profile)
 	_art_presets.select(_options.profile)
-	_resolution.select(2 if _options.height == 1080 else (1 if _options.height == 900 else 0))
+	_resolution.select(maxi(0, Options.RESOLUTION_HEIGHTS.find(_options.height)))
 	_sync_number(_radius, _options.radius)
 	_sync_number(_trees, _options.trees)
 	_sync_number(_shrubs, _options.shrubs)
@@ -447,7 +447,7 @@ func _apply_graphics() -> void:
 	for input: SpinBox in [_radius, _rocks, _near, _far]:
 		input.apply()
 	_options.radius = int(_radius.value)
-	_options.height = 720 + 180 * _resolution.selected
+	_options.height = Options.RESOLUTION_HEIGHTS[_resolution.selected]
 	_options.rocks = _rocks.value
 	_options.near_detail = _near.value
 	_options.far_detail = _far.value

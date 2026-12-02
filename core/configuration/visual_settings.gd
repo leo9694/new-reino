@@ -1,19 +1,22 @@
 extends RefCounted
 
-enum Profile { ULTRA, LIGHT, BALANCED }
+enum Profile { ULTRA, LIGHT, BALANCED, HIGH }
 
-const PROFILE_NAMES: Array[String] = ["Ultra Leve", "Leve", "Equilibrado"]
+const PROFILE_NAMES: Array[String] = ["Ultra Leve", "Leve", "Equilibrado", "Alto"]
+const RESOLUTION_HEIGHTS: Array[int] = [540, 720, 900, 1080]
+const RESOLUTION_NAMES: Array[String] = ["540p", "720p", "900p", "1080p"]
+const DEFAULT_RADIUS: int = 3
 
 var profile: Profile = Profile.LIGHT
-var radius: int = 2
+var radius: int = DEFAULT_RADIUS
 var height: int = 720
-var trees: float = 0.88
-var shrubs: float = 0.74
-var flowers: float = 0.68
-var grass: float = 0.58
-var rocks: float = 0.85
-var near_detail: float = 22.0
-var far_detail: float = 82.0
+var trees: float = 1.0
+var shrubs: float = 1.0
+var flowers: float = 1.0
+var grass: float = 1.0
+var rocks: float = 1.0
+var near_detail: float = 16.0
+var far_detail: float = 65.0
 var shadows: bool = true
 var contact_shadows: bool = true
 var shadow_distance: float = 34.0
@@ -33,37 +36,29 @@ func apply_profile(next: Profile) -> void:
 	shadow_intensity = 0.67
 	shadow_softness = 0.62
 	compare_without_shadows = false
+	radius = DEFAULT_RADIUS
+	trees = 1.0
+	shrubs = 1.0
+	flowers = 1.0
+	grass = 1.0
+	rocks = 1.0
+	height = RESOLUTION_HEIGHTS[next]
+	near_detail = [8.0, 16.0, 22.0, 38.0][next]
+	far_detail = [62.0, 65.0, 82.0, 116.0][next]
 	match next:
 		Profile.ULTRA:
-			radius = 1
-			height = 720
-			trees = 0.69
-			shrubs = 0.51
-			flowers = 0.46
-			grass = 0.27
-			rocks = 0.67
 			shadow_distance = 22.0
 			shadows = false
 		Profile.LIGHT:
-			radius = 2
-			height = 720
-			trees = 0.88
-			shrubs = 0.74
-			flowers = 0.68
-			grass = 0.58
-			rocks = 0.85
 			shadow_distance = 34.0
 			shadows = true
 		Profile.BALANCED:
-			radius = 3
-			height = 900
-			trees = 1.0
-			shrubs = 1.0
-			flowers = 1.0
-			grass = 1.0
-			rocks = 1.0
 			shadow_distance = 68.0
 			shadow_softness = 0.72
+			shadows = true
+		Profile.HIGH:
+			shadow_distance = 86.0
+			shadow_softness = 0.78
 			shadows = true
 
 
@@ -76,4 +71,4 @@ func visible_contacts() -> bool:
 
 
 func contact_horizon() -> float:
-	return [54.0, 72.0, 106.0][profile]
+	return [54.0, 72.0, 106.0, 116.0][profile]

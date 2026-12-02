@@ -51,8 +51,8 @@ static func _tier(options: Options, gap: float, previous: int, kind: int) -> int
 	if not options.lod and not Scatter.is_rock(kind):
 		return 0
 	if kind == Scatter.Kind.GRASS:
-		# At a chunk-center distance above 70 m, even its closest corner is beyond the detail fade.
-		return 1 if options.profile == Options.Profile.ULTRA or gap > (70.0 if previous == 0 else 66.0) else 0
+		var detail_range: float = [0.0, 54.0, 68.0, 84.0][options.profile]
+		return 1 if options.profile == Options.Profile.ULTRA or gap > detail_range + (2.0 if previous == 0 else -2.0) else 0
 	if gap > options.far_detail + (-6.0 if previous == 2 else 6.0):
 		return 2
 	if options.profile == Options.Profile.ULTRA or gap > options.near_detail + (4.0 if previous == 0 else -4.0):
@@ -85,7 +85,7 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 	elif ground_cover:
 		range_end = 32.0 + 26.0 * limit
 	elif Scatter.is_biome_detail(kind):
-		range_end = [38.0, 61.0, 86.0][options.profile]
+		range_end = 86.0
 	elif not canopy:
 		range_end = 72.0 + 14.0 * options.radius
 	node.visibility_range_end = range_end
@@ -96,7 +96,7 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 		node.multimesh.visible_instance_count = count
 	node.visible = count > 0 and (rock or (options.vegetation and (canopy or options.secondary_vegetation)))
 	var small_caster: bool = Scatter.is_biome_detail(kind) and gap < options.near_detail + 18.0
-	var caster: bool = rock or canopy or small_caster or (kind == Scatter.Kind.SHRUB and options.shadow_quality == Options.Profile.BALANCED)
+	var caster: bool = rock or canopy or small_caster or (kind == Scatter.Kind.SHRUB and options.shadow_quality >= Options.Profile.BALANCED)
 	node.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if options.dynamic_shadows() and gap < options.shadow_distance + 46.0 and caster
 			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 

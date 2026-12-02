@@ -19,7 +19,7 @@ function Invoke-GodotTest {
     $timeout = 45000
     if ($Interactive) {
         $arguments += @('--audio-driver', 'Dummy', '--quit-after', '11000')
-        $timeout = 95000
+        $timeout = 180000
     } else {
         $arguments += @('--headless', '--fixed-fps', '60', '--max-fps', '0', '--quit-after', '10000')
         if ($Rapido) { $UserArguments += '--quick-tests' }

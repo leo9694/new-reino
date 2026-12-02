@@ -43,7 +43,7 @@ var _last_view := Vector3(INF, 0, INF)
 var _view: Vector3
 var _visuals_dirty: bool = true
 var build_total_ms: float
-var radius: int = 2:
+var radius: int = Options.DEFAULT_RADIUS:
 	set(value):
 		radius = clampi(value, 1, MAX_RADIUS)
 		_dirty = true
