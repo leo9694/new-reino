@@ -1,77 +1,94 @@
 extends RefCounted
-## A cloud stamp is the rounded union of overlapping puffs, with baked surface slopes.
+## Build a single closed surface from the rounded union of intersecting lobes.
 
-const SIZE: int = 128
-const COLUMNS: int = 4
-const ROWS: int = 2
-const LOBE_BLEND: float = 0.035
+const VARIANTS: int = 8
 
-
-static func bake_atlas() -> Image:
-	var atlas_width: int = SIZE * COLUMNS
-	var atlas_height: int = SIZE * ROWS
-	var pixels := PackedByteArray()
-	pixels.resize(atlas_width * atlas_height * 4)
-	for variant: int in range(COLUMNS * ROWS):
-		var lobes: Array[Vector4] = _puffs(variant)
-		var relief := PackedFloat32Array()
-		relief.resize(SIZE * SIZE)
-		var tile_x: int = (variant % COLUMNS) * SIZE
-		var tile_y: int = floori(float(variant) / COLUMNS) * SIZE
-		for y: int in range(1, SIZE - 1):
-			for x: int in range(1, SIZE - 1):
-				var point := Vector2(x + 0.5, -(y + 0.5)) * (2.0 / SIZE) + Vector2(-1.0, 1.0)
-				var phase: float = variant * 1.61
-				point += Vector2(sin(point.y * 13.0 + point.x * 6.0 + phase),
-						sin(point.x * 15.0 - point.y * 5.0 + phase)) * 0.019
-				var field: float = -1.0
-				var volume: float = 0.0
-				for lobe: Vector4 in lobes:
-					var q := (point - Vector2(lobe.x, lobe.y)) / Vector2(lobe.z, lobe.w)
-					var arc: float = 1.0 - q.length_squared()
-					var distance: float = arc * minf(lobe.z, lobe.w) * 0.5
-					field = _rounded_max(field, distance, LOBE_BLEND)
-					volume = _rounded_max(volume, smoothstep(0.0, 0.92, arc) * lobe.w, 0.145)
-				relief[y * SIZE + x] = volume
-				var index: int = ((tile_y + y) * atlas_width + tile_x + x) * 4
-				pixels[index] = roundi(clampf(volume * 1.7, 0.0, 1.0) * 255.0)
-				pixels[index + 3] = roundi(smoothstep(-0.013, 0.008, field) * 255.0)
-		for y: int in range(1, SIZE - 1):
-			for x: int in range(1, SIZE - 1):
-				var p: int = y * SIZE + x
-				var slope := Vector3((relief[p - 1] - relief[p + 1]) * 29.0,
-						(relief[p + SIZE] - relief[p - SIZE]) * 29.0, 1.0).normalized()
-				var index: int = ((tile_y + y) * atlas_width + tile_x + x) * 4
-				pixels[index + 1] = roundi((0.5 + 0.5 * slope.x) * 255.0)
-				pixels[index + 2] = roundi((0.5 + 0.5 * slope.y) * 255.0)
-	var image := Image.create_from_data(atlas_width, atlas_height, false, Image.FORMAT_RGBA8, pixels)
-	image.generate_mipmaps()
-	return image
+class Shape:
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
 
 
-static func _puffs(variant: int) -> Array[Vector4]:
+static func volume(variant: int, high: bool) -> Shape:
+	var lobes: Array[Vector3] = _lobes(variant, high)
+	var shape := Shape.new()
+	var sides: int = 15 if high else 26
+	var bands: int = 9 if high else 15
+	_sample(shape, Vector3.UP, lobes)
+	for band: int in range(1, bands):
+		var latitude: float = PI * band / bands
+		for side: int in range(sides):
+			var azimuth: float = TAU * (side + 0.5 * (band % 2)) / sides
+			_sample(shape, Vector3(cos(azimuth) * sin(latitude), cos(latitude), sin(azimuth) * sin(latitude)), lobes)
+	_sample(shape, Vector3.DOWN, lobes)
+	for side: int in range(sides):
+		var next: int = (side + 1) % sides
+		_face(shape, 0, 1 + side, 1 + next)
+		for band: int in range(bands - 2):
+			var ring: int = 1 + band * sides
+			if band % 2 == 0:
+				_face(shape, ring + side, ring + sides + side, ring + next)
+				_face(shape, ring + next, ring + sides + side, ring + sides + next)
+			else:
+				_face(shape, ring + side, ring + sides + side, ring + sides + next)
+				_face(shape, ring + next, ring + side, ring + sides + next)
+		var last: int = 1 + (bands - 2) * sides
+		_face(shape, shape.points.size() - 1, last + next, last + side)
+	return shape
+
+
+static func _lobes(variant: int, high: bool) -> Array[Vector3]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7611 + variant * 137
-	var peak: float = rng.randf_range(-0.26, 0.18)
-	var bank: bool = variant % 3 == 0
-	var tower: float = rng.randf_range(0.12, 0.27) if bank else rng.randf_range(0.34, 0.49)
-	var lobes: Array[Vector4] = [
-		Vector4(-0.31, -0.32, 0.40, 0.22),
-		Vector4(0.21, -0.34, 0.44, 0.26),
-		Vector4(-0.58, -0.17, 0.27, rng.randf_range(0.20, 0.31)),
-		Vector4(-0.33, 0.03, 0.33, rng.randf_range(0.26, 0.39)),
-		Vector4(peak, tower, rng.randf_range(0.26, 0.35), rng.randf_range(0.28, 0.36)),
-		Vector4(peak + 0.15, 0.03, 0.37, 0.39),
-		Vector4(0.43, rng.randf_range(-0.15, 0.17), 0.28, rng.randf_range(0.19, 0.35)),
-		Vector4(0.66, -0.25, 0.21, rng.randf_range(0.15, 0.22)),
+	var result: Array[Vector3] = [
+		Vector3.ZERO, Vector3(0.69, 0.23, 0.48),
+		Vector3(-0.45, -0.02, 0.08), Vector3(0.48, 0.26, 0.42),
+		Vector3(0.43, -0.05, -0.12), Vector3(0.48, 0.27, 0.43),
+		Vector3(-0.26, -0.14, -0.18), Vector3(0.40, 0.23, 0.42),
+		Vector3(0.18, -0.10, 0.25), Vector3(0.42, 0.25, 0.40),
 	]
-	if variant % 3 == 2:
-		lobes.append(Vector4(peak + 0.22, tower - 0.09, 0.25, 0.27))
-	if bank:
-		lobes.append(Vector4(-0.74, -0.32, 0.14, 0.11))
-	return lobes
+	var lift: float = [0.03, 0.17, 0.09, 0.0][variant % 4] if not high else 0.0
+	for index: int in range(3 if high else 5):
+		var position := Vector3((index - (1 if high else 2)) * (0.32 if high else 0.26),
+				rng.randf_range(0.09, 0.31) + lift * (1.0 - absf(index - 2) * 0.23),
+				rng.randf_range(-0.29, 0.29))
+		var radii := Vector3(rng.randf_range(0.26, 0.42), rng.randf_range(0.25, 0.38), rng.randf_range(0.29, 0.44))
+		result.append(position)
+		result.append(radii)
+	return result
 
 
-static func _rounded_max(a: float, b: float, blend: float) -> float:
-	var overlap: float = maxf(blend - absf(a - b), 0.0) / blend
-	return maxf(a, b) + overlap * overlap * blend * 0.25
+static func _distance(point: Vector3, lobes: Array[Vector3]) -> float:
+	var distance: float = 4.0
+	for index: int in range(0, lobes.size(), 2):
+		var radii: Vector3 = lobes[index + 1]
+		var lobe: float = (((point - lobes[index]) / radii).length() - 1.0) * minf(radii.x, minf(radii.y, radii.z))
+		var overlap: float = maxf(0.115 - absf(distance - lobe), 0.0)
+		distance = minf(distance, lobe) - overlap * overlap / 0.46
+	return distance
+
+
+static func _sample(shape: Shape, direction: Vector3, lobes: Array[Vector3]) -> void:
+	var inside: float = 0.0
+	var outside: float = 1.45
+	for step: int in range(10):
+		var middle: float = (inside + outside) * 0.5
+		if _distance(direction * middle, lobes) < 0.0:
+			inside = middle
+		else:
+			outside = middle
+	var point: Vector3 = direction * (inside + outside) * 0.5
+	var d: float = _distance(point, lobes)
+	var normal := Vector3(_distance(point + Vector3.RIGHT * 0.004, lobes) - d,
+			_distance(point + Vector3.UP * 0.004, lobes) - d,
+			_distance(point + Vector3.BACK * 0.004, lobes) - d)
+	shape.points.append(point)
+	shape.normals.append(normal.normalized())
+
+
+static func _face(shape: Shape, a: int, b: int, c: int) -> void:
+	var normal: Vector3 = (shape.points[c] - shape.points[a]).cross(shape.points[b] - shape.points[a])
+	if normal.dot(shape.points[a] + shape.points[b] + shape.points[c]) < 0.0:
+		shape.indices.append_array(PackedInt32Array([a, c, b]))
+	else:
+		shape.indices.append_array(PackedInt32Array([a, b, c]))

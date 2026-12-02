@@ -1,12 +1,14 @@
 extends MeshInstance3D
 
 const CloudShapes = preload("res://procedural/sky/cloud_shapes.gd")
+const CloudTexture = preload("res://procedural/sky/cloud_texture.gd")
 const Weather = preload("res://procedural/sky/cloud_weather.gd")
 const Settings = preload("res://core/configuration/terrain_settings.gd")
 const NEAR_RIDGE := Color("#6187b8")
 const DOME_RADIUS: float = 3420.0
 
-static var _atlas: ImageTexture
+static var _grain: ImageTexture3D
+static var _shapes: Dictionary[int, CloudShapes.Shape] = {}
 
 var cloud_layer: MeshInstance3D
 var _cloud_material: ShaderMaterial
@@ -30,16 +32,18 @@ func _ready() -> void:
 	background.render_priority = -20
 	material_override = background
 
-	if _atlas == null:
-		_atlas = ImageTexture.create_from_image(CloudShapes.bake_atlas())
+	if _grain == null:
+		_grain = ImageTexture3D.new()
+		var side: int = CloudTexture.SIDE
+		_grain.create(Image.FORMAT_R8, side, side, side, false, CloudTexture.slices())
 	_cloud_material = ShaderMaterial.new()
 	_cloud_material.shader = preload("res://rendering/painted_clouds.gdshader")
 	_cloud_material.render_priority = -19
-	_cloud_material.set_shader_parameter(&"cloud_atlas", _atlas)
+	_cloud_material.set_shader_parameter(&"cloud_grain", _grain)
 	_cloud_material.set_shader_parameter(&"field_period", float(Weather.PERIOD))
 	cloud_layer = MeshInstance3D.new()
 	cloud_layer.top_level = true
-	cloud_layer.custom_aabb = AABB(Vector3(-5200.0, -100.0, -5200.0), Vector3(10400.0, 1450.0, 10400.0))
+	cloud_layer.custom_aabb = AABB(Vector3(-5200.0, -100.0, -5200.0), Vector3(10400.0, 1550.0, 10400.0))
 	cloud_layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cloud_layer.material_override = _cloud_material
 	add_child(cloud_layer)
@@ -69,18 +73,21 @@ func follow(camera: Camera3D, delta: float, anchor: Vector2i) -> void:
 
 
 static func _build_cloud_mesh(world_seed: int) -> ArrayMesh:
-	var atlas_grid := Vector2(CloudShapes.COLUMNS, CloudShapes.ROWS)
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	surface.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
-	for cloud: Weather.Cloud in Weather.field(world_seed, CloudShapes.COLUMNS * CloudShapes.ROWS):
-		@warning_ignore("integer_division")
-		var tile := Vector2(cloud.stamp % CloudShapes.COLUMNS, cloud.stamp / CloudShapes.COLUMNS)
-		for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1),
-				Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
-			surface.set_uv((tile + corner) / atlas_grid)
-			surface.set_uv2(corner)
+	surface.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
+	var first: int = 0
+	for cloud: Weather.Cloud in Weather.field(world_seed, CloudShapes.VARIANTS):
+		var key: int = cloud.stamp + cloud.layer * CloudShapes.VARIANTS
+		if not _shapes.has(key):
+			_shapes[key] = CloudShapes.volume(cloud.stamp, cloud.layer == 1)
+		var shape: CloudShapes.Shape = _shapes[key]
+		for index: int in range(shape.points.size()):
 			surface.set_color(Color(cloud.heading, cloud.size, cloud.aspect, cloud.layer))
-			surface.set_custom(0, Color(cloud.phase, 0.0, 0.0, 0.0))
-			surface.add_vertex(cloud.center)
+			surface.set_custom(0, Color(cloud.center.x, cloud.center.y, cloud.center.z, cloud.phase))
+			surface.set_normal(shape.normals[index])
+			surface.add_vertex(shape.points[index])
+		for index: int in shape.indices:
+			surface.add_index(first + index)
+		first += shape.points.size()
 	return surface.commit()

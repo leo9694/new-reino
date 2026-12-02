@@ -49,9 +49,11 @@ func _run() -> void:
 	check(clouds != null, "camada de nuvens disponível")
 	if clouds != null:
 		var cloud_material: ShaderMaterial = clouds.material_override as ShaderMaterial
-		var atlas: Texture2D = cloud_material.get_shader_parameter(&"cloud_atlas")
-		check(atlas != null and atlas.get_size() == Vector2(512, 256) and atlas.get_image().has_mipmaps(),
-				"atlas procedural das nuvens com mipmaps")
+		var grain: Texture3D = cloud_material.get_shader_parameter(&"cloud_grain")
+		check(grain != null and Vector3i(grain.get_width(), grain.get_height(), grain.get_depth()) == Vector3i(32, 32, 32),
+				"textura procedural realmente tridimensional")
+		check(clouds.mesh.get_aabb().size.y > 0.70 and clouds.mesh.surface_get_array_index_len(0) > 1000,
+				"nuvens formam volumes com espessura em uma malha indexada")
 		var low_start: Vector2 = cloud_material.get_shader_parameter(&"low_wind")
 		var high_start: Vector2 = cloud_material.get_shader_parameter(&"high_wind")
 		await create_timer(0.15).timeout

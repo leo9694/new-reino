@@ -2,11 +2,33 @@
 
 As nuvens têm volumes em creme nas partes iluminadas, sombras frias e uma segunda camada de pinceladas altas e finas. Os contornos perdem contraste perto do horizonte para manter a leitura das serras.
 
-As nuvens compartilham um atlas RGBA de 512 × 256 com mipmaps, gerado em memória. O atlas guarda oito silhuetas obtidas pela união arredondada de volumes, com cobertura e inclinações para o sombreamento pintado. O campo de nuvens usa a seed do mundo para variar posição, altitude, tamanho e orientação. A camada baixa tem massas mais densas e a camada alta tem formas mais finas e translúcidas.
+O campo de nuvens usa a seed do mundo para variar posição, altitude, tamanho e orientação. Cada nuvem tem uma superfície tridimensional fechada, amostrada a partir da união suave de lóbulos elipsoidais. A camada baixa tem massas mais densas. A alta tem formas alongadas, menos triângulos e maior mistura com a cor do céu.
 
-A cúpula do fundo acompanha a posição da câmera. As nuvens ficam em planos de orientação fixa no espaço do mundo, numa malha separada. As duas camadas têm ventos diferentes, com rajadas suaves e deformação discreta das bordas. A simulação usa tempo de execução, seed e coordenadas do mundo. A câmera escolhe a cópia periódica mais próxima do campo de 7,6 km, com transição entre cópias depois da faixa visível. A origem lógica é reduzida em inteiros antes de ir para o shader, incluindo em chunks negativos. A iluminação do terreno continua usando a configuração do ambiente.
+A cúpula do fundo acompanha a posição da câmera. Os volumes ficam em uma malha indexada separada, com profundidade e orientação no espaço do mundo. As duas camadas têm ventos diferentes, com rajadas suaves e deformação discreta. A simulação usa tempo de execução, seed e coordenadas do mundo. A câmera escolhe a cópia periódica mais próxima do campo de 7,6 km, com transição entre cópias depois da faixa visível. A origem lógica é reduzida em inteiros antes de ir para o shader, incluindo em chunks negativos. A iluminação do terreno continua usando a configuração do ambiente.
 
-## Vento no espaço do mundo
+## Nuvens com volume
+
+O shader lê uma textura procedural R8 de 32 × 32 × 32 em coordenadas locais. O pigmento varia em três eixos e acompanha a nuvem com o vento. A luz usa as normais da superfície, com sombras frias na base e tons claros nas faces voltadas para o sol. As nuvens distantes dissolvem na cor atmosférica. A textura é compartilhada e o shader faz uma leitura por fragmento, sem ray marching. As formas fechadas têm 728 triângulos na camada baixa e 240 na alta.
+
+- [Antes, com planos pintados](screenshots/nuvens_volume_antes.png) · [Depois, com volumes](screenshots/nuvens_volume_depois.png)
+- [Vista por baixo](screenshots/nuvens_volume_base.png) · [Vista em altitude](screenshots/nuvens_volume_altitude.png)
+
+O teste headless verificou o fechamento e o sentido das faces das 16 variantes de malha e a variação da textura entre fatias. A suíte `Testar.ps1 -Grafico` passou em 133,41 s, com a textura 3D e a independência da câmera verificadas no renderizador.
+
+### Benchmark dos volumes
+
+Base `3ddc343`, Godot 4.7.2 Compatibility, Intel UHD OpenGL 3.3 (32.0.101.7088), Core i5-1235U e Windows 11. Perfil Leve, seed 28491, 1280 × 720, raio dois e sombras ativas. Uma execução de `Medir.ps1 -Perfil Leve -Ceu` por versão, com captura também habilitada na base.
+
+| Vista | FPS antes → depois | Quadro médio (ms) | p95 (ms) | p99 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Floresta | 105,11 → 120,21 | 9,51 → 8,32 | 16,16 → 8,87 | 20,08 → 9,07 |
+| Deserto | 114,47 → 118,95 | 8,74 → 8,41 | 12,60 → 8,95 | 16,79 → 13,04 |
+| Transição | 110,46 → 112,96 | 9,05 → 8,85 | 15,08 → 13,54 | 17,12 → 19,75 |
+| Travessia de 128 m | 105,63 → 100,65 | 9,47 → 9,94 | 15,97 → 16,99 | 23,84 → 19,81 |
+
+As vistas fixas ganharam cerca de 32.100 primitivas, com as mesmas chamadas de desenho. A RAM de pico passou de 423,2 para 404,2 MiB. A geração média dos 60 chunks passou de 155,95 para 113,93 ms. O benchmark mede a cena completa e manteve colisão nas 76 amostras da travessia.
+
+## Primeira versão do vento no espaço do mundo
 
 Na seed 28491, a câmera fixa mostra as nuvens atravessando a paisagem, com paralaxe entre camadas. A última captura inclina a câmera para cima.
 
