@@ -9,6 +9,7 @@ const Generator = preload("res://procedural/geometry/procedural_material_generat
 const Options = preload("res://core/configuration/visual_settings.gd")
 const Scatter = preload("res://procedural/biomes/scatter.gd")
 const Job = preload("res://world/chunk_job.gd")
+const CloudWeather = preload("res://procedural/sky/cloud_weather.gd")
 
 var _demo: Demo
 var _failures: int
@@ -51,11 +52,15 @@ func _run() -> void:
 		var atlas: Texture2D = cloud_material.get_shader_parameter(&"cloud_atlas")
 		check(atlas != null and atlas.get_size() == Vector2(512, 256) and atlas.get_image().has_mipmaps(),
 				"atlas procedural das nuvens com mipmaps")
-		var previous_wind: Basis = clouds.basis
+		var low_start: Vector2 = cloud_material.get_shader_parameter(&"low_wind")
+		var high_start: Vector2 = cloud_material.get_shader_parameter(&"high_wind")
 		await create_timer(0.15).timeout
-		check(not clouds.basis.is_equal_approx(previous_wind)
-				and _demo.painted_sky.global_position.is_equal_approx(_demo.explorer.camera.global_position),
-				"o vento move o campo de nuvens e o céu acompanha a câmera")
+		var low_end: Vector2 = cloud_material.get_shader_parameter(&"low_wind")
+		var high_end: Vector2 = cloud_material.get_shader_parameter(&"high_wind")
+		check(low_end.x > low_start.x and high_end.x - high_start.x > (low_end.x - low_start.x)
+				and clouds.global_transform.is_equal_approx(Transform3D.IDENTITY),
+				"duas camadas são advectadas sem girar a malha")
+		_check_cloud_observer(clouds, cloud_material)
 	await create_timer(0.22).timeout
 	var y: float = _demo.explorer.position.y
 	Input.action_press("jump")
@@ -356,6 +361,32 @@ func _capture_botanical_families(gallery: Control, book: FloraBook) -> void:
 			sheet.blit_rect(image, Rect2i(Vector2i.ZERO, tile), Vector2i(family % 2, floori(family / 2.0)) * tile)
 			break
 	sheet.save_png(ProjectSettings.globalize_path("res://docs/screenshots/flora_2_familias.png"))
+
+
+func _check_cloud_observer(clouds: MeshInstance3D, material: ShaderMaterial) -> void:
+	var sky = _demo.painted_sky
+	var camera: Camera3D = _demo.explorer.camera
+	var camera_pose: Transform3D = camera.global_transform
+	var visible_mesh: Mesh = clouds.mesh
+	var wind: Vector2 = material.get_shader_parameter(&"low_wind")
+	var anchor: Vector2i = _demo.stream.anchor
+	camera.rotate_object_local(Vector3.RIGHT, 0.8)
+	camera.global_position += Vector3(60.0, 17.0, -29.0)
+	sky.follow(camera, 0.0, anchor)
+	check(clouds.global_transform.is_equal_approx(Transform3D.IDENTITY) and clouds.mesh == visible_mesh
+			and material.get_shader_parameter(&"low_wind") == wind and sky.global_position == camera.global_position,
+			"mover e inclinar a câmera não altera transformações, seed ou vento das nuvens")
+	var shift := Vector2i(16, -16)
+	camera.global_position -= Vector3(shift.x, 0.0, shift.y) * Job.SIZE
+	sky.follow(camera, 0.0, anchor + shift)
+	var phase: Vector2 = material.get_shader_parameter(&"world_origin")
+	var logical: Vector2 = phase + Vector2(camera.global_position.x, camera.global_position.z)
+	var expected: Vector2 = Vector2(anchor) * Job.SIZE + Vector2(camera_pose.origin.x + 60.0, camera_pose.origin.z - 29.0)
+	check(is_equal_approx(fposmod(logical.x, CloudWeather.PERIOD), fposmod(expected.x, CloudWeather.PERIOD))
+			and is_equal_approx(fposmod(logical.y, CloudWeather.PERIOD), fposmod(expected.y, CloudWeather.PERIOD)),
+			"rebase conserva as coordenadas das nuvens relativas à câmera")
+	camera.global_transform = camera_pose
+	sky.follow(camera, 0.0, anchor)
 
 
 func _wait_flora_preview(key: Vector2i) -> void:

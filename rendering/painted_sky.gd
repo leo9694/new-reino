@@ -1,19 +1,18 @@
 extends MeshInstance3D
 
 const CloudShapes = preload("res://procedural/sky/cloud_shapes.gd")
+const Weather = preload("res://procedural/sky/cloud_weather.gd")
+const Settings = preload("res://core/configuration/terrain_settings.gd")
 const NEAR_RIDGE := Color("#6187b8")
 const DOME_RADIUS: float = 3420.0
-const CLOUD_RADIUS: float = 3220.0
-const CLOUD_COUNT: int = 64
-const GOLDEN_ANGLE: float = 2.3999632297
 
 static var _atlas: ImageTexture
-static var _cloud_mesh: ArrayMesh
 
 var cloud_layer: MeshInstance3D
 var _cloud_material: ShaderMaterial
 var _elapsed: float
-var _wind_angle: float
+var _world_seed: int
+var _has_world: bool
 
 
 func _ready() -> void:
@@ -33,60 +32,55 @@ func _ready() -> void:
 
 	if _atlas == null:
 		_atlas = ImageTexture.create_from_image(CloudShapes.bake_atlas())
-		_cloud_mesh = _build_cloud_mesh()
 	_cloud_material = ShaderMaterial.new()
 	_cloud_material.shader = preload("res://rendering/painted_clouds.gdshader")
 	_cloud_material.render_priority = -19
 	_cloud_material.set_shader_parameter(&"cloud_atlas", _atlas)
+	_cloud_material.set_shader_parameter(&"field_period", float(Weather.PERIOD))
 	cloud_layer = MeshInstance3D.new()
-	cloud_layer.mesh = _cloud_mesh
+	cloud_layer.top_level = true
+	cloud_layer.custom_aabb = AABB(Vector3(-5200.0, -100.0, -5200.0), Vector3(10400.0, 1450.0, 10400.0))
 	cloud_layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cloud_layer.material_override = _cloud_material
 	add_child(cloud_layer)
+	cloud_layer.global_transform = Transform3D.IDENTITY
 
 
-func follow(camera: Camera3D, delta: float) -> void:
+func configure(world_seed: int) -> void:
+	if cloud_layer == null or (_has_world and world_seed == _world_seed):
+		return
+	_world_seed = world_seed
+	_has_world = true
+	_elapsed = 0.0
+	cloud_layer.mesh = _build_cloud_mesh(world_seed)
+
+
+func follow(camera: Camera3D, delta: float, anchor: Vector2i) -> void:
 	if cloud_layer == null:
 		return
 	global_position = camera.global_position
-	_elapsed = fposmod(_elapsed + delta, TAU * 20.0)
-	# The whole field follows one wind. Small gusts change drift and flex the crowns.
-	var gust: float = sin(_elapsed * 0.35) * 0.26 + sin(_elapsed * 0.75) * 0.09
-	_wind_angle = fposmod(_wind_angle + delta * (0.0105 + gust * 0.006), TAU)
-	cloud_layer.basis = Basis(Vector3.UP, _wind_angle)
-	_cloud_material.set_shader_parameter(&"flow_phase", _elapsed * 0.35)
-	_cloud_material.set_shader_parameter(&"gust", gust)
+	_elapsed += delta
+	var phase := Vector2(posmod(anchor.x * Settings.CHUNK_SIZE, Weather.PERIOD),
+			posmod(anchor.y * Settings.CHUNK_SIZE, Weather.PERIOD))
+	_cloud_material.set_shader_parameter(&"world_origin", phase)
+	_cloud_material.set_shader_parameter(&"low_wind", Weather.wind_phase(_elapsed, 0))
+	_cloud_material.set_shader_parameter(&"high_wind", Weather.wind_phase(_elapsed, 1))
+	_cloud_material.set_shader_parameter(&"flex_phase", fposmod(_elapsed * 0.18, TAU))
 
 
-static func _build_cloud_mesh() -> ArrayMesh:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 72814
+static func _build_cloud_mesh(world_seed: int) -> ArrayMesh:
+	var atlas_grid := Vector2(CloudShapes.COLUMNS, CloudShapes.ROWS)
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i: int in range(CLOUD_COUNT):
-		var y: float = 1.0 - 2.0 * (i + 0.5) / CLOUD_COUNT + rng.randf_range(-0.030, 0.030)
-		var angle: float = (i + 0.4) * GOLDEN_ANGLE + rng.randf_range(-0.15, 0.15)
-		var horizontal: float = sqrt(maxf(1.0 - y * y, 0.0))
-		var direction := Vector3(cos(angle) * horizontal, y, sin(angle) * horizontal)
-		direction = direction.normalized()
-		var right := Vector3(sin(angle), 0.0, -cos(angle))
-		var up: Vector3 = direction.cross(right)
-		var width: float = rng.randf_range(420.0, 735.0)
-		var height: float = width * rng.randf_range(0.43, 0.68)
-		var variant: int = rng.randi_range(0, CloudShapes.COLUMNS * CloudShapes.ROWS - 1)
-		if variant % 3 == 0:
-			width *= 1.14
-			height *= 0.78
-		elif variant % 3 == 2:
-			width *= 0.87
-			height *= 1.18
-		var tile := Vector2(variant % CloudShapes.COLUMNS, floori(float(variant) / CloudShapes.COLUMNS))
-		var shape_seed: float = rng.randf()
+	surface.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
+	for cloud: Weather.Cloud in Weather.field(world_seed, CloudShapes.COLUMNS * CloudShapes.ROWS):
+		@warning_ignore("integer_division")
+		var tile := Vector2(cloud.stamp % CloudShapes.COLUMNS, cloud.stamp / CloudShapes.COLUMNS)
 		for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1),
 				Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
-			surface.set_uv((tile + corner) / Vector2(CloudShapes.COLUMNS, CloudShapes.ROWS))
+			surface.set_uv((tile + corner) / atlas_grid)
 			surface.set_uv2(corner)
-			surface.set_color(Color(shape_seed, 0.0, 0.0))
-			surface.add_vertex(direction * CLOUD_RADIUS + right * (corner.x * 2.0 - 1.0) * width
-					+ up * (1.0 - 2.0 * corner.y) * height)
+			surface.set_color(Color(cloud.heading, cloud.size, cloud.aspect, cloud.layer))
+			surface.set_custom(0, Color(cloud.phase, 0.0, 0.0, 0.0))
+			surface.add_vertex(cloud.center)
 	return surface.commit()

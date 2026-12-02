@@ -79,6 +79,7 @@ func request_generation(next: Settings) -> void:
 	settings = next
 	laboratory.sync_fields(next)
 	stream.configure(next)
+	painted_sky.configure(next.world_seed)
 	travel_to(stream.field.climate.locate(Climate.Region.FOREST, Vector2i.ZERO))
 	_face_landscape()
 	laboratory.world_changed(global_flat())
@@ -121,7 +122,7 @@ func _process(delta: float) -> void:
 	botanical.poll()
 	_update_flora_marker()
 	_distant_landscape.update_region(stream.field, stream.center, stream.anchor, stream.radius, stream.hydrology)
-	painted_sky.follow(explorer.camera, delta)
+	painted_sky.follow(explorer.camera, delta, stream.anchor)
 	if DisplayServer.get_name() != "headless":
 		_update_camera_water()
 	if waiting and stream.ready_to_walk(explorer.position):
