@@ -277,6 +277,8 @@ func _update_flora_marker() -> void:
 
 
 func _exit_tree() -> void:
+	if ecology != null:
+		ecology.flush()
 	_save_clock()
 	botanical.close()
 
@@ -285,14 +287,18 @@ func _open_clock(next: Settings) -> void:
 	var key: String = next.ecology_key()
 	if key == _clock_key:
 		return
+	if ecology != null:
+		ecology.flush()
 	_save_clock()
 	_clock_key = key
 	world_time = TimeEngine.new()
-	ecology = Ecology.new(next.world_seed)
 	_clock_path = ""
+	var folder: String = ""
 	if DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--benchmark"):
 		_clock_path = "user://world_clock_%s.dat" % key
+		folder = "user://world_flora_%s" % key
 		world_time.restore(State.load_snapshot(_clock_path))
+	ecology = Ecology.new(next.world_seed, folder)
 	_update_atmosphere()
 
 
@@ -301,7 +307,7 @@ func _ecology_step(delta: float) -> void:
 		return
 	ecology.move(global_flat())
 	var rain: float = stream.hydrology.precipitation / maxf(0.35, stream.hydrology.evaporation)
-	ecology.update(world_time.day(), rain, stream.sample_ecology)
+	ecology.update(world_time.day(), rain, stream.sample_ecology, stream.refresh_flora_water)
 	_ecology_refresh -= delta
 	if _ecology_refresh <= 0.0:
 		_ecology_refresh = 0.50

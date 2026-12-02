@@ -5,10 +5,14 @@ const Population = preload("res://procedural/flora/flora_population.gd")
 const Catalog = preload("res://procedural/flora/flora_catalog.gd")
 const Soil = preload("res://procedural/flora/soil_resources.gd")
 const Preview = preload("res://procedural/flora/flora_preview_data.gd")
+const State = preload("res://procedural/flora/flora_state.gd")
+const Seed = preload("res://core/seeds/world_seed.gd")
 
 const BUDGET_USEC: int = 1000
 const NEAR_RADIUS: int = 1
 const MAX_RADIUS: int = 3
+const MAX_CACHED: int = 81
+const CELL_FORMAT: int = 1
 
 var population: Population
 var center := Vector2i(2147483647, 2147483647)
@@ -16,12 +20,21 @@ var radius: int = MAX_RADIUS
 var last_usec: int
 var last_update_day: int
 var changed: bool
+var unloaded: int
+var storage: String
 var _window: Array[Vector2i] = []
+var _wanted: Dictionary[Vector2i, bool] = {}
+var _dirty: Dictionary[Vector2i, bool] = {}
+var _pending_seed: Dictionary[Vector2i, Dictionary] = {}
+var _save_at: int
 var _cursor: int
 
 
-func _init(world_seed: int) -> void:
+func _init(world_seed: int, folder: String = "") -> void:
 	population = Population.new(Catalog.new(world_seed))
+	storage = folder
+	if not storage.is_empty():
+		DirAccess.make_dir_recursive_absolute(storage)
 
 
 func move(point: Vector2) -> void:
@@ -31,16 +44,19 @@ func move(point: Vector2) -> void:
 		return
 	center = next
 	_window.clear()
+	_wanted.clear()
 	for width: int in range(extent + 1):
 		for z: int in range(-width, width + 1):
 			for x: int in range(-width, width + 1):
 				if maxi(absi(x), absi(z)) == width:
-					_window.append(center + Vector2i(x, z))
+					var key := center + Vector2i(x, z)
+					_window.append(key)
+					_wanted[key] = true
 	_cursor = 0
 	changed = true
 
 
-func update(target_day: int, rain: float, soil_at: Callable) -> void:
+func update(target_day: int, rain: float, soil_at: Callable, refresh_water: Callable = Callable()) -> void:
 	if _window.is_empty():
 		return
 	var started: int = Time.get_ticks_usec()
@@ -50,26 +66,127 @@ func update(target_day: int, rain: float, soil_at: Callable) -> void:
 		_cursor = (_cursor + 1) % _window.size()
 		count += 1
 		if not population.cells.has(key):
-			var soil: Soil = soil_at.call(key)
-			if soil == null:
+			if population.cells.size() >= MAX_CACHED and not _evict():
 				continue
-			population.add_cell(key, soil)
+			if not _load_cell(key):
+				var soil: Soil = soil_at.call(key)
+				if soil == null:
+					continue
+				population.add_cell(key, soil)
+			changed = true
 		var cell: Population.Cell = population.cells[key]
 		var age: int = target_day - cell.last_day
 		if age <= 0:
+			_receive_seeds(key, cell.last_day)
 			continue
 		var near: bool = _distance(key) <= NEAR_RADIUS
 		var stride: int = 1 if near else 7
 		if age < stride and not near:
+			_receive_seeds(key, cell.last_day)
 			continue
-		var days: int = mini(age, 30 if age > 30 else stride)
+		if age > 720:
+			stride = 90
+		elif age > 30:
+			stride = 30
+		var days: int = mini(age, stride - posmod(cell.last_day, stride))
+		if refresh_water.is_valid() and age <= 7:
+			refresh_water.call(key, cell.soil)
+		_receive_seeds(key, cell.last_day)
 		var arrivals: Dictionary[Vector2i, Dictionary] = {}
 		population.step_cell(key, cell.last_day, days, rain, arrivals)
 		for destination: Vector2i in arrivals:
-			population.accept_seeds(destination, arrivals[destination])
+			_queue_seeds(destination, cell.last_day, arrivals[destination])
+		_receive_seeds(key, cell.last_day)
+		_dirty[key] = true
 		last_update_day = maxi(last_update_day, cell.last_day)
 		changed = true
 	last_usec = Time.get_ticks_usec() - started
+	if not _dirty.is_empty() and not storage.is_empty() and Time.get_ticks_msec() >= _save_at and last_usec < BUDGET_USEC:
+		_save_at = Time.get_ticks_msec() + 250
+		_save_cell(_dirty.keys()[0])
+		last_usec = Time.get_ticks_usec() - started
+
+
+func _queue_seeds(key: Vector2i, day: int, births: Dictionary) -> void:
+	if not _pending_seed.has(key):
+		_pending_seed[key] = {}
+	var pending: Dictionary = _pending_seed[key]
+	if not pending.has(day):
+		pending[day] = {}
+	var deposit: Dictionary = pending[day]
+	for id: int in births:
+		deposit[id] = float(deposit.get(id, 0.0)) + float(births[id])
+	_dirty[key] = true
+
+
+func _receive_seeds(key: Vector2i, day: int) -> void:
+	var pending: Dictionary = _pending_seed.get(key, {})
+	var days: Array = pending.keys()
+	days.sort()
+	for arrival: int in days:
+		if arrival > day:
+			break
+		population.accept_seeds(key, pending[arrival])
+		pending.erase(arrival)
+		_dirty[key] = true
+	if pending.is_empty():
+		_pending_seed.erase(key)
+
+
+func _evict() -> bool:
+	var candidate: Vector2i
+	var farthest: int = -1
+	for key: Vector2i in population.cells:
+		var gap: int = _distance(key)
+		if not _wanted.has(key) and gap > farthest:
+			candidate = key
+			farthest = gap
+	if farthest < 0 or (_dirty.has(candidate) and not _save_cell(candidate)):
+		return false
+	population.cells.erase(candidate)
+	_pending_seed.erase(candidate)
+	unloaded += 1
+	return true
+
+
+func _cell_path(key: Vector2i) -> String:
+	return storage.path_join("%d_%d.dat" % [key.x, key.y])
+
+
+func _load_cell(key: Vector2i) -> bool:
+	if storage.is_empty():
+		return false
+	var record: Dictionary = State.load_snapshot(_cell_path(key))
+	if record.get("cell_format") != CELL_FORMAT or record.get("center") != key:
+		return false
+	var restored: Population = State.restore(population.catalog, record)
+	if restored == null:
+		return false
+	var cell: Population.Cell = restored.cells[key]
+	cell.last_day = restored.day
+	population.cells[key] = cell
+	if record.get("pending") is Dictionary and not record.pending.is_empty():
+		_pending_seed[key] = record.pending
+	last_update_day = maxi(last_update_day, cell.last_day)
+	return true
+
+
+func _save_cell(key: Vector2i) -> bool:
+	if not storage.is_empty():
+		var cell: Population.Cell = population.cells[key]
+		var record := {"format": State.FORMAT, "cell_format": CELL_FORMAT, "flora": Seed.FLORA_VERSION,
+				"seed": population.catalog.world_seed, "day": cell.last_day, "center": key,
+				"cells": [State.cell_row(key, cell)], "pending": _pending_seed.get(key, {})}
+		if State.save(_cell_path(key), record) != OK:
+			return false
+	_dirty.erase(key)
+	return true
+
+
+func flush() -> void:
+	for key: Vector2i in _dirty.keys():
+		if not _save_cell(key):
+			push_warning("Falha ao salvar a célula ecológica %s." % str(key))
 
 
 func visual_state() -> Dictionary[Vector2i, PackedVector4Array]:

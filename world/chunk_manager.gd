@@ -335,7 +335,21 @@ func sample_ecology(key: Vector2i) -> FloraSoil:
 	var chunk: Chunk = chunks.get(chunk_key)
 	if chunk == null:
 		return null
-	return FloraSoil.sample(field, key, chunk.flora_water)
+	var soil: FloraSoil = FloraSoil.sample(field, key, chunk.flora_water)
+	refresh_flora_water(key, soil)
+	return soil
+
+
+func refresh_flora_water(key: Vector2i, soil: FloraSoil) -> void:
+	var center_point: Vector2 = FloraSoil.center(key)
+	var chunk_key := Vector2i((center_point / Job.SIZE).floor())
+	var chunk: Chunk = chunks.get(chunk_key)
+	if chunk == null or chunk.water_volume == null:
+		return
+	var point: Vector2 = center_point - Vector2(chunk_key) * Job.SIZE
+	soil.depth_m = maxf(0.0, chunk.water_volume.depth_at(Vector3(point.x, soil.altitude, point.y),
+			hydrology.runoff, hydrology.groundwater, hydrology.evaporation))
+	soil.inundated = soil.depth_m > 0.035
 
 
 func _process_flora_preview(deadline: int) -> void:

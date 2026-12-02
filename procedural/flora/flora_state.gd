@@ -17,19 +17,22 @@ static func snapshot(plot: Population, center: Vector2i) -> Dictionary:
 	var keys: Array[Vector2i] = plot.cells.keys()
 	keys.sort()
 	for key: Vector2i in keys:
-		var cell: Population.Cell = plot.cells[key]
-		var values := PackedFloat64Array()
-		for property: StringName in SOIL_PROPERTIES:
-			values.append(cell.soil.get(property))
-		var residents: Array = []
-		var ids: Array[int] = cell.residents.keys()
-		ids.sort()
-		for id: int in ids:
-			var cohort: Population.Cohort = cell.residents[id]
-			residents.append([id, PackedFloat64Array([cohort.juveniles, cohort.adults, cohort.old, cohort.seeds, cohort.biomass])])
-		rows.append([key, values, cell.soil.inundated, cell.pressure, cell.litter, residents])
+		rows.append(cell_row(key, plot.cells[key]))
 	return {"format": FORMAT, "flora": Seed.FLORA_VERSION, "seed": plot.catalog.world_seed, "day": plot.day,
 			"center": center, "abundance": plot.abundance, "cells": rows}
+
+
+static func cell_row(key: Vector2i, cell: Population.Cell) -> Array:
+	var values := PackedFloat64Array()
+	for property: StringName in SOIL_PROPERTIES:
+		values.append(cell.soil.get(property))
+	var residents: Array = []
+	var ids: Array[int] = cell.residents.keys()
+	ids.sort()
+	for id: int in ids:
+		var cohort: Population.Cohort = cell.residents[id]
+		residents.append([id, PackedFloat64Array([cohort.juveniles, cohort.adults, cohort.old, cohort.seeds, cohort.biomass])])
+	return [key, values, cell.soil.inundated, cell.pressure, cell.litter, residents]
 
 
 static func restore(book: Catalog, data: Dictionary) -> Population:
