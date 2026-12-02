@@ -15,6 +15,8 @@ const PaintedSky = preload("res://rendering/painted_sky.gd")
 const Genome = preload("res://procedural/flora/plant_genome.gd")
 const FloraSoil = preload("res://procedural/flora/soil_resources.gd")
 const Botanical = preload("res://rendering/botanical_cache.gd")
+const Appearance = preload("res://procedural/flora/plant_appearance.gd")
+const Graphics = preload("res://core/configuration/visual_settings.gd")
 const FloraOutline = preload("res://rendering/flora_outline.gdshader")
 
 const REBASE_METERS: float = 1024.0
@@ -201,14 +203,17 @@ func locate_flora(plant: Genome, point: Vector2, soil: FloraSoil) -> void:
 	_flora_specimen.name = "ExemplarFlora"
 	_flora_specimen.set_meta("species_id", plant.id)
 	_marked_plant = plant
-	_flora_tier = int(stream.options.profile == 0)
+	_flora_tier = int(stream.options.profile == Graphics.Profile.ULTRA)
+	var state: Appearance = Appearance.adult_in(plant, soil)
 	_flora_material = botanical.material(plant)
-	_flora_specimen.mesh = botanical.mesh(plant, stream.art, _flora_tier, 3, true, true)
+	_flora_material.set_shader_parameter(&"tissue_tint", state.pigments(plant))
+	var variation: int = Seed.derive(plant.id, "specimen_site", Vector2i(point), Seed.FLORA_VISUAL_VERSION) % 4
+	_flora_specimen.mesh = botanical.mesh(plant, stream.art, _flora_tier, state.stage, state.blooming, state.fruiting, variation)
 	_flora_specimen.material_override = _flora_material
 	_flora_texture_ready = botanical.bind_texture(_flora_material, plant, _flora_tier)
 	_flora_specimen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var bounds: AABB = _flora_specimen.mesh.get_aabb()
-	var height: float = maxf(0.045, lerpf(plant.height_m.x, plant.height_m.y, 0.74))
+	var height: float = maxf(0.045, lerpf(plant.height_m.x, plant.height_m.y, 0.48 + state.health * 0.39))
 	var vertical: float = height / maxf(bounds.end.y, 0.01)
 	var width: float = lerpf(0.77, 1.25, float(plant.leaf) / 5.0)
 	_flora_specimen.scale = Vector3(vertical * width, vertical, vertical / width)

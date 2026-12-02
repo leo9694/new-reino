@@ -4,6 +4,7 @@ const Catalog = preload("res://procedural/flora/flora_catalog.gd")
 const Genome = preload("res://procedural/flora/plant_genome.gd")
 const Specimen = preload("res://procedural/geometry/flora_specimen.gd")
 const TextureRecipe = preload("res://procedural/geometry/genetic_material.gd")
+const Appearance = preload("res://procedural/flora/plant_appearance.gd")
 const Art = preload("res://core/configuration/art_settings.gd")
 
 var _failures: int
@@ -28,6 +29,13 @@ func _initialize() -> void:
 		_check(a.form == other.form and a.palette == other.palette and a.signature == plant.id,
 				"genoma visual determinístico %s" % plant.name)
 		forms[a.form] = true
+		var mature: Appearance = Appearance.preview(plant, 0.4, 1.0, 0.0, true, true, false)
+		var young: Appearance = Appearance.preview(plant, 0.018, 1.0, 0.0, true, true, false)
+		var frail: Appearance = Appearance.preview(plant, 0.4, 0.25, 0.86, true, true, false)
+		var dead: Appearance = Appearance.preview(plant, 0.97, 0.0, 1.0, true, true, true)
+		_check(young.stage < mature.stage and not young.blooming and not dead.fruiting
+				and frail.pigments(plant) != mature.pigments(plant)
+				and dead.pigments(plant) != frail.pigments(plant), "idade e estresse independentes")
 		var tissue: int = a.organs[0]
 		var tile: Image = TextureRecipe.bake(plant, tissue, 32)
 		_check(tile.has_mipmaps() and tile.get_size() == Vector2i(32, 32), "máscara genética com mipmaps")
