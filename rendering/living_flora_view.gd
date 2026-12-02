@@ -1,0 +1,105 @@
+extends Node3D
+## At most nine visible cohort representatives. All population data stays in WorldEcology.
+
+const Recruits = preload("res://procedural/flora/flora_recruits.gd")
+const Genome = preload("res://procedural/flora/plant_genome.gd")
+const Appearance = preload("res://procedural/flora/plant_appearance.gd")
+const Botanical = preload("res://rendering/botanical_cache.gd")
+const Manager = preload("res://world/chunk_manager.gd")
+const Job = preload("res://world/chunk_job.gd")
+const Soil = preload("res://procedural/flora/soil_resources.gd")
+
+const MAX_ITEMS: int = 9
+
+class Exhibit:
+	var node: MeshInstance3D
+	var candidate: Recruits.Recruit
+	var material: ShaderMaterial
+	var phase: Vector4i
+	var texture_ready: bool
+	var height: float
+	var size: float
+	var retiring: bool
+	var dirty: bool
+
+var _items: Dictionary[String, Exhibit] = {}
+var _wanted: Dictionary[String, Recruits.Recruit] = {}
+
+
+func select(candidates: Array[Recruits.Recruit]) -> void:
+	_wanted.clear()
+	for candidate: Recruits.Recruit in candidates:
+		var cell := Vector2i((candidate.point / Soil.CELL_METERS).floor())
+		var id: String = "%d/%d/%d/%d" % [cell.x, cell.y, candidate.species.id, candidate.slot]
+		_wanted[id] = candidate
+		if _items.has(id):
+			_items[id].dirty = true
+
+
+func update(delta: float, stream: Manager, bank: Botanical) -> void:
+	visible = stream.options.vegetation and stream.flora_preview_day < 0
+	if not visible:
+		return
+	var generated: bool = false
+	for id: String in _items.keys():
+		var item: Exhibit = _items[id]
+		var target: Recruits.Recruit = _wanted.get(id)
+		item.retiring = target == null
+		if not item.retiring:
+			item.candidate = target
+			if not generated and item.dirty:
+				generated = _refresh(item, stream, bank)
+			elif not item.texture_ready:
+				item.texture_ready = bank.bind_texture(item.material, item.candidate.species, 1)
+		var local: Vector2 = item.candidate.point - Vector2(stream.anchor) * Job.SIZE
+		item.node.position = Vector3(local.x, item.height, local.y)
+		item.node.visible = stream.chunks.has(stream.logical_key(item.node.position)) and (
+				stream.options.secondary_vegetation or item.candidate.species.functional_type == Genome.Type.TREE)
+		var scale_to: float = 0.0 if item.retiring else item.size
+		var size: float = lerpf(item.node.scale.y, scale_to, 1.0 - exp(-delta * 4.0))
+		item.node.scale = Vector3.ONE * maxf(size, 0.001)
+		if item.retiring and size < 0.01:
+			item.node.queue_free()
+			_items.erase(id)
+	if generated or _items.size() >= MAX_ITEMS:
+		return
+	for id: String in _wanted:
+		if _items.has(id):
+			continue
+		var candidate: Recruits.Recruit = _wanted[id]
+		var height: float = stream.recruit_height(candidate.point)
+		if not is_finite(height):
+			continue
+		var item := Exhibit.new()
+		item.candidate = candidate
+		item.height = height
+		item.phase = Vector4i(-1, -1, -1, -1)
+		item.material = bank.material(candidate.species)
+		item.node = MeshInstance3D.new()
+		item.node.scale = Vector3.ONE * 0.001
+		item.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		item.node.material_override = item.material
+		item.node.set_meta(&"flora_id", id)
+		add_child(item.node)
+		_refresh(item, stream, bank)
+		_items[id] = item
+		break
+
+
+func _refresh(item: Exhibit, stream: Manager, bank: Botanical) -> bool:
+	item.dirty = false
+	var candidate: Recruits.Recruit = item.candidate
+	var plant: Genome = candidate.species
+	var state: Appearance = Appearance.preview(plant, candidate.age_fraction, candidate.health, candidate.stress,
+			candidate.health > 0.30, candidate.health > 0.46, false)
+	var phase := Vector4i(state.stage, int(state.blooming), int(state.fruiting), hash(stream.art.paint_signature()))
+	var remesh: bool = phase != item.phase
+	if remesh:
+		item.phase = phase
+		item.node.mesh = bank.mesh(plant, stream.art, 1, state.stage, state.blooming, state.fruiting)
+	var target_height: float = lerpf(plant.height_m.x, plant.height_m.y, 0.43) * lerpf(0.24, 1.0, state.maturity)
+	item.size = target_height / maxf(item.node.mesh.get_aabb().size.y, 0.04)
+	item.material.set_shader_parameter(&"tissue_tint", state.pigments(plant))
+	if not item.texture_ready:
+		item.texture_ready = bank.bind_texture(item.material, plant, 1)
+	return remesh

@@ -7,6 +7,7 @@ const Soil = preload("res://procedural/flora/soil_resources.gd")
 const Preview = preload("res://procedural/flora/flora_preview_data.gd")
 const State = preload("res://procedural/flora/flora_state.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
+const Recruits = preload("res://procedural/flora/flora_recruits.gd")
 
 const BUDGET_USEC: int = 1000
 const NEAR_RADIUS: int = 1
@@ -194,8 +195,26 @@ func visual_state() -> Dictionary[Vector2i, PackedVector4Array]:
 	for key: Vector2i in _window:
 		var cell: Population.Cell = population.cells.get(key)
 		if cell != null and cell.last_day > 0:
-			result[key] = Preview.cell_state(population.catalog, cell)
+			var values: PackedVector4Array = Preview.cell_state(population.catalog, cell)
+			var blend: float = smoothstep(0.0, 60.0, float(cell.last_day))
+			for i: int in range(values.size()):
+				values[i] = Vector4.ONE.lerp(values[i], blend)
+			result[key] = values
 	changed = false
+	return result
+
+
+func recruits() -> Array[Recruits.Recruit]:
+	var result: Array[Recruits.Recruit] = []
+	for key: Vector2i in _window:
+		if _distance(key) > NEAR_RADIUS:
+			break
+		var cell: Population.Cell = population.cells.get(key)
+		if cell == null or cell.soil.inundated:
+			continue
+		var candidate: Recruits.Recruit = Recruits.select_candidate(key, cell, population.catalog)
+		if candidate != null:
+			result.append(candidate)
 	return result
 
 

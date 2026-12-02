@@ -21,6 +21,7 @@ const FloraOutline = preload("res://rendering/flora_outline.gdshader")
 const TimeEngine = preload("res://core/time/world_time.gd")
 const State = preload("res://procedural/flora/flora_state.gd")
 const Ecology = preload("res://procedural/flora/world_ecology.gd")
+const LivingView = preload("res://rendering/living_flora_view.gd")
 
 const REBASE_METERS: float = 1024.0
 
@@ -30,6 +31,7 @@ const REBASE_METERS: float = 1024.0
 var settings := Settings.new()
 var world_time := TimeEngine.new()
 var ecology: Ecology
+var _living_flora := LivingView.new()
 var _ecology_refresh: float
 var _clock_path: String
 var _clock_key: String
@@ -58,6 +60,7 @@ func _ready() -> void:
 	Style.atmosphere($Environment.environment, $Sun)
 	add_child(_distant_landscape)
 	add_child(painted_sky)
+	add_child(_living_flora)
 	laboratory = Laboratory.new()
 	laboratory.stream = stream
 	laboratory.botanical = botanical
@@ -299,6 +302,7 @@ func _open_clock(next: Settings) -> void:
 		folder = "user://world_flora_%s" % key
 		world_time.restore(State.load_snapshot(_clock_path))
 	ecology = Ecology.new(next.world_seed, folder)
+	_living_flora.select([])
 	_update_atmosphere()
 
 
@@ -313,6 +317,9 @@ func _ecology_step(delta: float) -> void:
 		_ecology_refresh = 0.50
 		if ecology.changed:
 			stream.set_world_flora(ecology.visual_state())
+			_living_flora.select(ecology.recruits())
+	if DisplayServer.get_name() != "headless":
+		_living_flora.update(delta, stream, botanical)
 
 
 func _save_clock() -> void:

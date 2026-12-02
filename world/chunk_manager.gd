@@ -352,6 +352,22 @@ func refresh_flora_water(key: Vector2i, soil: FloraSoil) -> void:
 	soil.inundated = soil.depth_m > 0.035
 
 
+func recruit_height(point: Vector2) -> float:
+	var key := Vector2i((point / Job.SIZE).floor())
+	var chunk: Chunk = chunks.get(key)
+	if chunk == null or not chunk.visible:
+		return NAN
+	var local: Vector2 = point - Vector2(key) * Job.SIZE
+	var height: float = chunk.surface_height(local)
+	var slope: float = maxf(absf(chunk.surface_height(local + Vector2.RIGHT) - height),
+			absf(chunk.surface_height(local + Vector2.DOWN) - height))
+	if slope > 0.45 or field.trail(point.x, point.y, slope * 0.50, field.climate.desert_weight(point.x, point.y)) > 0.47:
+		return NAN
+	if chunk.water_volume != null and chunk.water_volume.flooded_at(local):
+		return NAN
+	return height
+
+
 func _process_flora_preview(deadline: int) -> void:
 	var ratio: int = roundi(Job.SIZE / FloraSoil.CELL_METERS)
 	for key: Vector2i in _flora_preview_targets.keys():

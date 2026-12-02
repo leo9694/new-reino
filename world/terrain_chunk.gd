@@ -107,6 +107,21 @@ func set_collision(enabled: bool) -> void:
 	add_child(ground)
 
 
+func surface_height(point: Vector2) -> float:
+	var grid: Vector2 = (point / Job.STEP).clamp(Vector2.ZERO, Vector2.ONE * (Job.CELLS - 0.001))
+	var cell := Vector2i(grid.floor())
+	var uv: Vector2 = grid - Vector2(cell)
+	var row: int = Job.CELLS + 1
+	var corner: int = cell.y * row + cell.x
+	var a: float = heights[corner]
+	var b: float = heights[corner + 1]
+	var c: float = heights[corner + row]
+	var d: float = heights[corner + row + 1]
+	if uv.x + uv.y <= 1.0:
+		return (a + (b - a) * uv.x + (c - a) * uv.y) * Job.STEP
+	return (d + (c - d) * (1.0 - uv.x) + (b - d) * (1.0 - uv.y)) * Job.STEP
+
+
 func grow(bank: Library, options: Options, gap: float) -> void:
 	if pending.is_empty():
 		return
