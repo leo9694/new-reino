@@ -174,7 +174,9 @@ func _build_graphics(content: VBoxContainer) -> void:
 	var flags := HBoxContainer.new()
 	content.add_child(flags)
 	_plants = _check("Vegetação", flags)
-	_plants.toggled.connect(func(_enabled: bool) -> void: _apply_graphics())
+	_plants.toggled.connect(func(enabled: bool) -> void:
+		_options.vegetation = enabled
+		graphics_requested.emit())
 	_button("Aplicar ajustes gráficos", _apply_graphics)
 
 
@@ -306,9 +308,13 @@ func _build_vegetation(content: VBoxContainer) -> void:
 	_grass = _field("Densidade de vegetação baixa", 0, 1, 0.01)
 	_secondary = _check("Vegetação secundária", content)
 	_lod = _check("LOD da vegetação", content)
-	for toggle: CheckBox in [_secondary, _lod]:
-		toggle.toggled.connect(func(_enabled: bool) -> void: _apply_graphics())
-	_button("Aplicar densidades", _apply_graphics)
+	_secondary.toggled.connect(func(enabled: bool) -> void:
+		_options.secondary_vegetation = enabled
+		graphics_requested.emit())
+	_lod.toggled.connect(func(enabled: bool) -> void:
+		_options.lod = enabled
+		graphics_requested.emit())
+	_button("Aplicar densidades", _apply_vegetation_densities)
 	content.add_child(HSeparator.new())
 	_tree_scale = _field("Variação de escala das árvores", 0, 1, 0.01)
 	_clustering = _field("Intensidade de agrupamento", 0, 1, 0.01)
@@ -411,14 +417,14 @@ func _sync_graphics() -> void:
 	_presets.select(_options.profile)
 	_art_presets.select(_options.profile)
 	_resolution.select(2 if _options.height == 1080 else (1 if _options.height == 900 else 0))
-	_radius.value = _options.radius
-	_trees.value = _options.trees
-	_shrubs.value = _options.shrubs
-	_flowers.value = _options.flowers
-	_grass.value = _options.grass
-	_rocks.value = _options.rocks
-	_near.value = _options.near_detail
-	_far.value = _options.far_detail
+	_sync_number(_radius, _options.radius)
+	_sync_number(_trees, _options.trees)
+	_sync_number(_shrubs, _options.shrubs)
+	_sync_number(_flowers, _options.flowers)
+	_sync_number(_grass, _options.grass)
+	_sync_number(_rocks, _options.rocks)
+	_sync_number(_near, _options.near_detail)
+	_sync_number(_far, _options.far_detail)
 	_shadows.set_pressed_no_signal(_options.shadows)
 	_contact_shadows.set_pressed_no_signal(_options.contact_shadows)
 	_compare_shadows.set_pressed_no_signal(_options.compare_without_shadows)
@@ -431,21 +437,30 @@ func _sync_graphics() -> void:
 	_lod.set_pressed_no_signal(_options.lod)
 
 
+static func _sync_number(input: SpinBox, value: float) -> void:
+	input.value = value
+	# A hidden SpinBox can retain its old editor text until the first draw.
+	input.get_line_edit().text = str(input.value)
+
+
 func _apply_graphics() -> void:
-	for input: SpinBox in [_radius, _trees, _shrubs, _flowers, _grass, _rocks, _near, _far]:
+	for input: SpinBox in [_radius, _rocks, _near, _far]:
 		input.apply()
 	_options.radius = int(_radius.value)
 	_options.height = 720 + 180 * _resolution.selected
+	_options.rocks = _rocks.value
+	_options.near_detail = _near.value
+	_options.far_detail = _far.value
+	graphics_requested.emit()
+
+
+func _apply_vegetation_densities() -> void:
+	for input: SpinBox in [_trees, _shrubs, _flowers, _grass]:
+		input.apply()
 	_options.trees = _trees.value
 	_options.shrubs = _shrubs.value
 	_options.flowers = _flowers.value
 	_options.grass = _grass.value
-	_options.rocks = _rocks.value
-	_options.near_detail = _near.value
-	_options.far_detail = _far.value
-	_options.vegetation = _plants.button_pressed
-	_options.secondary_vegetation = _secondary.button_pressed
-	_options.lod = _lod.button_pressed
 	graphics_requested.emit()
 
 

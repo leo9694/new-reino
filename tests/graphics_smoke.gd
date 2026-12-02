@@ -6,6 +6,7 @@ const FloraBook = preload("res://procedural/flora/flora_catalog.gd")
 const FloraSoil = preload("res://procedural/flora/soil_resources.gd")
 const Generator = preload("res://procedural/geometry/procedural_material_generator.gd")
 const Options = preload("res://core/configuration/visual_settings.gd")
+const Scatter = preload("res://procedural/biomes/scatter.gd")
 
 var _demo: Demo
 var _failures: int
@@ -23,6 +24,11 @@ func _run() -> void:
 	_demo.explorer.rotation.y = 0.0
 	if not await _settle():
 		return
+	var tabs: TabContainer = _demo.laboratory.find_children("*", "TabContainer", true, false).front()
+	_demo.laboratory._panel.show()
+	await _check_resolution_vegetation(tabs)
+	tabs.current_tab = 0
+	_demo.laboratory._panel.hide()
 	check(_demo.stream.hydrology.cache.count() > 0 and _demo.stream.chunks.values().any(
 			func(chunk: Node3D) -> bool: return chunk.get("water") != null), "chunks publicam água perto da floresta de referência")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -60,7 +66,6 @@ func _run() -> void:
 	Input.parse_input_event(key)
 	await process_frame
 	check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "F1 abre laboratório")
-	var tabs: TabContainer = _demo.laboratory.find_children("*", "TabContainer", true, false).front()
 	tabs.current_tab = 2
 	_press("Deserto")
 	if not await _settle():
@@ -69,9 +74,11 @@ func _run() -> void:
 	check(_demo.stream.field.climate.desert_weight(absolute.x, absolute.y) > 0.8, "teleporte para deserto")
 	tabs.current_tab = 3
 	_press("Centralizar e atualizar")
-	await create_timer(0.5).timeout
 	var map: Control = _demo.laboratory.find_children("*", "Control", true, false).filter(
 			func(node: Node) -> bool: return node.get_script() == preload("res://debug/inspection_map.gd")).front()
+	var map_deadline: int = Time.get_ticks_msec() + 3000
+	while map.is_processing() and Time.get_ticks_msec() < map_deadline:
+		await process_frame
 	check(map.is_visible_in_tree() and not map.is_processing() and map.get("_texture") != null, "mapa sob demanda")
 	tabs.current_tab = 4
 	for node: Node in tabs.get_tab_control(4).find_children("*", "CheckBox", true, false):
@@ -329,6 +336,51 @@ func _capture_botanical_families(gallery: Control, book: FloraBook) -> void:
 			sheet.blit_rect(image, Rect2i(Vector2i.ZERO, tile), Vector2i(family % 2, floori(family / 2.0)) * tile)
 			break
 	sheet.save_png(ProjectSettings.globalize_path("res://docs/screenshots/flora_2_familias.png"))
+
+
+func _check_resolution_vegetation(tabs: TabContainer) -> void:
+	tabs.current_tab = 1
+	var lab = _demo.laboratory
+	var options: Options = _demo.stream.options
+	var initial_densities := Vector4(options.trees, options.shrubs, options.flowers, options.grass)
+	var initial_rocks: float = options.rocks
+	var initial_distances := Vector3(options.radius, options.near_detail, options.far_detail)
+	var initial: Vector2i = _plant_instances()
+	check(initial.x > 0 and initial.y > 0, "floresta tem árvores e flores antes de trocar a resolução")
+	for selection: int in [1, 2, 0]:
+		lab._resolution.select(selection)
+		_press("Aplicar ajustes gráficos")
+		await RenderingServer.frame_post_draw
+		var height: int = 720 + selection * 180
+		check(root.content_scale_size == Vector2i(roundi(height * 16.0 / 9.0), height), "resolução interna aplicada")
+		var densities := Vector4(options.trees, options.shrubs, options.flowers, options.grass)
+		check(densities.is_equal_approx(initial_densities) and is_equal_approx(options.rocks, initial_rocks)
+				and options.vegetation and options.secondary_vegetation and options.lod,
+				"resolução preserva as opções de vegetação")
+		check(Vector3(options.radius, options.near_detail, options.far_detail) == initial_distances,
+				"resolução preserva raio e distâncias de LOD")
+		check(_plant_instances() == initial, "resolução preserva instâncias de árvores e flores")
+	tabs.current_tab = 4
+	await RenderingServer.frame_post_draw
+	lab._flowers.get_line_edit().text = "0.20"
+	_press("Aplicar densidades")
+	check(is_equal_approx(options.flowers, 0.20) and options.height == 720, "aba Vegetação aplica a própria densidade")
+	lab._flowers.get_line_edit().text = str(initial_densities.z)
+	_press("Aplicar densidades")
+
+
+func _plant_instances() -> Vector2i:
+	var count := Vector2i.ZERO
+	for key: Vector2i in _demo.stream.active_keys():
+		var chunk = _demo.stream.chunks[key]
+		for batch: int in chunk.nature.batches:
+			var node: MultiMeshInstance3D = chunk.nature.batches[batch]
+			if not node.visible:
+				continue
+			match Scatter.kind_of(batch):
+				Scatter.Kind.TREE: count.x += node.multimesh.visible_instance_count
+				Scatter.Kind.FLOWER: count.y += node.multimesh.visible_instance_count
+	return count
 
 
 func _press(label: String) -> void:
