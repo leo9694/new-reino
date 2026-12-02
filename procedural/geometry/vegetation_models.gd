@@ -201,31 +201,79 @@ static func ground_cover(mesh: Builder, variant: int, tier: int, drought: bool =
 
 
 static func flowers(mesh: Builder, variant: int, tier: int) -> void:
-	var petals: Array[Color] = [Color("#ade0e8"), Color("#f6d88a"), Color("#c997d3")]
-	for i: int in range(4 if tier == 0 else 3 - int(tier == 2)):
-		var angle: float = i * 2.4
+	# Each form has a different petal count, width, cupping and height.
+	var form: Vector4 = [Vector4(6, 0.45, 0.28, 0.44), Vector4(5, 0.28, 0.09, 0.54),
+			Vector4(5, 0.54, 0.83, 0.48), Vector4(4, 0.66, 0.43, 0.43),
+			Vector4(8, 0.24, 0.15, 0.61)][variant]
+	var base_color: Color = [Color("#9343ae"), Color("#dd831f"), Color("#427fc7"),
+			Color("#ca4052"), Color("#c4a5d6")][variant]
+	var tip_color: Color = [Color("#e4a6ed"), Color("#ffdc64"), Color("#8fdaff"),
+			Color("#ff967f"), Color("#fff2d3")][variant]
+	var center_color: Color = [Color("#ffc568"), Color("#945136"), Color("#f9ed9b"),
+			Color("#ffd476"), Color("#efb83b")][variant]
+	var count: int = 3 if tier == 0 and variant != 3 else (1 if tier == 2 else 2)
+	for i: int in range(count):
+		var angle: float = i * 2.40 + variant * 0.71
 		var direction := Vector3(cos(angle), 0.0, sin(angle))
-		var height: float = 0.38 + float(i % 3) * 0.12
-		var start: Vector3 = direction * 0.10
-		var blossom: Vector3 = direction * (0.22 + i * 0.034) + Vector3.UP * height
+		var height: float = form.w * [1.0, 0.72, 0.84][i]
+		var radius: float = [0.156, 0.148, 0.145, 0.179, 0.141][variant] * [1.0, 0.78, 0.86][i]
+		var start: Vector3 = direction * (0.06 + 0.025 * i)
+		var elbow: Vector3 = start + direction * 0.046 + Vector3.UP * height * 0.58
+		var blossom: Vector3 = direction * (0.18 + i * 0.073) + Vector3.UP * height
 		mesh.material_kind = MaterialIds.Kind.LEAF
-		_blade(mesh, start, blossom.lerp(start, 0.46), blossom, direction, 0.020,
-				Color("#537645"), Color("#9da953"), tier)
-		var radius: float = 0.14 + (i % 2) * 0.026
-		var tint: Color = petals[(variant + int(i == 2)) % petals.size()]
+		_blade(mesh, start, elbow, blossom, direction, 0.015, Color("#385d48"), Color("#b0bd77"), tier)
+		if tier < 2:
+			var leaf_axis: Vector3 = direction.rotated(Vector3.UP, 1.04)
+			_blade(mesh, elbow * 0.73, elbow + leaf_axis * radius * 0.52,
+					elbow + leaf_axis * radius * 1.06 + Vector3.UP * 0.037, leaf_axis,
+					0.039 if variant in [0, 3] else 0.026, Color("#477458"), Color("#a8c473"), 1)
+		var normal: Vector3 = (Vector3.UP + direction * [0.32, 0.12, 0.63, 0.24, 0.17][variant]).normalized()
+		var tangent: Vector3 = normal.cross(Vector3.FORWARD).normalized()
+		var bitangent: Vector3 = tangent.cross(normal)
+		var petals: int = int(form.x) if tier < 2 else mini(int(form.x), 5)
 		mesh.material_kind = MaterialIds.Kind.PETAL
-		for j: int in range(5 if tier < 2 else 3):
-			var theta: float = j * TAU / (5 if tier < 2 else 3) + angle
-			var axis := Vector3(cos(theta), 0, sin(theta))
-			var end: Vector3 = blossom + axis * radius + Vector3.UP * (radius * (0.27 + 0.13 * cos(theta)))
-			var side: Vector3 = axis.cross(Vector3.UP) * radius * 0.43
-			var rim: Color = tint.lightened(0.12 + (j % 2) * 0.07)
-			mesh.painted_triangle(blossom, end + side, end - side,
-					PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP]),
-					PackedColorArray([tint.darkened(0.16), rim, rim]), 0.30)
-		var heart: float = radius * 0.30
-		mesh.triangle(blossom + Vector3(-heart, 0.018, -heart), blossom + Vector3(heart, 0.018, -heart),
-				blossom + Vector3(0, 0.018, heart), Vector3.UP, Color("#f2cf77"))
+		for j: int in range(petals):
+			var theta: float = TAU * j / petals + angle
+			var axis: Vector3 = tangent * cos(theta) + bitangent * sin(theta)
+			var petal_size: float = radius * (1.0 + 0.10 * sin(theta * 2.0 + angle))
+			var rim: Color = tip_color.lerp(base_color, 0.12 * (j % 2) + 0.12 * i)
+			_wildflower_petal(mesh, blossom, axis, normal, petal_size, form.y, form.z, base_color, rim, tier)
+			var disk: float = radius * ([0.27, 0.23, 0.21, 0.29, 0.34][variant])
+			var next: float = theta + TAU / petals
+			var next_axis: Vector3 = tangent * cos(next) + bitangent * sin(next)
+			var disk_center: Vector3 = blossom + normal * radius * 0.20
+			var disk_rim: Vector3 = blossom + normal * radius * 0.09
+			mesh.triangle(disk_center, disk_rim + axis * disk,
+					disk_rim + next_axis * disk, normal, center_color.lerp(base_color, 0.11 * (j % 2)))
+
+
+static func _wildflower_petal(mesh: Builder, center: Vector3, axis: Vector3, up: Vector3,
+		radius: float, width: float, cup: float, base: Color, rim: Color, tier: int) -> void:
+	var side: Vector3 = axis.cross(up) * (radius * width)
+	var root: Vector3 = center + axis * radius * 0.13
+	var shoulder: Vector3 = center + axis * radius * 0.63 + up * radius * cup * 0.52
+	var tip: Vector3 = center + axis * radius + up * radius * cup
+	var inner: Vector3 = shoulder - up * radius * 0.06
+	var normals := PackedVector3Array([up, up, up])
+	if tier == 2:
+		mesh.painted_triangle(root, tip + side * 0.58, tip - side * 0.58, normals,
+				PackedColorArray([base, rim, rim]), 0.36)
+		return
+	var left: Vector3 = shoulder + side
+	var right: Vector3 = shoulder - side
+	var fold: Color = base.lerp(rim, 0.64)
+	if tier == 1:
+		mesh.painted_triangle(root, left, right, normals, PackedColorArray([base, fold, fold]), 0.42)
+		mesh.painted_triangle(left, tip, right, normals, PackedColorArray([fold, rim, fold]), 0.42)
+		return
+	var corner: Vector3 = center + axis * radius * 0.88 + up * radius * cup * 0.88
+	var upper_width: float = 0.24 if width < 0.30 else 0.67
+	mesh.painted_triangle(root, left, inner, normals, PackedColorArray([base, fold, fold.darkened(0.08)]), 0.50)
+	mesh.painted_triangle(root, inner, right, normals, PackedColorArray([base, fold.darkened(0.08), fold]), 0.50)
+	mesh.painted_triangle(inner, left, corner + side * upper_width, normals, PackedColorArray([fold, fold, rim]), 0.50)
+	mesh.painted_triangle(inner, corner + side * upper_width, tip, normals, PackedColorArray([fold, rim, rim]), 0.50)
+	mesh.painted_triangle(inner, tip, corner - side * upper_width, normals, PackedColorArray([fold, rim, rim]), 0.50)
+	mesh.painted_triangle(inner, corner - side * upper_width, right, normals, PackedColorArray([fold, rim, fold]), 0.50)
 
 
 static func _blade(mesh: Builder, base: Vector3, bend: Vector3, tip: Vector3, outward: Vector3,

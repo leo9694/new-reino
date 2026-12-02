@@ -58,12 +58,12 @@ func _initialize() -> void:
 	for kind: int in range(Scatter.VARIANTS.size()):
 		var bounds: Dictionary[AABB, bool] = {}
 		for variant: int in range(Scatter.VARIANTS[kind]):
-			if Scatter.is_canopy(kind):
+			if Scatter.is_canopy(kind) or kind == Scatter.Kind.FLOWER:
 				check(silhouettes.has(kind + variant * Scatter.VARIANTS.size()), "variante principal ocorre no mundo")
 			for tier: int in range(3):
 				_check_mesh(bank, kind, tier, variant)
 			bounds[bank.mesh_for(kind, 0, variant).get_aabb()] = true
-		if Scatter.is_canopy(kind) or Scatter.is_rock(kind) or Scatter.is_biome_detail(kind):
+		if Scatter.is_canopy(kind) or Scatter.is_rock(kind) or Scatter.is_biome_detail(kind) or kind == Scatter.Kind.FLOWER:
 			check(bounds.size() == Scatter.VARIANTS[kind], "silhuetas distintas na categoria %d" % kind)
 		if Scatter.is_rock(kind):
 			var common: AABB = bank.mesh_for(kind, 0, 0).get_aabb()
@@ -104,6 +104,8 @@ func _check_mesh(bank: Library, kind: int, tier: int, variant: int) -> void:
 	if kind == Scatter.Kind.TREE:
 		check(vertices.size() >= [900, 240, 3][tier] and vertices.size() <= [2370, 600, 237][tier],
 				"orçamento de faces: " + context)
+	if kind == Scatter.Kind.FLOWER:
+		check(vertices.size() <= [540, 160, 35][tier], "orçamento de flores: " + context)
 
 
 func _build(field: Field, seed_value: int, key: Vector2i, indices: PackedInt32Array, amplitude: float) -> Job:

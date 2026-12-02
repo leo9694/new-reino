@@ -88,3 +88,20 @@ Base Git `7b67451`. Godot 4.7.2 Standard em Compatibility, Windows 11, Intel Cor
 Na travessia, houve colisão nas 76 amostras. As chamadas de desenho mantiveram média de 102,4, as primitivas passaram de 93.400 para 93.519 e as instâncias permaneceram em 8.952. O pico residente subiu de 385,5 para 404,8 MiB. A geração média dos 60 chunks, incluindo espera de publicação, foi de 78,32 para 56,89 ms. Cada número representa uma passagem por versão. A carga de populações botânicas em todos os chunks ainda precisa de uma medição própria.
 
 A suíte gráfica e headless passou em 69,71 s, com 45 cenários ecológicos em cinco seeds. Em execução headless separada, o preparo médio das 200 malhas adultas foi de 3,21 ms. Em uma espécie de cada arquitetura, a geração CPU do conjunto de tecidos levou 105,20 ms em 128² e 26,32 ms em 64², sem incluir upload. O cache mantém até oito conjuntos de texturas e 18 malhas, com até quatro pedidos pendentes e um preparo ativo. O consumo de VRAM não foi medido separadamente.
+
+### Flores silvestres no mundo
+
+O streaming usa cinco formas de flores, com pétalas arredondadas, estrelas, campânulas, taças e margaridas. Pétalas, miolos e folhas recebem cores próprias na malha procedural. Os três LODs reutilizam as malhas em lotes MultiMesh.
+
+Clareiras iluminadas recebem grupos suplementares em posições amostradas numa sequência exclusiva de flores. Cada posição é verificada contra o relevo, a trilha e a inundação. Na seed 28491, os mesmos 25 chunks da floresta passaram de 701 para 1.129 grupos de flores (+61,1%). Os buffers de instâncias das demais categorias produziram a mesma assinatura. [Antes](screenshots/flores_antes.png) · [Depois](screenshots/flores_depois.png)
+
+Benchmark contra `49a042e` em Godot 4.7.2 Compatibility, Windows 11, Intel Core i5-1235U, Intel UHD OpenGL 3.3 (32.0.101.7088), 16 GB de RAM. Perfil Leve em 1280 × 720, seed 28491, raio dois e sombras ativas.
+
+| Vista | FPS antes → depois | Quadro médio antes → depois (ms) | p95 antes → depois (ms) | p99 antes → depois (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Floresta | 109,45 → 115,94 | 9,14 → 8,62 | 16,16 → 9,53 | 17,17 → 16,74 |
+| Deserto | 119,97 → 119,46 | 8,34 → 8,37 | 9,01 → 9,17 | 9,40 → 9,71 |
+| Transição | 116,31 → 116,99 | 8,60 → 8,55 | 9,91 → 9,23 | 16,65 → 16,53 |
+| Travessia de 128 m | 118,41 → 114,74 | 8,44 → 8,72 | 9,24 → 10,97 | 15,95 → 16,68 |
+
+Na floresta, as chamadas de desenho passaram de 111 para 113 e as primitivas de 132.977 para 140.379. A RAM residente de pico passou de 397,1 para 395,9 MiB e a geração média dos 60 chunks de 73,97 para 110,23 ms. A travessia manteve colisão nas 76 amostras, com um pico de quadro de 44,88 ms contra 17,22 ms na base. Duas medições da revisão atingiram o limite inicial de espera do streaming. A medição concluída usou `-Ceu`, que, sem captura, ampliou a espera de 14 para 24 s e manteve as vistas medidas. Havia outra janela do jogo aberta durante essa última execução. A suíte `Testar.ps1 -Grafico` passou em 100,24 s.

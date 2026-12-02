@@ -9,7 +9,7 @@ const NoiseFactory = preload("res://procedural/noise/natural_noise.gd")
 
 enum Kind { TREE, CACTUS, SHRUB, DRY, GRASS, FLOWER, FOREST_ROCK, DESERT_ROCK, FERN, MUSHROOM, AGAVE, PADDLE_CACTUS }
 
-const VARIANTS: Array[int] = [5, 3, 2, 2, 2, 3, 2, 2, 2, 2, 2, 2]
+const VARIANTS: Array[int] = [5, 3, 2, 2, 2, 5, 2, 2, 2, 2, 2, 2]
 const CELL_CATEGORIES: Array[String] = ["canopy", "undergrowth", "ground_cover"]
 
 class Placement:
@@ -76,6 +76,9 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 	var marsh: float = moisture * (1.0 - climate.desert)
 	var kind: int = _plant_kind(band, point, roll, desert, growth + marsh * 0.21, patch, climate.slope,
 			clampf(climate.humidity + marsh * 0.18, 0.0, 1.0), climate.desert)
+	if band == 2 and not desert and path < 0.42 and climate.slope < 0.13:
+		_add_wildflowers(groups, cell, local, point, patch, growth, kind == Kind.FLOWER,
+				field, surface, moisture_at)
 	var version: int = Seed.VEGETATION_VERSION if band == 0 else Seed.UNDERGROWTH_VERSION
 	var category: String = CELL_CATEGORIES[band]
 	if kind < 0:
@@ -87,6 +90,8 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 		version = Seed.BIOME_DETAIL_VERSION
 		category = "biome_detail"
 	var appearance: RandomNumberGenerator = Seed.generator(_seed, category, cell, version)
+	if kind == Kind.FLOWER:
+		appearance = Seed.generator(_seed, "wildflower_primary", cell, Seed.WILDFLOWER_VERSION)
 	var variant: int = appearance.randi_range(0, VARIANTS[kind] - 1)
 	if kind == Kind.DRY:
 		variant = int(band == 2)
@@ -98,6 +103,41 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 		placement.tint *= multiplier
 		if path < 0.40:
 			_fill_grass(groups, variant, local, point, size, patch, climate.desert, field, surface, appearance, multiplier, moisture_at)
+
+
+func _add_wildflowers(groups: Dictionary[int, Array], cell: Vector2i, local: Vector2, point: Vector2,
+		patch: float, growth: float, existing_bloom: bool, field: Field,
+		surface: Callable, moisture_at: Callable) -> void:
+	var bloom: float = _blooms.get_noise_2d(point.x, point.y)
+	var light: float = 1.0 - smoothstep(0.57, 0.80, patch)
+	var pocket: float = smoothstep(0.02, 0.42, bloom)
+	var chance: float = growth * pocket * light * 0.48
+	if existing_bloom:
+		chance = maxf(chance, 0.47 * light)
+	if chance <= 0.01:
+		return
+	var rng: RandomNumberGenerator = Seed.generator(_seed, "wildflower_pocket", cell, Seed.WILDFLOWER_VERSION)
+	if rng.randf() >= chance:
+		return
+	# An independent slot inside the same 2 m cell preserves the grass and base flowers.
+	var center: Vector2 = (local / 2.0).floor() * 2.0 + Vector2.ONE
+	var angle: float = rng.randf_range(0.0, TAU)
+	var neighbor: Vector2 = center + Vector2(cos(angle), sin(angle)) * 0.76
+	if local.distance_squared_to(neighbor) < 0.18:
+		neighbor = center * 2.0 - neighbor
+	var ground: Vector2 = surface.call(neighbor)
+	var absolute: Vector2 = point + neighbor - local
+	var climate := field.climate.sample(absolute.x, absolute.y, ground.x, ground.y)
+	if climate.slope >= 0.13 or climate.desert > 0.48:
+		return
+	if field.trail(absolute.x, absolute.y, climate.slope, climate.desert) > 0.42:
+		return
+	var moisture: float = moisture_at.call(neighbor) if moisture_at.is_valid() else 0.0
+	if moisture < 0.0 or climate.humidity + moisture * 0.18 < 0.34:
+		return
+	var variant: int = rng.randi_range(0, VARIANTS[Kind.FLOWER] - 1)
+	var size: float = _plant_size(Kind.FLOWER, variant, patch, rng) * rng.randf_range(0.83, 1.02)
+	_place(groups, Kind.FLOWER, variant, neighbor, ground.x, size, rng)
 
 
 func _fill_grass(groups: Dictionary[int, Array], variant: int, local: Vector2, point: Vector2,
