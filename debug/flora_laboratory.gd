@@ -29,6 +29,11 @@ var _plot: Population
 var _center: Vector2i
 var _target_day: int
 var _running: CheckButton
+var _clock_buttons: Array[Button] = []
+var _clock_status: Label
+var _clock_start_day: int = -1
+var _clock_start_metrics: Vector3
+var _clock_metrics: Vector3
 var _resolution: OptionButton
 var _abundance: HSlider
 var _map_view: OptionButton
@@ -79,6 +84,10 @@ func _ready() -> void:
 	add_child(_gallery)
 	open.toggled.connect(func(enabled: bool) -> void: _gallery.visible = enabled)
 	add_child(HSeparator.new())
+	var scope := Label.new()
+	scope.text = "Tempo da amostra local. A idade do exemplar 3D tem um controle próprio."
+	scope.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(scope)
 	_button(self, "Amostrar área atual / restaurar", _reset)
 	_weather = _select(self, ["Chuva normal", "Seca", "Chuva intensa"])
 	_resolution = _select(self, ["Passo diário", "Passo semanal", "Passo mensal"])
@@ -97,12 +106,20 @@ func _ready() -> void:
 	density.add_child(_abundance)
 	var clock := HBoxContainer.new()
 	add_child(clock)
-	_button(clock, "+1 dia", _advance.bind(1))
-	_button(clock, "+1 mês", _advance.bind(30))
-	_button(clock, "+1 ano", _advance.bind(365))
+	_clock_buttons.append(_button(clock, "+1 dia", _advance_manual.bind(1)))
+	_clock_buttons.append(_button(clock, "+1 mês", _advance_manual.bind(30)))
+	_clock_buttons.append(_button(clock, "+1 ano", _advance_manual.bind(365)))
 	_running = CheckButton.new()
 	_running.text = "Rodar"
+	_running.toggled.connect(func(enabled: bool) -> void:
+		if enabled and _plot != null:
+			_begin_clock_comparison()
+		_update_clock())
 	clock.add_child(_running)
+	_clock_status = Label.new()
+	_clock_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_clock_status)
+	_update_clock()
 	var persistence := HBoxContainer.new()
 	add_child(persistence)
 	_button(persistence, "Salvar experimento", _save_plot)
@@ -159,14 +176,14 @@ func _process(delta: float) -> void:
 		_capture_area()
 	if _search != null:
 		_update_search()
-	if _plot == null:
+	if _plot == null or _capture_requested:
 		return
 	if _running.button_pressed and _target_day <= _plot.day:
 		_last_frame += delta
 		var days: int = floori(_last_frame * 8.0)
 		if days > 0:
 			_last_frame -= days / 8.0
-			_advance(days)
+			_target_day += days
 	if _target_day > _plot.day:
 		var deadline: int = Time.get_ticks_usec() + 1200
 		var rain: float = [1.0, 0.15, 2.4][_weather.selected]
@@ -177,7 +194,10 @@ func _process(delta: float) -> void:
 
 func _reset() -> void:
 	_capture_requested = true
+	_clock_start_day = -1
+	_running.set_pressed_no_signal(false)
 	_status.text = "Aguardando amostra hidrológica da área…"
+	_update_clock()
 
 
 func _capture_area() -> void:
@@ -201,7 +221,7 @@ func _capture_area() -> void:
 		_plot.add_cell(key, soils[key])
 	_target_day = 0
 	_last_frame = 0.0
-	_running.button_pressed = false
+	_running.set_pressed_no_signal(false)
 	_weather.select(0)
 	_capture_requested = false
 	_inspect()
@@ -238,7 +258,9 @@ func _load_plot() -> void:
 	_center = center
 	_plot = restored
 	_target_day = restored.day
-	_running.button_pressed = false
+	_clock_start_day = -1
+	_last_frame = 0.0
+	_running.set_pressed_no_signal(false)
 	_capture_requested = false
 	_abundance.value = restored.abundance
 	_weather.select(clampi(int(data.get("weather", 0)), 0, 2))
@@ -267,9 +289,38 @@ func _update_map(plant: Genome) -> void:
 		label.modulate = Color("#a1bcce").lerp(Color("#dbef81"), clampf(value, 0.0, 1.0))
 
 
-func _advance(days: int) -> void:
-	if _plot != null:
-		_target_day += days
+func _advance_manual(days: int) -> void:
+	if _plot == null or _capture_requested:
+		return
+	if _target_day <= _plot.day:
+		_begin_clock_comparison()
+	_target_day += days
+	_update_clock()
+
+
+func _begin_clock_comparison() -> void:
+	_clock_start_day = _plot.day
+	_clock_start_metrics = _clock_metrics
+
+
+func _update_clock() -> void:
+	var ready: bool = _plot != null and not _capture_requested
+	for button: Button in _clock_buttons:
+		button.disabled = not ready
+	_running.disabled = not ready
+	if not ready:
+		_clock_status.text = "Aguardando a amostra local para iniciar o relógio."
+		return
+	var progress: String = "Dia %d" % _plot.day
+	if _target_day > _plot.day:
+		progress += " · avançando até o dia %d…" % _target_day
+	elif _running.button_pressed:
+		progress += " · rodando"
+	if _clock_start_day >= 0 and _plot.day > _clock_start_day:
+		var change: Vector3 = _clock_metrics - _clock_start_metrics
+		progress += "\nDesde o dia %d: %+.2f plantas esperadas · %+.2f biomassa · %+.1f pp de água no centro" % [
+				_clock_start_day, change.x, change.y, change.z * 100.0]
+	_clock_status.text = progress
 
 
 func _selection_changed() -> void:
@@ -364,9 +415,11 @@ func _inspect() -> void:
 				count += cohort.count()
 				if cohort.count() > 0.12:
 					diversity[id] = true
+		_clock_metrics = Vector3(count, biomass, soil.water)
 		_status.text = "Experimento isolado • %d espécies no catálogo\nDia %d de %d • 9 células de 32 m\n%.1f plantas esperadas • %d espécies • %.2f biomassa\nCentro: água %.0f%% • fertilidade %.0f%% • cobertura %.0f%%" % [
 				_catalog.species.size(), _plot.day, _target_day, count, diversity.size(), biomass,
 				soil.water * 100.0, soil.fertility * 100.0, soil.cover * 100.0]
+	_update_clock()
 	if _species.selected < 0:
 		_info.text = "Nenhuma espécie corresponde aos filtros."
 		_gallery.select_plant(null, stream.art)

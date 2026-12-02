@@ -230,9 +230,25 @@ func _run() -> void:
 			flora._inspect()
 		gallery.hide()
 		_press("+1 dia")
+		check("avançando até o dia 1" in flora._clock_status.text, "relógio indica o alvo ao clicar")
 		await process_frame
 		await process_frame
 		check(flora._plot.day == 1, "relógio do experimento avança um dia")
+		check("Dia 1" in flora._clock_status.text and "Desde o dia 0" in flora._clock_status.text
+				and "plantas esperadas" in flora._clock_status.text, "avanço mostra efeitos junto aos botões")
+		var initial_metrics: Vector3 = flora._clock_metrics
+		_press("+1 mês")
+		var deadline_month: int = Time.get_ticks_msec() + 3000
+		while flora._plot.day < 31 and Time.get_ticks_msec() < deadline_month:
+			await process_frame
+		check(flora._plot.day == 31 and flora._clock_metrics != initial_metrics
+				and "Desde o dia 1" in flora._clock_status.text, "mês recalcula os indicadores da amostra")
+		_press("Amostrar área atual / restaurar")
+		check(flora._clock_buttons[0].disabled and "Aguardando a amostra" in flora._clock_status.text,
+				"espera da amostra é visível junto ao relógio")
+		await process_frame
+		await process_frame
+		check(flora._plot.day == 0 and not flora._clock_buttons[0].disabled, "restaurar reinicia o relógio")
 		var absent: int = -1
 		var nearby: int = -1
 		for index: int in range(flora._species.item_count):

@@ -4,6 +4,8 @@ Primeira entrega dos marcos A e B. Na seed atual, abra **F1 → Flora** para con
 
 ## Modelo
 
+Na aba **Flora**, os botões de tempo avançam a amostra ecológica. Junto ao relógio, o laboratório mostra o dia atual, o dia de destino e as mudanças em população esperada, biomassa e água na célula central desde o início do avanço. Na comparação 3D, o controle **Idade relativa** mostra as mudanças no exemplar.
+
 - O catálogo gera 100 espécies por bioma. As quantidades por tipo funcional são configuráveis no construtor. As cotas padrão de raridade são 40 comuns, 30 incomuns, 20 raras, 8 épicas e 2 lendárias por bioma. Identidade, genoma e eventos usam a versão `FLORA_VERSION`.
 - A formação inicial sorteia populações maduras, jovens e envelhecidas onde há suporte. Raridade estreita as faixas ambientais e reduz a extensão regional do habitat inicial. A reprodução posterior depende da adequação e dos recursos locais.
 - As células de 32 m amostram altitude, inclinação, temperatura, aridez e umidade no mundo existente. A hidrologia fornece profundidade nominal e influência de margem no centro da célula. Água, fertilidade, nutrientes, matéria orgânica, sombra e espaço são índices de 0 a 1. A água do solo chega a um máximo definido pela retenção. O experimento não retira vazão nem volume da simulação hídrica.
