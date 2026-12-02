@@ -8,6 +8,7 @@ const Preview = preload("res://procedural/flora/flora_preview_data.gd")
 const State = preload("res://procedural/flora/flora_state.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
 const Recruits = preload("res://procedural/flora/flora_recruits.gd")
+const Resources = preload("res://procedural/flora/flora_resources.gd")
 
 const BUDGET_USEC: int = 1000
 const NEAR_RADIUS: int = 1
@@ -165,6 +166,10 @@ func _load_cell(key: Vector2i) -> bool:
 		return false
 	var cell: Population.Cell = restored.cells[key]
 	cell.last_day = restored.day
+	var events: Vector3 = record.get("events", Vector3.ZERO)
+	cell.germinated = events.x
+	cell.deaths = events.y
+	cell.seeds_produced = events.z
 	population.cells[key] = cell
 	if record.get("pending") is Dictionary and not record.pending.is_empty():
 		_pending_seed[key] = record.pending
@@ -177,7 +182,8 @@ func _save_cell(key: Vector2i) -> bool:
 		var cell: Population.Cell = population.cells[key]
 		var record := {"format": State.FORMAT, "cell_format": CELL_FORMAT, "flora": Seed.FLORA_VERSION,
 				"seed": population.catalog.world_seed, "day": cell.last_day, "center": key,
-				"cells": [State.cell_row(key, cell)], "pending": _pending_seed.get(key, {})}
+				"cells": [State.cell_row(key, cell)], "pending": _pending_seed.get(key, {}),
+				"events": Vector3(cell.germinated, cell.deaths, cell.seeds_produced)}
 		if State.save(_cell_path(key), record) != OK:
 			return false
 	_dirty.erase(key)
@@ -188,6 +194,23 @@ func flush() -> void:
 	for key: Vector2i in _dirty.keys():
 		if not _save_cell(key):
 			push_warning("Falha ao salvar a célula ecológica %s." % str(key))
+
+
+func query_resource(key: Vector2i, kind: Resources.Kind) -> float:
+	var cell: Population.Cell = population.cells.get(key)
+	return Resources.available(cell, population.catalog, kind) if cell != null else 0.0
+
+
+func consume_resource(key: Vector2i, kind: Resources.Kind, requested: float) -> float:
+	var cell: Population.Cell = population.cells.get(key)
+	if cell == null:
+		return 0.0
+	var removed: float = Resources.consume(cell, population.catalog, kind, requested)
+	if removed > 0.0:
+		population._update_cover(cell)
+		_dirty[key] = true
+		changed = true
+	return removed
 
 
 func visual_state() -> Dictionary[Vector2i, PackedVector4Array]:

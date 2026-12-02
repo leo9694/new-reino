@@ -334,7 +334,10 @@ func sample_ecology(key: Vector2i) -> FloraSoil:
 	var chunk_key := Vector2i((FloraSoil.center(key) / Job.SIZE).floor())
 	var chunk: Chunk = chunks.get(chunk_key)
 	if chunk == null:
-		return null
+		if distance(chunk_key, center) <= radius:
+			return null
+		var patch: Riverbed = hydrology.patch_for_chunk(chunk_key)
+		return FloraSoil.sample(field, key, patch) if patch != null else null
 	var soil: FloraSoil = FloraSoil.sample(field, key, chunk.flora_water)
 	refresh_flora_water(key, soil)
 	return soil

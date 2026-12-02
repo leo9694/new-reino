@@ -28,6 +28,9 @@ class Cell:
 	var pressure: float
 	var litter: float
 	var last_day: int
+	var germinated: float
+	var deaths: float
+	var seeds_produced: float
 
 
 var cells: Dictionary[Vector2i, Cell] = {}
@@ -133,7 +136,10 @@ func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, 
 	cohort.juveniles = (cohort.juveniles - mature + germinate) * survival
 	cohort.adults = (cohort.adults - senesce + mature) * survival
 	cohort.old = (cohort.old + senesce) * survival * exp(-float(days) / (species.life_days * 0.23))
-	cell.litter += maxf(0.0, before + germinate - cohort.count()) * species.biomass * 0.0028
+	var deaths: float = maxf(0.0, before + germinate - cohort.count())
+	cell.germinated += germinate
+	cell.deaths += deaths
+	cell.litter += deaths * species.biomass * 0.0028
 	var target: float = (cohort.adults + 0.76 * cohort.old + 0.34 * cohort.juveniles) * species.biomass * stay
 	cohort.biomass = lerpf(cohort.biomass, target, 1.0 - exp(-float(days) / maxf(20.0, species.maturity_days * 0.23)))
 	if cohort.count() + cohort.seeds < MIN_POPULATION:
@@ -147,6 +153,7 @@ func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, 
 		var support: float = clampf(cell.soil.fertility * 0.50 + cell.soil.water * 0.68 + cell.soil.space * 0.19, 0.0, 1.0)
 		potential = lerpf(1.0, COVER_POTENTIAL[species.functional_type], minf(abundance, 1.0) * support)
 	var production: float = cohort.adults * species.reproduction * variation * establish * days * potential / 150.0
+	cell.seeds_produced += production
 	var share: float = [0.39, 0.71, 0.075, 0.14, 0.12][species.dispersal]
 	_deposit(arrivals, key, species.id, production * (1.0 - share))
 	var direction: int = floori(_roll(species.id, key, end_day, "flora_direction") * DIRECTIONS.size())

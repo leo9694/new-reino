@@ -34,6 +34,9 @@ func _initialize() -> void:
 	for frame: int in range(500):
 		ecology.update(1000, 1.0, _soil)
 	good = good and cell.last_day == 1000 and not ecology.visual_state().is_empty()
+	var stock: float = ecology.query_resource(first, Ecology.Resources.Kind.ORGANIC)
+	var consumed: float = ecology.consume_resource(first, Ecology.Resources.Kind.ORGANIC, stock + 1.0)
+	good = good and is_equal_approx(consumed, stock) and ecology.query_resource(first, Ecology.Resources.Kind.ORGANIC) == 0.0
 	for file: String in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)
