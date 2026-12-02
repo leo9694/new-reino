@@ -21,3 +21,6 @@
 - Preserve a independência entre ecologia e renderização. Use coordenadas ecológicas globais de 32 m, dias lógicos inteiros e eventos derivados de seed, célula, espécie e dia.
 - Use a hidrologia como fonte ambiental. A água normalizada do solo é uma disponibilidade ecológica e não um segundo volume de rios ou lagos.
 - Mantenha os experimentos de flora isolados e execute os testes headless de longo prazo antes de alterar a vegetação usada pelo streaming.
+
+- Preserve o identificador ecológico ao revisar o DNA visual. Versione de forma independente as receitas de anatomia e de tecido em `world_seed.gd`.
+- Exiba o custo de malhas e texturas botânicas no laboratório. Gere imagens CPU em segundo plano e faça o upload na thread principal. Mantenha o limite de cache verificável.

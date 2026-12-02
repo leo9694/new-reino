@@ -6,6 +6,7 @@ const Specimen = preload("res://procedural/geometry/flora_specimen.gd")
 const TextureRecipe = preload("res://procedural/geometry/genetic_material.gd")
 const Appearance = preload("res://procedural/flora/plant_appearance.gd")
 const Art = preload("res://core/configuration/art_settings.gd")
+const Botanical = preload("res://rendering/botanical_cache.gd")
 
 var _failures: int
 
@@ -21,6 +22,8 @@ func _initialize() -> void:
 	var texture_signatures: Dictionary[int, bool] = {}
 	var peak: int
 	var close_pairs: int
+	var mesh_usec: int
+	var bake_usec: Vector2i
 	var started: int = Time.get_ticks_usec()
 	for i: int in range(book.species.size()):
 		var plant: Genome = book.species[i]
@@ -28,7 +31,15 @@ func _initialize() -> void:
 		var other: Genome.Visual = repeated.species[i].visual
 		_check(a.form == other.form and a.palette == other.palette and a.signature == plant.id,
 				"genoma visual determinístico %s" % plant.name)
-		forms[a.form] = true
+		if not forms.has(a.form):
+			for tier: int in range(2):
+				var side: int = Botanical.resolution(tier)
+				var bake: Array = Botanical._bake(plant, side)
+				bake_usec[tier] += int(bake[1])
+				for organ: int in a.organs:
+					var image: Image = bake[0][organ]
+					_check(image.has_mipmaps() and image.get_width() == side, "máscara de tecido na resolução final")
+			forms[a.form] = true
 		var mature: Appearance = Appearance.preview(plant, 0.4, 1.0, 0.0, true, true, false)
 		var young: Appearance = Appearance.preview(plant, 0.018, 1.0, 0.0, true, true, false)
 		var frail: Appearance = Appearance.preview(plant, 0.4, 0.25, 0.86, true, true, false)
@@ -45,7 +56,9 @@ func _initialize() -> void:
 		for j: int in range(i):
 			if a.similarity(book.species[j].visual) > 0.94:
 				close_pairs += 1
+		var mesh_started: int = Time.get_ticks_usec()
 		var mesh: ArrayMesh = Specimen.generate(plant, art, material)
+		mesh_usec += Time.get_ticks_usec() - mesh_started
 		_check(mesh.get_surface_count() == 1 and mesh.get_aabb().size.y > 0.015, "malha válida %s" % plant.name)
 		var data: Array = mesh.surface_get_arrays(0)
 		var geometry: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
@@ -71,6 +84,8 @@ func _initialize() -> void:
 	_check(silhouettes.size() == 200 and forms.size() >= 28 and close_pairs < 10, "diversidade estrutural do catálogo")
 	print("Flora visual | %d arquiteturas, %d malhas normalizadas, %d pares próximos, %d triângulos médios, pico %d, %.2f ms" % [
 			forms.size(), silhouettes.size(), close_pairs, vertices / 600, peak, (Time.get_ticks_usec() - started) / 1000.0])
+	print("Flora preparo CPU | geometria adulta %.3f ms, texturas por arquitetura 128² %.2f ms / 64² %.2f ms" % [
+			mesh_usec / 200000.0, bake_usec.x / (1000.0 * forms.size()), bake_usec.y / (1000.0 * forms.size())])
 	print("Flora visual: %d falhas." % _failures)
 	quit(int(_failures > 0))
 

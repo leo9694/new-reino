@@ -37,11 +37,11 @@ A suíte final passou em 59,19 s, com 12,52 s no teste da flora e zero falhas. O
 
 A seca favoreceu algumas espécies resistentes, com menor diversidade e biomassa apesar do número maior de indivíduos. O cenário de solo pobre extinguiu as populações locais. A suíte preserva esses resultados como casos de calibração. A amostra da hidrologia real usa a região do lago da seed 28491. Os testes de 100 anos usam perfis ambientais controlados para isolar as causas.
 
-## Limites desta entrega
+## Limites da primeira entrega
 
 O experimento dura enquanto a cena está aberta. Ao restaurar a amostra ou mudar a configuração do mundo, ele reinicia. O fluxo ecológico ainda não altera instâncias visíveis e não roda em regiões descarregadas. Persistência do mundo, conversões de LOD ecológico, geometria por genoma e estágio, mapas botânicos e ligação bidirecional com a hidrologia pertencem aos marcos seguintes.
 
-## Benchmark gráfico
+## Benchmark gráfico da primeira entrega
 
 Godot 4.7.2 Standard, Compatibility, Intel UHD OpenGL 3.3, perfil Leve a 1280 × 720, seed 28491, raio dois e sombras ativas. A base em Git é `59ed261`. O benchmark mede a exploração padrão, com a aba Flora fechada. Ele mede o custo da integração da interface em repouso.
 
@@ -53,3 +53,38 @@ Godot 4.7.2 Standard, Compatibility, Intel UHD OpenGL 3.3, perfil Leve a 1280 ×
 | Travessia de 128 m | 119,35 → 118,95 | 11,33 → 13,10 |
 
 A travessia manteve colisão nas 76 amostras. O tempo médio de quadro na travessia passou de 8,38 para 8,41 ms. O pico residente passou de 384,4 para 386,7 MiB. A geração média dos 60 chunks, incluindo a espera de publicação, passou de 77,67 para 56,14 ms em uma única medição por versão. Esses números não medem uma futura população ativa em todo o mundo. O experimento limita novas etapas diárias a uma janela de processamento de 1.200 µs por frame. Uma etapa já iniciada conclui antes da troca de frame.
+
+## Flora Engine 2.0
+
+A auditoria encontrou árvores reduzidas a cinco malhas, flores a três variantes e várias famílias baixas compartilhando o mesmo construtor. A revisão separa o DNA visual e conserva a seed ecológica, os IDs, os 100 genomas por bioma e a distribuição das classes de raridade.
+
+Em **F1 → Flora → Comparação botânica 3D**, escolha uma espécie, fixe-a à esquerda e selecione outra. Os modos **Silhuetas** e **Anterior e atual** mostram mudanças estruturais sob a mesma projeção e luz. A comparação legada reaproveita os modelos-base antigos e uma aparência neutra com cores de vértice. Os controles expõem idade, saúde, estresse, flores, frutos e morte. A lista de tecidos exibe máscaras geradas, paleta, LOD, triângulos, memória estimada e medição de preparo. O botão de viagem enquadra a versão nova do genoma selecionado.
+
+### Anatomia, material e ciclo
+
+As 34 arquiteturas incluem perfis verticais, pendentes e expansivos, ramificação em filotaxia, rosetas, folhas compostas, espigas e flores radiais, assimétricas ou tubulares. O laboratório usa a mesma escala física dos pares. UVs de folhas e pétalas acompanham a geometria; tecidos volumétricos usam projeção local. Casca, musgo, folhas, pétalas e tecidos suculentos têm funções matemáticas distintas. Máscaras de 64² ou 128² com mipmaps são geradas por espécie e tecido, sem regenerar textura ao trocar idade ou saúde.
+
+A validação da seed 28491 gerou as 200 geometrias em detalhe alto e baixo, verificou os triângulos e os UVs e obteve 200 assinaturas distintas de geometria normalizada e 200 máscaras distintas no primeiro tecido de cada espécie. A métrica de redundância usa forma, proporção, troncos, ramificação, folhas e flores. O teste reportou zero pares acima de 0,94, com 782 triângulos médios e pico de 4.445.
+
+Na revisão visual, a árvore colunar passou a ser legível pela ramificação e pelas massas verticais. Os pares de flores, ervas e cactos distinguem padrões de crescimento e proporções. Algumas folhagens ainda exibem facetas de propósito no detalhe baixo. As capturas da seed 28491 mostram o [par antes e depois](screenshots/flora_2_comparativo.png), a [prancha de dez famílias](screenshots/flora_2_familias.png) e o [exemplar visitado com contorno vermelho](screenshots/flora_2_mundo.png).
+
+### Abundância e persistência experimental
+
+O controle de abundância aumenta o potencial de recrutamento de cada tipo funcional conforme a água, a fertilidade e o espaço. Os multiplicadores não injetam plantas e a fundação regional por raridade não muda. O mapa de nove células mostra cobertura, água, nutrientes por proxy de fertilidade, competição, população da espécie e adequação. Salvar e carregar guarda os estados de solo e das coortes, com versão e identificação da seed e da configuração geográfica. Os passos semanais e mensais aproximam os resultados diários quando o tempo é acelerado. A retomada em modo igual é determinística.
+
+O ecossistema de inspeção continua isolado. A flora geral do mundo ainda não deriva as instâncias visíveis dessas coortes. Persistência de indivíduos e de regiões descarregadas, conversão automática entre populações e indivíduos e publicação ecológica no MultiMesh do mundo continuam pendentes.
+
+### Benchmark da revisão botânica
+
+Base Git `7b67451`. Godot 4.7.2 Standard em Compatibility, Windows 11, Intel Core i5-1235U, Intel UHD OpenGL 3.3 (32.0.101.7088), 16 GB de RAM. O roteiro `Medir.ps1 -Perfil Leve` usou 1280 × 720, seed 28491, raio dois e sombras ativas. A câmera visitou as mesmas posições em floresta, deserto e transição, seguida da travessia de 128 m. O laboratório permaneceu fechado.
+
+| Vista | FPS antes → depois | Quadro médio antes → depois (ms) | p95 antes → depois (ms) | p99 antes → depois (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Floresta | 119,74 → 119,21 | 8,35 → 8,39 | 9,36 → 9,22 | 10,20 → 13,82 |
+| Deserto | 119,95 → 120,22 | 8,34 → 8,32 | 9,51 → 9,04 | 9,82 → 9,41 |
+| Transição | 120,24 → 119,21 | 8,32 → 8,39 | 8,95 → 9,32 | 9,46 → 10,48 |
+| Travessia | 119,54 → 120,01 | 8,37 → 8,33 | 9,58 → 9,11 | 10,57 → 9,64 |
+
+Na travessia, houve colisão nas 76 amostras. As chamadas de desenho mantiveram média de 102,4, as primitivas passaram de 93.400 para 93.519 e as instâncias permaneceram em 8.952. O pico residente subiu de 385,5 para 404,8 MiB. A geração média dos 60 chunks, incluindo espera de publicação, foi de 78,32 para 56,89 ms. Cada número representa uma passagem por versão. A carga de populações botânicas em todos os chunks ainda precisa de uma medição própria.
+
+A suíte gráfica e headless passou em 69,71 s, com 45 cenários ecológicos em cinco seeds. Em execução headless separada, o preparo médio das 200 malhas adultas foi de 3,21 ms. Em uma espécie de cada arquitetura, a geração CPU do conjunto de tecidos levou 105,20 ms em 128² e 26,32 ms em 64², sem incluir upload. O cache mantém até oito conjuntos de texturas e 18 malhas, com até quatro pedidos pendentes e um preparo ativo. O consumo de VRAM não foi medido separadamente.

@@ -2,6 +2,7 @@ extends SceneTree
 
 const Demo = preload("res://scenes/world_demo.gd")
 const SCENE = preload("res://scenes/world_demo.tscn")
+const FloraBook = preload("res://procedural/flora/flora_catalog.gd")
 const FloraSoil = preload("res://procedural/flora/soil_resources.gd")
 const Generator = preload("res://procedural/geometry/procedural_material_generator.gd")
 const Options = preload("res://core/configuration/visual_settings.gd")
@@ -207,6 +208,27 @@ func _run() -> void:
 	check(tabs.get_tab_control(tabs.current_tab).name == "Flora" and flora._plot != null, "laboratório amostra a flora")
 	if flora._plot != null:
 		check(flora._species.item_count == 200 and flora._plot.cells.size() == 9, "catálogo e área experimental")
+		var gallery = flora._gallery
+		gallery.show()
+		var deadline_gallery: int = Time.get_ticks_msec() + 8000
+		while gallery._waiting and Time.get_ticks_msec() < deadline_gallery:
+			await process_frame
+		check(gallery._right.mesh != null and gallery._sample.texture != null, "galeria rende a anatomia e a textura")
+		var adult_mesh: Mesh = gallery._right.mesh
+		gallery._age.value = 0.0
+		check(gallery._right.mesh != adult_mesh, "idade muda geometria")
+		gallery._age.value = 0.34
+		gallery._mode.select(2)
+		gallery._mode.item_selected.emit(2)
+		check(gallery._left.mesh != gallery._right.mesh, "comparação entre receita anterior e atual")
+		if OS.get_cmdline_user_args().has("--capture-flora"):
+			while gallery._waiting and Time.get_ticks_msec() < deadline_gallery:
+				await process_frame
+			await RenderingServer.frame_post_draw
+			gallery._viewport.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://docs/screenshots/flora_2_comparativo.png"))
+			await _capture_botanical_families(gallery, flora._catalog)
+			flora._inspect()
+		gallery.hide()
 		_press("+1 dia")
 		await process_frame
 		await process_frame
@@ -253,7 +275,7 @@ func _run() -> void:
 				check(specimen.visible and specimen.mesh.get_surface_count() == 1, "exemplar pode ser observado no destino")
 				if OS.get_cmdline_user_args().has("--capture-flora"):
 					await RenderingServer.frame_post_draw
-					root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://docs/screenshots/flora_contorno.png"))
+					root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://docs/screenshots/flora_2_mundo.png"))
 	tabs.current_tab = 1
 	var profile: OptionButton = _demo.laboratory.find_children("*", "OptionButton", true, false).front()
 	profile.select(Options.Profile.ULTRA)
@@ -272,6 +294,25 @@ func _run() -> void:
 	check(root.content_scale_size == Vector2i(1920, 1080) and _demo.stream.options.shadows, "1080p e sombras do perfil")
 	print("Teste gráfico: %d falhas." % _failures)
 	quit(1 if _failures > 0 else 0)
+
+
+func _capture_botanical_families(gallery: Control, book: FloraBook) -> void:
+	var tile := Vector2i(gallery._viewport.size)
+	var sheet := Image.create_empty(tile.x * 2, tile.y * 5, false, Image.FORMAT_RGB8)
+	for family: int in range(FloraBook.FAMILIES.size()):
+		for plant in book.species:
+			if plant.functional_type != family:
+				continue
+			gallery.select_plant(plant, _demo.stream.art)
+			var deadline: int = Time.get_ticks_msec() + 2800
+			while gallery._waiting and Time.get_ticks_msec() < deadline:
+				await process_frame
+			await RenderingServer.frame_post_draw
+			var image: Image = gallery._viewport.get_texture().get_image()
+			image.convert(Image.FORMAT_RGB8)
+			sheet.blit_rect(image, Rect2i(Vector2i.ZERO, tile), Vector2i(family % 2, floori(family / 2.0)) * tile)
+			break
+	sheet.save_png(ProjectSettings.globalize_path("res://docs/screenshots/flora_2_familias.png"))
 
 
 func _press(label: String) -> void:

@@ -50,6 +50,7 @@ func _ready() -> void:
 	add_child(painted_sky)
 	laboratory = Laboratory.new()
 	laboratory.stream = stream
+	laboratory.botanical = botanical
 	add_child(laboratory)
 	laboratory.apply_requested.connect(request_generation)
 	laboratory.flight_requested.connect(toggle_flight)

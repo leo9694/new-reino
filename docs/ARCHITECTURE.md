@@ -33,3 +33,9 @@ A cena finita de referência continua disponível em `scenes/terrain_demo.tscn`.
 `procedural/flora/` reúne catálogo, genoma, recursos do solo, adequação de habitat e simulação. O catálogo é derivado da seed uma vez por experimento. As células de 32 m usam o clima e os dados de rio e lago do motor existente. Idade e reprodução são atualizadas em dias lógicos. A dispersão acumula as chegadas e aplica os depósitos depois que todas as populações foram atualizadas.
 
 A aba **Flora** amostra nove células ao redor do jogador e cria um experimento descartável. O controlador desse experimento fica na interface. A simulação de base não depende da árvore de cena, de MultiMesh ou do perfil gráfico. O estado da ecologia ainda não é publicado pelo streaming do mundo. [Algoritmos e resultados](FLORA.md)
+
+### Flora 2.0
+
+O catálogo deriva o DNA visual em um fluxo independente do sorteio ecológico. O gerador morfológico monta geometrias e UVs de tecidos, e o gerador genético calcula máscaras em CPU. O cache em `rendering/botanical_cache.gd` compartilha as máscaras entre estados de vida e mantém até oito bancos de textura, 18 malhas e quatro pedidos pendentes. A cena publica os recursos gráficos prontos na thread principal.
+
+O laboratório isola cenários de abundância e armazena coortes esparsas por célula e seed. Passos diários, semanais e mensais usam dias inteiros. A retomada com a mesma sequência de passos reproduz o estado. Os exemplares de inspeção usam morfologia nova. A distribuição contínua em MultiMesh ainda usa seu gerador anterior.

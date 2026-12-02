@@ -158,7 +158,9 @@ func _persistence(book: Catalog) -> void:
 	while plot.day < 365:
 		plot.advance_toward(365, 0.85, 7)
 	var block: Dictionary = State.snapshot(plot, Vector2i.ZERO)
-	var decoded: Dictionary = bytes_to_var(var_to_bytes(block))
+	var path: String = "user://flora_audit_%d_%d.dat" % [OS.get_process_id(), book.world_seed]
+	_check(State.save(path, block) == OK, "gravação do experimento")
+	var decoded: Dictionary = State.load_snapshot(path)
 	var restored: Population = State.restore(book, decoded)
 	_check(restored != null, "restauração de snapshot")
 	if restored == null:
@@ -168,6 +170,9 @@ func _persistence(book: Catalog) -> void:
 		plot.advance_toward(1000, 1.0, 30)
 		restored.advance_toward(1000, 1.0, 30)
 	_check(State.snapshot(plot, Vector2i.ZERO) == State.snapshot(restored, Vector2i.ZERO), "retomada determinística em LOD mensal")
+	var updated: Dictionary = State.snapshot(restored, Vector2i.ZERO)
+	_check(State.save(path, updated) == OK and State.load_snapshot(path) == updated, "substituição do snapshot no disco")
+	DirAccess.remove_absolute(path)
 	decoded["format"] = -1
 	_check(State.restore(book, decoded) == null, "versão incompatível recusada")
 

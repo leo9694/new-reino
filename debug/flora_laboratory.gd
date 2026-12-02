@@ -3,6 +3,9 @@ extends VBoxContainer
 
 signal travel_requested(species: Genome, point: Vector2, soil: Soil)
 
+const Gallery = preload("res://debug/botanical_gallery.gd")
+const Botanical = preload("res://rendering/botanical_cache.gd")
+const State = preload("res://procedural/flora/flora_state.gd")
 const Locator = preload("res://procedural/flora/flora_locator.gd")
 const Catalog = preload("res://procedural/flora/flora_catalog.gd")
 const Genome = preload("res://procedural/flora/plant_genome.gd")
@@ -15,14 +18,22 @@ const Field = preload("res://procedural/terrain/world_field.gd")
 const Riverbed = preload("res://procedural/hydrology/riverbed_carving.gd")
 
 var stream: Manager
+var botanical: Botanical
+var _gallery: Gallery
 var position_global: Vector2
 var world_seed: int
+var world_signature: int
 var _field: Field
 var _catalog: Catalog
 var _plot: Population
 var _center: Vector2i
 var _target_day: int
 var _running: CheckButton
+var _resolution: OptionButton
+var _abundance: HSlider
+var _map_view: OptionButton
+var _map_grid: Array[Label] = []
+var _save_status: Label
 var _weather: OptionButton
 var _biomes: OptionButton
 var _families: OptionButton
@@ -59,9 +70,31 @@ func _ready() -> void:
 	_info = Label.new()
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_info)
+	var open := CheckButton.new()
+	open.text = "Comparação botânica 3D"
+	add_child(open)
+	_gallery = Gallery.new()
+	_gallery.cache = botanical
+	_gallery.hide()
+	add_child(_gallery)
+	open.toggled.connect(func(enabled: bool) -> void: _gallery.visible = enabled)
 	add_child(HSeparator.new())
 	_button(self, "Amostrar área atual / restaurar", _reset)
 	_weather = _select(self, ["Chuva normal", "Seca", "Chuva intensa"])
+	_resolution = _select(self, ["Passo diário", "Passo semanal", "Passo mensal"])
+	var density := HBoxContainer.new()
+	add_child(density)
+	var caption := Label.new()
+	caption.text = "Abundância potencial"
+	density.add_child(caption)
+	_abundance = HSlider.new()
+	_abundance.max_value = 1.0
+	_abundance.step = 0.05
+	_abundance.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_abundance.value_changed.connect(func(value: float) -> void:
+		if _plot != null:
+			_plot.abundance = value)
+	density.add_child(_abundance)
 	var clock := HBoxContainer.new()
 	add_child(clock)
 	_button(clock, "+1 dia", _advance.bind(1))
@@ -70,6 +103,25 @@ func _ready() -> void:
 	_running = CheckButton.new()
 	_running.text = "Rodar"
 	clock.add_child(_running)
+	var persistence := HBoxContainer.new()
+	add_child(persistence)
+	_button(persistence, "Salvar experimento", _save_plot)
+	_button(persistence, "Carregar experimento", _load_plot)
+	_save_status = Label.new()
+	_save_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_save_status)
+	_map_view = _select(self, ["Cobertura", "Água no solo", "Fertilidade", "Competição", "Espécie selecionada", "Adequação"])
+	_map_view.item_selected.connect(func(_index: int) -> void: _inspect())
+	var map := GridContainer.new()
+	map.columns = 3
+	add_child(map)
+	for i: int in range(9):
+		var tile := Label.new()
+		tile.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.custom_minimum_size = Vector2(70, 25)
+		map.add_child(tile)
+		_map_grid.append(tile)
 	visibility_changed.connect(func() -> void: set_process(is_visible_in_tree()))
 	set_process(is_visible_in_tree())
 
@@ -99,6 +151,7 @@ func _process(delta: float) -> void:
 	if _field != stream.field:
 		_field = stream.field
 		_catalog = Catalog.new(world_seed)
+		_gallery.reset_selection()
 		_plot = null
 		_filter(0)
 		_reset()
@@ -118,7 +171,7 @@ func _process(delta: float) -> void:
 		var deadline: int = Time.get_ticks_usec() + 1200
 		var rain: float = [1.0, 0.15, 2.4][_weather.selected]
 		while _target_day > _plot.day and Time.get_ticks_usec() < deadline:
-			_plot.step(1, rain)
+			_plot.advance_toward(_target_day, rain, [1, 7, 30][_resolution.selected])
 		_inspect()
 
 
@@ -143,6 +196,7 @@ func _capture_area() -> void:
 			soils[key] = Soil.sample(_field, key, patches[chunk])
 	_center = center
 	_plot = Population.new(_catalog)
+	_plot.abundance = _abundance.value
 	for key: Vector2i in soils:
 		_plot.add_cell(key, soils[key])
 	_target_day = 0
@@ -151,6 +205,66 @@ func _capture_area() -> void:
 	_weather.select(0)
 	_capture_requested = false
 	_inspect()
+
+
+func _save_path() -> String:
+	return "user://flora_%d_%d.dat" % [world_seed, world_signature]
+
+
+func _save_plot() -> void:
+	if _plot == null or _capture_requested:
+		return
+	var data: Dictionary = State.snapshot(_plot, _center)
+	data["weather"] = _weather.selected
+	data["resolution"] = _resolution.selected
+	var result: Error = State.save(_save_path(), data)
+	_save_status.text = "Experimento salvo no dia %d." % _plot.day if result == OK else "Falha ao salvar o experimento."
+
+
+func _load_plot() -> void:
+	if _catalog == null:
+		return
+	var data: Dictionary = State.load_snapshot(_save_path())
+	var restored: Population = State.restore(_catalog, data)
+	if restored == null or restored.cells.size() != 9:
+		_save_status.text = "Nenhum experimento compatível para este mundo."
+		return
+	var center: Vector2i = data.center
+	for z: int in range(-1, 2):
+		for x: int in range(-1, 2):
+			if not restored.cells.has(center + Vector2i(x, z)):
+				_save_status.text = "A área salva está incompleta."
+				return
+	_center = center
+	_plot = restored
+	_target_day = restored.day
+	_running.button_pressed = false
+	_capture_requested = false
+	_abundance.value = restored.abundance
+	_weather.select(clampi(int(data.get("weather", 0)), 0, 2))
+	_resolution.select(clampi(int(data.get("resolution", 0)), 0, 2))
+	_save_status.text = "Experimento carregado no dia %d." % restored.day
+	_inspect()
+
+
+func _update_map(plant: Genome) -> void:
+	if _plot == null:
+		return
+	for i: int in range(9):
+		var cell: Population.Cell = _plot.cells[_center + Vector2i(i % 3 - 1, floori(i / 3.0) - 1)]
+		var value: float
+		match _map_view.selected:
+			0: value = cell.soil.cover
+			1: value = cell.soil.water
+			2: value = cell.soil.fertility
+			3: value = cell.pressure
+			4:
+				var cohort: Population.Cohort = cell.residents.get(plant.id) if plant != null else null
+				value = cohort.count() if cohort != null else 0.0
+			5: value = Habitat.score(plant, cell.soil) if plant != null else 0.0
+		var label: Label = _map_grid[i]
+		label.text = "%s%.1f" % ["• " if i == 4 else "", value] if _map_view.selected == 4 else "%.0f%%" % (value * 100.0)
+		label.modulate = Color("#a1bcce").lerp(Color("#dbef81"), clampf(value, 0.0, 1.0))
 
 
 func _advance(days: int) -> void:
@@ -255,8 +369,12 @@ func _inspect() -> void:
 				soil.water * 100.0, soil.fertility * 100.0, soil.cover * 100.0]
 	if _species.selected < 0:
 		_info.text = "Nenhuma espécie corresponde aos filtros."
+		_gallery.select_plant(null, stream.art)
+		_update_map(null)
 		return
 	var genome: Genome = _catalog.species[_species.get_selected_id()]
+	_gallery.select_plant(genome, stream.art)
+	_update_map(genome)
 	var fit: String = ""
 	if _plot != null:
 		for offset: Vector2i in [Vector2i.ZERO, Vector2i.UP, Vector2i.LEFT, Vector2i.DOWN, Vector2i.RIGHT]:

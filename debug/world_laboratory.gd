@@ -23,6 +23,7 @@ const MaterialGallery = preload("res://debug/material_gallery.gd")
 const FloraLaboratory = preload("res://debug/flora_laboratory.gd")
 
 var stream: Manager
+var botanical: FloraLaboratory.Botanical
 var _options: Options
 var _geography: SpinBox
 var _biomes: SpinBox
@@ -116,6 +117,7 @@ func _ready() -> void:
 	_flora_tab = tabs.get_tab_count()
 	_flora_lab = FloraLaboratory.new()
 	_flora_lab.stream = stream
+	_flora_lab.botanical = botanical
 	_flora_lab.travel_requested.connect(flora_travel_requested.emit)
 	_tab(tabs, "Flora").add_child(_flora_lab)
 	_body = base
@@ -352,6 +354,8 @@ func sync_fields(settings: Settings) -> void:
 	super(settings)
 	_settings = settings
 	_flora_lab.world_seed = settings.world_seed
+	_flora_lab.world_signature = hash([settings.amplitude, settings.frequency, settings.octaves,
+			settings.geography_scale, settings.biome_scale, settings.transition_width])
 	_geography.value = settings.geography_scale
 	_biomes.value = settings.biome_scale
 	_transition.value = settings.transition_width

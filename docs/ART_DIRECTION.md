@@ -67,3 +67,9 @@ Use traços e formas de relevo próprios de cada material. Nas encostas próxima
 ## Flora procedural
 
 Os genomas guardam paleta, receita de material e parâmetros de copa, tronco, folhas, flores e frutos. A floresta favorece pigmentos de verde-sombra a verde-dourado. No deserto, a seleção ecológica favorece o armazenamento de água e folhas menores, e a representação futura deve privilegiar silhuetas baixas e materiais da biblioteca procedimental. Use alturas, proporções e estruturas do genoma para distinguir espécies. A primeira entrega valida os genomas e a ecologia antes de ampliar a geometria em jogo. [Referência da flora](FLORA.md)
+
+### Morfologia e tecidos na Flora 2.0
+
+Compare silhuetas sob a mesma câmera e escala antes de julgar pigmentos. Copas em cone, coluna, guarda-sol e andares têm perfis radiais distintos. As folhas usam uma nervura central, variações laterais desenhadas no UV e perfis da geometria que mudam conforme o genoma. Pétalas recebem pigmento mais forte no bordo e dobras radiais. Casca, musgo e suculentas têm modelos de máscara próprios.
+
+As formas usam cores coordenadas em HSV, luz quente e sombra fria. Idade e estresse atuam sobre o fundo de pigmento sem regenerar as máscaras genéticas. [Flora 2.0](FLORA.md#flora-engine-20)

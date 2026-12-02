@@ -130,17 +130,23 @@ static func _lobe(mesh: BotanicalMesh, center: Vector3, size: Vector3, phase: fl
 		rings.append(ring)
 	for i: int in range(sides):
 		var next: int = (i + 1) % sides
-		_face(mesh, center + Vector3.UP * size.y, rings[0][i], rings[0][next], center, color)
+		_face(mesh, center + Vector3.UP * size.y, rings[0][i], rings[0][next], center, size, color)
 		for j: int in range(rings.size() - 1):
-			_face(mesh, rings[j][i], rings[j + 1][i], rings[j][next], center, color)
-			_face(mesh, rings[j][next], rings[j + 1][i], rings[j + 1][next], center, color)
-		_face(mesh, center - Vector3.UP * size.y, rings[-1][next], rings[-1][i], center, color)
+			_face(mesh, rings[j][i], rings[j + 1][i], rings[j][next], center, size, color)
+			_face(mesh, rings[j][next], rings[j + 1][i], rings[j + 1][next], center, size, color)
+		_face(mesh, center - Vector3.UP * size.y, rings[-1][next], rings[-1][i], center, size, color)
 
 
-static func _face(mesh: BotanicalMesh, a: Vector3, b: Vector3, c: Vector3, center: Vector3, color: Color) -> void:
-	var outward: Vector3 = (a + b + c) / 3.0 - center
-	var light: float = outward.normalized().dot(DEFAULT_LIGHT)
-	mesh.triangle(a, b, c, outward, color.lightened(maxf(0.0, light) * 0.15).darkened(maxf(0.0, -light) * 0.18))
+static func _face(mesh: BotanicalMesh, a: Vector3, b: Vector3, c: Vector3, center: Vector3, size: Vector3,
+		color: Color) -> void:
+	var normals := PackedVector3Array()
+	var paints := PackedColorArray()
+	for point: Vector3 in [a, b, c]:
+		var normal: Vector3 = ((point - center) / (size * size)).normalized()
+		var light: float = normal.dot(DEFAULT_LIGHT)
+		normals.append(normal)
+		paints.append(color.lightened(maxf(0.0, light) * 0.15).darkened(maxf(0.0, -light) * 0.18))
+	mesh.painted_triangle(a, b, c, normals, paints, 0.67)
 
 
 static func _wood_radius(form: int, t: float) -> float:
