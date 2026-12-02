@@ -9,6 +9,7 @@ const LANDSCAPE_VERSION: int = 5
 const UNDERGROWTH_VERSION: int = 7
 const WILDFLOWER_VERSION: int = 1
 const BIOME_DETAIL_VERSION: int = 1
+const NATURE_MESH_VERSION: int = 2
 const MATERIAL_VERSION: int = 2
 const FLORA_VERSION: int = 1
 const FLORA_VISUAL_VERSION: int = 2

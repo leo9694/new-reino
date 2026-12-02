@@ -7,6 +7,7 @@ const Models = preload("res://procedural/geometry/vegetation_models.gd")
 const Scatter = preload("res://procedural/biomes/scatter.gd")
 const Rocks = preload("res://procedural/geometry/rock_models.gd")
 const MaterialIds = preload("res://procedural/geometry/procedural_material_generator.gd")
+const Seed = preload("res://core/seeds/world_seed.gd")
 
 var _meshes: Dictionary[Vector3i, ArrayMesh] = {}
 var _art := Art.new()
@@ -78,4 +79,6 @@ func _generate(kind: int, tier: int, variant: int) -> ArrayMesh:
 			paint.material_kind = MaterialIds.Kind.SANDSTONE if desert else (
 					MaterialIds.Kind.SLATE if variant == 1 else MaterialIds.Kind.ROCK)
 			Rocks.outcrop(paint, desert, variant, tier)
-	return paint.surface(material, _art)
+	var mesh: ArrayMesh = paint.surface(material, _art, true)
+	mesh.set_meta(&"nature_mesh_version", Seed.NATURE_MESH_VERSION)
+	return mesh

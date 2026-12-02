@@ -11,7 +11,7 @@ var material_kind: int = -1
 var material_phase: float
 
 
-func surface(material: Material, art: Art) -> ArrayMesh:
+func surface(material: Material, art: Art, reuse_vertices: bool = false) -> ArrayMesh:
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _vertices
@@ -20,10 +20,40 @@ func surface(material: Material, art: Art) -> ArrayMesh:
 		_colors[i] = Palette.tone(_colors[i], art)
 	arrays[Mesh.ARRAY_COLOR] = _colors
 	arrays[Mesh.ARRAY_TEX_UV] = _material_coordinates
+	if reuse_vertices:
+		_index_surface(arrays)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, material)
 	return mesh
+
+
+func _index_surface(arrays: Array) -> void:
+	var indices := PackedInt32Array()
+	var positions := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var coordinates := PackedVector2Array()
+	var shared: Dictionary[Array, int] = {}
+	indices.resize(_vertices.size())
+	for i: int in range(_vertices.size()):
+		var key: Array = [_vertices[i], _normals[i], _colors[i], _material_coordinates[i]]
+		var index: int = shared.get(key, -1)
+		if index < 0:
+			index = positions.size()
+			shared[key] = index
+			positions.append(_vertices[i])
+			normals.append(_normals[i])
+			colors.append(_colors[i])
+			coordinates.append(_material_coordinates[i])
+		indices[i] = index
+	if positions.size() * 5 > _vertices.size() * 4:
+		return
+	arrays[Mesh.ARRAY_VERTEX] = positions
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV] = coordinates
+	arrays[Mesh.ARRAY_INDEX] = indices
 
 
 func triangle(a: Vector3, b: Vector3, c: Vector3, outward: Vector3, shade: Color,
@@ -51,10 +81,12 @@ func painted_triangle(a: Vector3, b: Vector3, c: Vector3, normals: PackedVector3
 		normal = -normal
 	var points: Array[Vector3] = [a, b, c]
 	for i: int in ([0, 2, 1] if flipped else [0, 1, 2]):
-		var safe_weight: float = smooth_weight if normal.dot(normals[i]) > 0.12 else 0.0
+		var alignment: float = normal.dot(normals[i])
+		var safe_weight: float = smooth_weight if alignment > 0.12 else 0.0
 		_vertices.append(points[i])
 		_material_coordinates.append(Vector2(material_kind, material_phase))
-		_normals.append(normal.lerp(normals[i], safe_weight).normalized())
+		_normals.append(normals[i] if safe_weight == 1.0 and alignment > 0.50
+				else normal.lerp(normals[i], 0.80 if safe_weight == 1.0 else safe_weight).normalized())
 		_colors.append(colors[i])
 
 

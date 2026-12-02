@@ -93,19 +93,28 @@ func _check_mesh(bank: Library, kind: int, tier: int, variant: int) -> void:
 	var data: Array = mesh.surface_get_arrays(0)
 	var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
-	var valid: bool = vertices.size() == normals.size() and vertices.size() > 0 and vertices.size() % 3 == 0
+	var indices: PackedInt32Array = data[Mesh.ARRAY_INDEX] if data[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	var corners: int = indices.size() if not indices.is_empty() else vertices.size()
+	var valid: bool = vertices.size() == normals.size() and vertices.size() > 0 and corners % 3 == 0
 	check(valid, "atributos de malha: " + context)
 	if not valid:
 		return
-	for i: int in range(0, vertices.size(), 3):
-		var face: Vector3 = (vertices[i + 2] - vertices[i]).cross(vertices[i + 1] - vertices[i])
-		check(face.length_squared() > 0.0000000001 and face.normalized().dot(normals[i]) > 0.32 and normals[i].is_normalized(),
+	for i: int in range(0, corners, 3):
+		var a: int = indices[i] if not indices.is_empty() else i
+		var b: int = indices[i + 1] if not indices.is_empty() else i + 1
+		var c: int = indices[i + 2] if not indices.is_empty() else i + 2
+		var face: Vector3 = (vertices[c] - vertices[a]).cross(vertices[b] - vertices[a])
+		var normal: Vector3 = face.normalized()
+		check(face.length_squared() > 0.0000000001 and normal.dot(normals[a]) > 0.32 and normals[a].is_normalized()
+				and normal.dot(normals[b]) > 0.32 and normal.dot(normals[c]) > 0.32,
 				"face válida e normal coerente: %s, triângulo %d" % [context, i / 3])
 	if kind == Scatter.Kind.TREE:
-		check(vertices.size() >= [900, 240, 3][tier] and vertices.size() <= [2370, 600, 237][tier],
+		check(corners >= [900, 240, 3][tier] and corners <= [2850, 600, 237][tier],
 				"orçamento de faces: " + context)
+		if tier == 0:
+			check(vertices.size() * 5 <= corners * 4, "copa reaproveita vértices: " + context)
 	if kind == Scatter.Kind.FLOWER:
-		check(vertices.size() <= [540, 160, 35][tier], "orçamento de flores: " + context)
+		check(corners <= [540, 160, 35][tier], "orçamento de flores: " + context)
 
 
 func _build(field: Field, seed_value: int, key: Vector2i, indices: PackedInt32Array, amplitude: float) -> Job:

@@ -36,7 +36,7 @@ static func tree(mesh: Builder, variant: int, tier: int) -> void:
 	if tier == 2:
 		trunk = PackedVector3Array([trunk[0], trunk[2], fork, top])
 		radii = PackedFloat32Array([root * 1.45, root * 0.85, root * 0.67, root * 0.13])
-	mesh.tube(trunk, radii, [8, 6, 4][tier], BARK, 0.69, 0.06)
+	mesh.tube(trunk, radii, [10, 6, 4][tier], BARK, 1.0, 0.045)
 
 	if tier == 0:
 		for index: int in range(3):
@@ -64,7 +64,7 @@ static func tree(mesh: Builder, variant: int, tier: int) -> void:
 		var points := PackedVector3Array([join, branch, lobe]) if tier < 2 else PackedVector3Array([join, lobe])
 		var widths := PackedFloat32Array([root * 0.64, root * 0.39, root * 0.10]) if tier < 2 else PackedFloat32Array([root * 0.52, root * 0.11])
 		mesh.material_kind = MaterialIds.Kind.BARK
-		mesh.tube(points, widths, [5, 3, 3][tier], BARK.lightened(0.035), 0.62)
+		mesh.tube(points, widths, [6, 3, 3][tier], BARK.lightened(0.035), 0.76)
 		mesh.material_kind = MaterialIds.Kind.LEAF
 		var lobe_size := Vector3(crown * (0.61 - 0.046 * i), main_size.y * (0.70 + 0.075 * i), crown * (0.62 - 0.046 * i))
 		var leaf_tint: Color = LEAVES[variant].lerp(LEAF_SHADE if i % 2 else LEAF_LIGHT, 0.21)
@@ -77,7 +77,7 @@ static func tree(mesh: Builder, variant: int, tier: int) -> void:
 
 static func _crown(mesh: Builder, center: Vector3, size: Vector3, mid: Color, lit: Color,
 		phase: float, tier: int, main: bool) -> void:
-	var sides: int = [11, 6, 5][tier] + (2 if main and tier <= 1 else 0)
+	var sides: int = [13, 6, 5][tier] + (2 if main and tier <= 1 else 0)
 	var belts: int = [5, 3, 3][tier] + int(main and tier <= 1)
 	var rings: Array[PackedVector3Array] = []
 	for row: int in range(1, belts):
@@ -119,19 +119,19 @@ static func _leaf_face(mesh: Builder, a: Vector3, b: Vector3, c: Vector3, center
 		var shaded: Color = mid.lerp(LEAF_SHADE, 0.70)
 		var leaf: Color = shaded.lerp(mid, upper).lerp(lit, sunny * (0.16 + upper * 0.66))
 		colors.append(leaf.lerp(LEAF_LIGHT, smoothstep(0.02, 0.16, mottling) * sunny * upper * 0.10))
-	mesh.painted_triangle(a, b, c, normals, colors, 0.81)
+	mesh.painted_triangle(a, b, c, normals, colors, 1.0)
 
 
 static func cactus(mesh: Builder, variant: int, tier: int) -> void:
 	var h: float = [2.56, 3.65, 1.73][variant]
 	var swerved: float = [0.29, -0.21, 0.34][variant]
 	var width: float = [0.24, 0.26, 0.19][variant]
-	var sides: int = [12, 8, 6][tier]
+	var sides: int = [14, 8, 6][tier]
 	var skin: Color = CACTUS.lerp(Color("#9abb75"), variant * 0.16)
 	var tips := PackedVector3Array([Vector3(0, -0.045, 0), Vector3(-swerved * 0.36, h * 0.31, 0.03),
 			Vector3(swerved * 0.73, h * 0.68, 0.075), Vector3(swerved, h * 0.94, 0.04), Vector3(swerved, h, 0.03)])
 	mesh.tube(tips, PackedFloat32Array([width * 0.78, width, width * 0.93, width * 0.83, width * 0.27]),
-			sides, skin, 0.58, 0.15)
+			sides, skin, 1.0, 0.10)
 	for i: int in range([2, 3, 3][variant]):
 		var angle: float = (i - 1) * 2.45 + variant * 0.94
 		var outward := Vector3(cos(angle), 0, sin(angle))
@@ -144,7 +144,7 @@ static func cactus(mesh: Builder, variant: int, tier: int) -> void:
 		var points := PackedVector3Array([base, base + outward * reach * 0.61 + Vector3.UP * 0.11,
 				base + outward * reach + Vector3.UP * 0.34, end, end + Vector3.UP * 0.09])
 		mesh.tube(points, PackedFloat32Array([width * 0.68, width * 0.66, width * 0.62, width * 0.49, width * 0.19]),
-				sides - 2, skin.lightened(0.06 + 0.03 * i), 0.60, 0.14)
+				sides - 2, skin.lightened(0.06 + 0.03 * i), 1.0, 0.10)
 
 	if tier == 0 and variant == 2:
 		mesh.material_kind = MaterialIds.Kind.PETAL
@@ -288,6 +288,15 @@ static func _blade(mesh: Builder, base: Vector3, bend: Vector3, tip: Vector3, ou
 	var right: Vector3 = bend + side * 0.66
 	var smooth := PackedVector3Array([normal.normalized(), normal.normalized(), normal.normalized()])
 	var middle: Color = bottom.lerp(top, 0.43)
+	if width >= 0.035:
+		var ridge: Vector3 = bend + smooth[0] * width * 0.31
+		var lit: Color = middle.lerp(top, 0.18)
+		mesh.painted_triangle(base - side, base + side, ridge, smooth, PackedColorArray([bottom, bottom, lit]), 0.46)
+		mesh.painted_triangle(base - side, ridge, left, smooth, PackedColorArray([bottom, lit, middle]), 0.46)
+		mesh.painted_triangle(base + side, right, ridge, smooth, PackedColorArray([bottom, middle, lit]), 0.46)
+		mesh.painted_triangle(left, ridge, tip, smooth, PackedColorArray([middle, lit, top]), 0.46)
+		mesh.painted_triangle(ridge, right, tip, smooth, PackedColorArray([lit, middle, top]), 0.46)
+		return
 	mesh.painted_triangle(base - side, base + side, left, smooth, PackedColorArray([bottom, bottom, middle]), 0.32)
 	mesh.painted_triangle(left, base + side, right, smooth, PackedColorArray([middle, bottom, middle]), 0.32)
 	mesh.painted_triangle(left, right, tip, smooth, PackedColorArray([middle, middle, top]), 0.32)
@@ -328,7 +337,7 @@ static func fern(mesh: Builder, variant: int, tier: int) -> void:
 static func mushroom(mesh: Builder, variant: int, tier: int) -> void:
 	var cap := Color("#d7824d") if variant == 0 else Color("#ae7c80")
 	var stem := Color("#dbbd91")
-	var sides: int = [14, 9, 6][tier]
+	var sides: int = [16, 9, 6][tier]
 	for i: int in range(4 - tier):
 		var heading: float = i * 2.39 + variant
 		var outward := Vector3(cos(heading), 0.0, sin(heading))
@@ -343,7 +352,7 @@ static func mushroom(mesh: Builder, variant: int, tier: int) -> void:
 				head + Vector3.UP * 0.026, head + Vector3.UP * (0.13 + 0.035 * variant),
 				head + Vector3.UP * (0.18 + 0.075 * variant)]),
 				PackedFloat32Array([spread * 0.15, spread * 0.89, spread, spread * 0.75, spread * 0.18]),
-				sides, cap.lightened(i * 0.035), 0.76)
+				sides, cap.lightened(i * 0.035), 1.0)
 
 
 static func agave(mesh: Builder, variant: int, tier: int) -> void:
@@ -359,6 +368,21 @@ static func agave(mesh: Builder, variant: int, tier: int) -> void:
 		var tip: Vector3 = outward * reach + Vector3.UP * height
 		var edge: Vector3 = outward.cross(Vector3.UP) * (0.087 + (i % 3) * 0.018)
 		var crease: Vector3 = elbow + Vector3.UP * 0.075
+		if tier == 0:
+			var shoulder: Vector3 = elbow.lerp(tip, 0.42) + Vector3.UP * 0.055
+			var rib: Vector3 = shoulder + Vector3.UP * 0.068
+			var normal: Vector3 = (Vector3.UP - outward * 0.68).normalized()
+			var lit: Color = shade.lerp(light, 0.66)
+			for hand: float in [-1.0, 1.0]:
+				var outer: Vector3 = elbow + edge * hand
+				var rim: Vector3 = shoulder + edge * hand * 0.67
+				var flank: Color = shade.lerp(light, 0.27 + hand * 0.13)
+				var normals := PackedVector3Array([normal, normal, normal])
+				mesh.painted_triangle(root, outer, crease, normals, PackedColorArray([shade, flank, lit]), 0.52)
+				mesh.painted_triangle(outer, rim, crease, normals, PackedColorArray([flank, flank, lit]), 0.52)
+				mesh.painted_triangle(crease, rim, rib, normals, PackedColorArray([lit, flank, lit]), 0.52)
+				mesh.painted_triangle(rib, rim, tip, normals, PackedColorArray([lit, flank, light]), 0.52)
+			continue
 		mesh.triangle(root, elbow + edge, crease, Vector3.UP, shade.lerp(light, 0.37))
 		mesh.triangle(crease, elbow + edge, tip, Vector3.UP, shade.lerp(light, 0.56))
 		mesh.triangle(root, crease, elbow - edge, Vector3.UP, shade)
