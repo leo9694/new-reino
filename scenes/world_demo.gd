@@ -14,7 +14,7 @@ const DistantLandscape = preload("res://rendering/distant_landscape.gd")
 const PaintedSky = preload("res://rendering/painted_sky.gd")
 const Genome = preload("res://procedural/flora/plant_genome.gd")
 const FloraSoil = preload("res://procedural/flora/soil_resources.gd")
-const Specimen = preload("res://procedural/geometry/flora_specimen.gd")
+const Botanical = preload("res://rendering/botanical_cache.gd")
 const FloraOutline = preload("res://rendering/flora_outline.gdshader")
 
 const REBASE_METERS: float = 1024.0
@@ -32,6 +32,11 @@ var _submerged: bool
 var _flora_specimen: MeshInstance3D
 var _flora_point: Vector2
 var _flora_altitude: float
+var botanical := Botanical.new()
+var _marked_plant: Genome
+var _flora_material: ShaderMaterial
+var _flora_tier: int
+var _flora_texture_ready: bool
 var _standing_eye: float
 
 
@@ -67,6 +72,7 @@ func request_generation(next: Settings) -> void:
 	if is_instance_valid(_flora_specimen):
 		_flora_specimen.queue_free()
 		_flora_specimen = null
+		_marked_plant = null
 	settings = next
 	laboratory.sync_fields(next)
 	stream.configure(next)
@@ -109,6 +115,7 @@ func _process(delta: float) -> void:
 	if heading.length_squared() < 0.1 or explorer.flying:
 		heading = -explorer.global_basis.z
 	stream.stream(explorer.position, heading.normalized(), delta)
+	botanical.poll()
 	_update_flora_marker()
 	_distant_landscape.update_region(stream.field, stream.center, stream.anchor, stream.radius, stream.hydrology)
 	painted_sky.follow(explorer.camera, delta)
@@ -193,12 +200,12 @@ func locate_flora(plant: Genome, point: Vector2, soil: FloraSoil) -> void:
 	_flora_specimen = MeshInstance3D.new()
 	_flora_specimen.name = "ExemplarFlora"
 	_flora_specimen.set_meta("species_id", plant.id)
-	var botanical := StandardMaterial3D.new()
-	botanical.vertex_color_use_as_albedo = true
-	botanical.vertex_color_is_srgb = true
-	botanical.cull_mode = BaseMaterial3D.CULL_DISABLED
-	botanical.roughness = plant.visual.roughness
-	_flora_specimen.mesh = Specimen.generate(plant, stream.art, botanical)
+	_marked_plant = plant
+	_flora_tier = int(stream.options.profile == 0)
+	_flora_material = botanical.material(plant)
+	_flora_specimen.mesh = botanical.mesh(plant, stream.art, _flora_tier, 3, true, true)
+	_flora_specimen.material_override = _flora_material
+	_flora_texture_ready = botanical.bind_texture(_flora_material, plant, _flora_tier)
 	_flora_specimen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var bounds: AABB = _flora_specimen.mesh.get_aabb()
 	var height: float = maxf(0.045, lerpf(plant.height_m.x, plant.height_m.y, 0.74))
@@ -229,6 +236,7 @@ func locate_flora(plant: Genome, point: Vector2, soil: FloraSoil) -> void:
 	var body_height: float = maxf(ground + 0.12, eye_height - camera_offset)
 	travel_to(key, eye - Vector2(key) * Job.SIZE, body_height - ground - 0.55)
 	explorer.camera.position.y = camera_offset
+	botanical.poll()
 	_update_flora_marker()
 	var focus: Vector3 = _flora_specimen.position + Vector3.UP * height * 0.44
 	var facing: Vector3 = (focus - explorer.camera.global_position).normalized()
@@ -241,9 +249,15 @@ func locate_flora(plant: Genome, point: Vector2, soil: FloraSoil) -> void:
 func _update_flora_marker() -> void:
 	if not is_instance_valid(_flora_specimen):
 		return
+	if not _flora_texture_ready:
+		_flora_texture_ready = botanical.bind_texture(_flora_material, _marked_plant, _flora_tier)
 	var local: Vector2 = _flora_point - Vector2(stream.anchor) * Job.SIZE
 	_flora_specimen.position = Vector3(local.x, _flora_altitude, local.y)
 	_flora_specimen.visible = stream.chunks.has(stream.logical_key(_flora_specimen.position)) and global_flat().distance_squared_to(_flora_point) < 2500.0
+
+
+func _exit_tree() -> void:
+	botanical.close()
 
 
 func locate_water(point: Vector2) -> void:

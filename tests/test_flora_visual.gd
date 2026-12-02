@@ -3,6 +3,7 @@ extends SceneTree
 const Catalog = preload("res://procedural/flora/flora_catalog.gd")
 const Genome = preload("res://procedural/flora/plant_genome.gd")
 const Specimen = preload("res://procedural/geometry/flora_specimen.gd")
+const TextureRecipe = preload("res://procedural/geometry/genetic_material.gd")
 const Art = preload("res://core/configuration/art_settings.gd")
 
 var _failures: int
@@ -16,6 +17,7 @@ func _initialize() -> void:
 	var silhouettes: Dictionary[int, bool] = {}
 	var forms: Dictionary[int, bool] = {}
 	var vertices: int
+	var texture_signatures: Dictionary[int, bool] = {}
 	var peak: int
 	var close_pairs: int
 	var started: int = Time.get_ticks_usec()
@@ -26,6 +28,12 @@ func _initialize() -> void:
 		_check(a.form == other.form and a.palette == other.palette and a.signature == plant.id,
 				"genoma visual determinístico %s" % plant.name)
 		forms[a.form] = true
+		var tissue: int = a.organs[0]
+		var tile: Image = TextureRecipe.bake(plant, tissue, 32)
+		_check(tile.has_mipmaps() and tile.get_size() == Vector2i(32, 32), "máscara genética com mipmaps")
+		texture_signatures[hash(tile.get_data())] = true
+		if i % 29 == 0:
+			_check(tile.get_data() == TextureRecipe.bake(repeated.species[i], tissue, 32).get_data(), "máscara reproduzível")
 		for j: int in range(i):
 			if a.similarity(book.species[j].visual) > 0.94:
 				close_pairs += 1
@@ -51,6 +59,7 @@ func _initialize() -> void:
 		_check(valid, "triângulos íntegros %s" % plant.name)
 		var reduced: ArrayMesh = Specimen.generate(plant, art, material, 2)
 		_check(reduced.surface_get_array_len(0) <= geometry.size(), "LOD reduz complexidade %s" % plant.name)
+	_check(texture_signatures.size() == 200, "uma assinatura de textura por espécie")
 	_check(silhouettes.size() == 200 and forms.size() >= 28 and close_pairs < 10, "diversidade estrutural do catálogo")
 	print("Flora visual | %d arquiteturas, %d malhas normalizadas, %d pares próximos, %d triângulos médios, pico %d, %.2f ms" % [
 			forms.size(), silhouettes.size(), close_pairs, vertices / 600, peak, (Time.get_ticks_usec() - started) / 1000.0])

@@ -92,7 +92,14 @@ static func derive(world_seed: int, id: int, type: int, biome: int, ordinal: int
 	if type == 6:
 		result.organs = PackedInt32Array([Organ.MOSS])
 	if type == 7:
+		result.organs.erase(Organ.LEAF)
 		result.organs.append(Organ.AQUATIC)
+	if type == 9 and result.form != Form.SCULPTED:
+		result.organs = PackedInt32Array([Organ.LEAF, Organ.STEM, Organ.PETAL])
+	if type == 8:
+		result.organs.erase(Organ.LEAF)
+		result.organs.erase(Organ.STEM)
+	result.organs.append(Organ.SEED)
 	return result
 
 
