@@ -8,6 +8,7 @@ const Habitat = preload("res://procedural/flora/habitat_suitability.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
 const DIRECTIONS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 const MIN_POPULATION: float = 0.006
+const COVER_POTENTIAL := [1.75, 2.0, 4.0, 2.5, 3.0, 1.5, 2.0, 1.5, 1.75, 1.5]
 
 
 class Cohort:
@@ -31,6 +32,7 @@ class Cell:
 var cells: Dictionary[Vector2i, Cell] = {}
 var catalog: Catalog
 var day: int
+var abundance: float
 
 
 func _init(book: Catalog) -> void:
@@ -125,7 +127,9 @@ func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, 
 	if cohort.adults <= MIN_POPULATION or establish < 0.15:
 		return
 	var variation: float = lerpf(0.55, 1.45, _roll(species.id, key, day + days, "flora_seed"))
-	var production: float = cohort.adults * species.reproduction * variation * establish * days / 150.0
+	var support: float = clampf(cell.soil.fertility * 0.50 + cell.soil.water * 0.68 + cell.soil.space * 0.19, 0.0, 1.0)
+	var potential: float = lerpf(1.0, COVER_POTENTIAL[species.functional_type], clampf(abundance, 0.0, 1.0) * support)
+	var production: float = cohort.adults * species.reproduction * variation * establish * days * potential / 150.0
 	var share: float = [0.39, 0.71, 0.075, 0.14, 0.12][species.dispersal]
 	_deposit(arrivals, key, species.id, production * (1.0 - share))
 	var direction: int = floori(_roll(species.id, key, day + days, "flora_direction") * DIRECTIONS.size())

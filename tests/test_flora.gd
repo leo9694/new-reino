@@ -44,6 +44,7 @@ func _initialize() -> void:
 						totals[index] += cohort.count()
 						biomass[index] += cohort.biomass
 		_determinism(book)
+		_abundance(book)
 	_lifecycle()
 	_environment()
 	for scenario: int in range(SCENARIOS.size()):
@@ -136,6 +137,22 @@ func _determinism(book: Catalog) -> void:
 			var x: Population.Cohort = a.residents[id]
 			var y: Population.Cohort = b.residents.get(id)
 			_check(y != null and x.count() == y.count() and x.seeds == y.seeds, "determinismo de eventos")
+
+
+func _abundance(book: Catalog) -> void:
+	var baseline: Population = _scenario(book, 0)
+	var experiment: Population = _scenario(book, 0)
+	experiment.abundance = 1.0
+	for month: int in range(1200):
+		baseline.step(30)
+		experiment.step(30)
+	_audit(experiment, "cobertura potencial por 100 anos")
+	for key: Vector2i in baseline.cells:
+		var unchanged: Population.Cell = baseline.cells[key]
+		var enriched: Population.Cell = experiment.cells[key]
+		_check(enriched.soil.cover <= 1.0 and enriched.pressure < 8.0 and unchanged.soil.water >= 0.0,
+				"cobertura experimental respeita recursos")
+	_check(book.species.size() == 200, "abundância preserva o catálogo")
 
 
 func _lifecycle() -> void:
