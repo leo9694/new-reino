@@ -8,6 +8,9 @@ const TYPES: Array[String] = ["Árvore", "Arbusto", "Gramínea", "Flor", "Erva",
 		"Musgo", "Aquática", "Suculenta", "Exótica"]
 const RARITIES: Array[String] = ["Comum", "Incomum", "Rara", "Épica", "Lendária"]
 
+const Visual = preload("res://procedural/flora/visual_genome.gd")
+
+var visual: Visual
 var id: int
 var name: String
 var family: String

@@ -100,4 +100,6 @@ func _genome(biome: int, type: int, ordinal: int, rank: int) -> Genome:
 	plant.pigment = Color.from_hsv(rng.randf_range(0.18, 0.40), rng.randf_range(0.34, 0.67), rng.randf_range(0.42, 0.81))
 	plant.material = [Materials.LEAF, Materials.LEAF, Materials.GRASS, Materials.PETAL, Materials.LEAF,
 			Materials.LEAF, Materials.MOSS, Materials.LEAF, Materials.CACTUS, Materials.LEAF][type]
+	plant.visual = Genome.Visual.derive(world_seed, plant.id, type, biome, ordinal,
+			plant.roots, plant.leaf, plant.branching, plant.pigment)
 	return plant
