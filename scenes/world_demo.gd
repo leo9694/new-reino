@@ -193,7 +193,12 @@ func locate_flora(plant: Genome, point: Vector2, soil: FloraSoil) -> void:
 	_flora_specimen = MeshInstance3D.new()
 	_flora_specimen.name = "ExemplarFlora"
 	_flora_specimen.set_meta("species_id", plant.id)
-	_flora_specimen.mesh = Specimen.generate(plant, stream.art, stream.painter.foliage)
+	var botanical := StandardMaterial3D.new()
+	botanical.vertex_color_use_as_albedo = true
+	botanical.vertex_color_is_srgb = true
+	botanical.cull_mode = BaseMaterial3D.CULL_DISABLED
+	botanical.roughness = plant.visual.roughness
+	_flora_specimen.mesh = Specimen.generate(plant, stream.art, botanical)
 	_flora_specimen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var bounds: AABB = _flora_specimen.mesh.get_aabb()
 	var height: float = maxf(0.045, lerpf(plant.height_m.x, plant.height_m.y, 0.74))

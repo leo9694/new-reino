@@ -1,0 +1,65 @@
+extends SceneTree
+
+const Catalog = preload("res://procedural/flora/flora_catalog.gd")
+const Genome = preload("res://procedural/flora/plant_genome.gd")
+const Specimen = preload("res://procedural/geometry/flora_specimen.gd")
+const Art = preload("res://core/configuration/art_settings.gd")
+
+var _failures: int
+
+
+func _initialize() -> void:
+	var book := Catalog.new(28491)
+	var repeated := Catalog.new(28491)
+	var art := Art.new()
+	var material := StandardMaterial3D.new()
+	var silhouettes: Dictionary[int, bool] = {}
+	var forms: Dictionary[int, bool] = {}
+	var vertices: int
+	var peak: int
+	var close_pairs: int
+	var started: int = Time.get_ticks_usec()
+	for i: int in range(book.species.size()):
+		var plant: Genome = book.species[i]
+		var a: Genome.Visual = plant.visual
+		var other: Genome.Visual = repeated.species[i].visual
+		_check(a.form == other.form and a.palette == other.palette and a.signature == plant.id,
+				"genoma visual determinístico %s" % plant.name)
+		forms[a.form] = true
+		for j: int in range(i):
+			if a.similarity(book.species[j].visual) > 0.94:
+				close_pairs += 1
+		var mesh: ArrayMesh = Specimen.generate(plant, art, material)
+		_check(mesh.get_surface_count() == 1 and mesh.get_aabb().size.y > 0.015, "malha válida %s" % plant.name)
+		var data: Array = mesh.surface_get_arrays(0)
+		var geometry: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = data[Mesh.ARRAY_TEX_UV2]
+		_check(not geometry.is_empty() and geometry.size() == uv.size(), "UVs completos %s" % plant.name)
+		var bounds: AABB = mesh.get_aabb()
+		var descriptor := PackedVector3Array()
+		for vertex: Vector3 in geometry:
+			descriptor.append(((vertex - bounds.position) / bounds.size).snapped(Vector3.ONE * 0.005))
+		silhouettes[hash(descriptor)] = true
+		vertices += geometry.size()
+		peak = maxi(peak, geometry.size() / 3)
+		var valid: bool = true
+		for j: int in range(0, geometry.size(), 3):
+			var normal: Vector3 = (geometry[j + 2] - geometry[j]).cross(geometry[j + 1] - geometry[j])
+			if not normal.is_finite() or normal.length_squared() < 0.000000000001:
+				valid = false
+				break
+		_check(valid, "triângulos íntegros %s" % plant.name)
+		var reduced: ArrayMesh = Specimen.generate(plant, art, material, 2)
+		_check(reduced.surface_get_array_len(0) <= geometry.size(), "LOD reduz complexidade %s" % plant.name)
+	_check(silhouettes.size() == 200 and forms.size() >= 28 and close_pairs < 10, "diversidade estrutural do catálogo")
+	print("Flora visual | %d arquiteturas, %d malhas normalizadas, %d pares próximos, %d triângulos médios, pico %d, %.2f ms" % [
+			forms.size(), silhouettes.size(), close_pairs, vertices / 600, peak, (Time.get_ticks_usec() - started) / 1000.0])
+	print("Flora visual: %d falhas." % _failures)
+	quit(int(_failures > 0))
+
+
+func _check(value: bool, message: String) -> void:
+	if not value:
+		_failures += 1
+		if _failures <= 12:
+			printerr(message)
