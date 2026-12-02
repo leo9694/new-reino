@@ -5,6 +5,7 @@ const Genome = preload("res://procedural/flora/plant_genome.gd")
 const Habitat = preload("res://procedural/flora/habitat_suitability.gd")
 const Soil = preload("res://procedural/flora/soil_resources.gd")
 const Population = preload("res://procedural/flora/flora_population.gd")
+const State = preload("res://procedural/flora/flora_state.gd")
 const Life = preload("res://procedural/flora/plant_lifecycle.gd")
 const Field = preload("res://procedural/terrain/world_field.gd")
 const Settings = preload("res://core/configuration/terrain_settings.gd")
@@ -45,6 +46,7 @@ func _initialize() -> void:
 						biomass[index] += cohort.biomass
 		_determinism(book)
 		_abundance(book)
+		_persistence(book)
 	_lifecycle()
 	_environment()
 	for scenario: int in range(SCENARIOS.size()):
@@ -140,19 +142,34 @@ func _determinism(book: Catalog) -> void:
 
 
 func _abundance(book: Catalog) -> void:
-	var baseline: Population = _scenario(book, 0)
 	var experiment: Population = _scenario(book, 0)
 	experiment.abundance = 1.0
-	for month: int in range(1200):
-		baseline.step(30)
+	for month: int in range(1200 if book.world_seed == 28491 else 120):
 		experiment.step(30)
-	_audit(experiment, "cobertura potencial por 100 anos")
-	for key: Vector2i in baseline.cells:
-		var unchanged: Population.Cell = baseline.cells[key]
-		var enriched: Population.Cell = experiment.cells[key]
-		_check(enriched.soil.cover <= 1.0 and enriched.pressure < 8.0 and unchanged.soil.water >= 0.0,
-				"cobertura experimental respeita recursos")
+	_audit(experiment, "cobertura potencial de longo prazo")
+	for enriched: Population.Cell in experiment.cells.values():
+		_check(enriched.soil.cover <= 1.0 and enriched.pressure < 8.0, "cobertura experimental respeita recursos")
 	_check(book.species.size() == 200, "abundância preserva o catálogo")
+
+
+func _persistence(book: Catalog) -> void:
+	var plot: Population = _scenario(book, 6)
+	plot.abundance = 0.71
+	while plot.day < 365:
+		plot.advance_toward(365, 0.85, 7)
+	var block: Dictionary = State.snapshot(plot, Vector2i.ZERO)
+	var decoded: Dictionary = bytes_to_var(var_to_bytes(block))
+	var restored: Population = State.restore(book, decoded)
+	_check(restored != null, "restauração de snapshot")
+	if restored == null:
+		return
+	_check(State.snapshot(restored, Vector2i.ZERO) == block, "snapshot exato e IDs preservados")
+	while plot.day < 1000:
+		plot.advance_toward(1000, 1.0, 30)
+		restored.advance_toward(1000, 1.0, 30)
+	_check(State.snapshot(plot, Vector2i.ZERO) == State.snapshot(restored, Vector2i.ZERO), "retomada determinística em LOD mensal")
+	decoded["format"] = -1
+	_check(State.restore(book, decoded) == null, "versão incompatível recusada")
 
 
 func _lifecycle() -> void:

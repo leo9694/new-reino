@@ -72,6 +72,12 @@ static func founder_roll(species: Genome, key: Vector2i, fit: float) -> float:
 	return sample if sample <= fit * 0.76 else -1.0
 
 
+func advance_toward(target_day: int, rain: float, stride_days: int) -> void:
+	var stride: int = clampi(stride_days, 1, 30)
+	var next_boundary: int = stride - posmod(day, stride)
+	step(mini(target_day - day, next_boundary), rain)
+
+
 func step(days: int, rain: float = 1.0) -> void:
 	if days <= 0:
 		return
@@ -127,8 +133,10 @@ func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, 
 	if cohort.adults <= MIN_POPULATION or establish < 0.15:
 		return
 	var variation: float = lerpf(0.55, 1.45, _roll(species.id, key, day + days, "flora_seed"))
-	var support: float = clampf(cell.soil.fertility * 0.50 + cell.soil.water * 0.68 + cell.soil.space * 0.19, 0.0, 1.0)
-	var potential: float = lerpf(1.0, COVER_POTENTIAL[species.functional_type], clampf(abundance, 0.0, 1.0) * support)
+	var potential: float = 1.0
+	if abundance > 0.0:
+		var support: float = clampf(cell.soil.fertility * 0.50 + cell.soil.water * 0.68 + cell.soil.space * 0.19, 0.0, 1.0)
+		potential = lerpf(1.0, COVER_POTENTIAL[species.functional_type], minf(abundance, 1.0) * support)
 	var production: float = cohort.adults * species.reproduction * variation * establish * days * potential / 150.0
 	var share: float = [0.39, 0.71, 0.075, 0.14, 0.12][species.dispersal]
 	_deposit(arrivals, key, species.id, production * (1.0 - share))
