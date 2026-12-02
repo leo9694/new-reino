@@ -62,6 +62,8 @@ var _job_key: Vector2i
 var _amplitude: float
 var _dirty: bool = true
 var flora_preview_day: int = -1
+var _experiment_flora: Dictionary[Vector2i, PackedVector4Array] = {}
+var _world_flora: Dictionary[Vector2i, PackedVector4Array] = {}
 var _flora_preview_regions: Dictionary[Vector2i, Dictionary] = {}
 var _flora_preview_targets: Dictionary[Vector2i, bool] = {}
 var _flora_preview_revision: int
@@ -81,6 +83,8 @@ func _ready() -> void:
 
 func configure(settings: Settings) -> void:
 	flora_preview_day = -1
+	_experiment_flora.clear()
+	_world_flora.clear()
 	_flora_preview_regions.clear()
 	_flora_preview_targets.clear()
 	for chunk: Chunk in chunks.values():
@@ -300,8 +304,22 @@ func graphics_changed() -> void:
 
 func set_flora_preview(cells: Dictionary[Vector2i, PackedVector4Array], day: int) -> void:
 	flora_preview_day = day
+	_experiment_flora = cells
+	_queue_flora_view()
+
+
+func set_world_flora(cells: Dictionary[Vector2i, PackedVector4Array]) -> void:
+	if cells == _world_flora:
+		return
+	_world_flora = cells
+	_queue_flora_view()
+
+
+func _queue_flora_view() -> void:
 	_flora_preview_regions.clear()
 	var ratio: float = Job.SIZE / FloraSoil.CELL_METERS
+	var cells: Dictionary[Vector2i, PackedVector4Array] = _world_flora.duplicate()
+	cells.merge(_experiment_flora, true)
 	for cell: Vector2i in cells:
 		var key := Vector2i((Vector2(cell) / ratio).floor())
 		if not _flora_preview_regions.has(key):
@@ -310,6 +328,14 @@ func set_flora_preview(cells: Dictionary[Vector2i, PackedVector4Array], day: int
 		_flora_preview_regions[key][cell] = cells[cell]
 		_flora_preview_targets[key] = true
 	_flora_preview_revision += 1
+
+
+func sample_ecology(key: Vector2i) -> FloraSoil:
+	var chunk_key := Vector2i((FloraSoil.center(key) / Job.SIZE).floor())
+	var chunk: Chunk = chunks.get(chunk_key)
+	if chunk == null:
+		return null
+	return FloraSoil.sample(field, key, chunk.flora_water)
 
 
 func _process_flora_preview(deadline: int) -> void:

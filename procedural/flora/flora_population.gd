@@ -27,6 +27,7 @@ class Cell:
 	var residents: Dictionary[int, Cohort] = {}
 	var pressure: float
 	var litter: float
+	var last_day: int
 
 
 var cells: Dictionary[Vector2i, Cell] = {}
@@ -85,30 +86,38 @@ func step(days: int, rain: float = 1.0) -> void:
 	keys.sort()
 	var arrivals: Dictionary[Vector2i, Dictionary] = {}
 	for key: Vector2i in keys:
-		var cell: Cell = cells[key]
-		cell.soil.refill(days, maxf(rain, 0.0), cell.pressure, cell.litter)
-		cell.litter = 0.0
-		var ids: Array[int] = cell.residents.keys()
-		ids.sort()
-		for id: int in ids:
-			advance_cohort(key, cell, catalog.by_id[id], cell.residents[id], days, arrivals)
-		_update_cover(cell)
+		step_cell(key, day, days, rain, arrivals)
 	for key: Vector2i in arrivals:
-		var cell: Cell = cells[key]
-		var births: Dictionary = arrivals[key]
-		for id: int in births:
-			if not cell.residents.has(id):
-				var species: Genome = catalog.by_id[id]
-				if Habitat.score(species, cell.soil, true) < 0.15:
-					continue
-				cell.residents[id] = Cohort.new()
-			var cohort: Cohort = cell.residents[id]
-			cohort.seeds = minf(cohort.seeds + float(births[id]), 2.0 + cell.soil.space * 4.0)
+		accept_seeds(key, arrivals[key])
 	day += days
 
 
+func step_cell(key: Vector2i, from_day: int, days: int, rain: float, arrivals: Dictionary[Vector2i, Dictionary]) -> void:
+	var cell: Cell = cells[key]
+	cell.soil.refill(days, maxf(rain, 0.0), cell.pressure, cell.litter)
+	cell.litter = 0.0
+	var ids: Array[int] = cell.residents.keys()
+	ids.sort()
+	for id: int in ids:
+		advance_cohort(key, cell, catalog.by_id[id], cell.residents[id], days, from_day + days, arrivals)
+	_update_cover(cell)
+	cell.last_day = from_day + days
+
+
+func accept_seeds(key: Vector2i, births: Dictionary) -> void:
+	var cell: Cell = cells[key]
+	for id: int in births:
+		if not cell.residents.has(id):
+			var species: Genome = catalog.by_id[id]
+			if Habitat.score(species, cell.soil, true) < 0.15:
+				continue
+			cell.residents[id] = Cohort.new()
+		var cohort: Cohort = cell.residents[id]
+		cohort.seeds = minf(cohort.seeds + float(births[id]), 2.0 + cell.soil.space * 4.0)
+
+
 func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, days: int,
-		arrivals: Dictionary[Vector2i, Dictionary]) -> void:
+		end_day: int, arrivals: Dictionary[Vector2i, Dictionary]) -> void:
 	var stay: float = Habitat.score(species, cell.soil)
 	var establish: float = Habitat.score(species, cell.soil, true)
 	var mature: float = cohort.juveniles * (1.0 - exp(-species.growth * days / species.maturity_days))
@@ -132,7 +141,7 @@ func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, 
 		return
 	if cohort.adults <= MIN_POPULATION or establish < 0.15:
 		return
-	var variation: float = lerpf(0.55, 1.45, _roll(species.id, key, day + days, "flora_seed"))
+	var variation: float = lerpf(0.55, 1.45, _roll(species.id, key, end_day, "flora_seed"))
 	var potential: float = 1.0
 	if abundance > 0.0:
 		var support: float = clampf(cell.soil.fertility * 0.50 + cell.soil.water * 0.68 + cell.soil.space * 0.19, 0.0, 1.0)
@@ -140,7 +149,7 @@ func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, 
 	var production: float = cohort.adults * species.reproduction * variation * establish * days * potential / 150.0
 	var share: float = [0.39, 0.71, 0.075, 0.14, 0.12][species.dispersal]
 	_deposit(arrivals, key, species.id, production * (1.0 - share))
-	var direction: int = floori(_roll(species.id, key, day + days, "flora_direction") * DIRECTIONS.size())
+	var direction: int = floori(_roll(species.id, key, end_day, "flora_direction") * DIRECTIONS.size())
 	_deposit(arrivals, key + DIRECTIONS[direction], species.id, production * share)
 
 

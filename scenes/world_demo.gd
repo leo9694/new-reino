@@ -20,6 +20,7 @@ const Graphics = preload("res://core/configuration/visual_settings.gd")
 const FloraOutline = preload("res://rendering/flora_outline.gdshader")
 const TimeEngine = preload("res://core/time/world_time.gd")
 const State = preload("res://procedural/flora/flora_state.gd")
+const Ecology = preload("res://procedural/flora/world_ecology.gd")
 
 const REBASE_METERS: float = 1024.0
 
@@ -28,6 +29,8 @@ const REBASE_METERS: float = 1024.0
 
 var settings := Settings.new()
 var world_time := TimeEngine.new()
+var ecology: Ecology
+var _ecology_refresh: float
 var _clock_path: String
 var _clock_key: String
 var _sun_refresh: float
@@ -97,6 +100,7 @@ func regenerate_vegetation(scale_variation: float, clustering: float) -> void:
 	settings.tree_scale_variation = scale_variation
 	settings.plant_clustering = clustering
 	stream.configure(settings)
+	ecology.changed = true
 	explorer.set_physics_process(false)
 	waiting = true
 	laboratory.set_generating(true)
@@ -127,6 +131,7 @@ func _process(delta: float) -> void:
 	if heading.length_squared() < 0.1 or explorer.flying:
 		heading = -explorer.global_basis.z
 	stream.stream(explorer.position, heading.normalized(), delta)
+	_ecology_step(delta)
 	botanical.poll()
 	_update_flora_marker()
 	_distant_landscape.update_region(stream.field, stream.center, stream.anchor, stream.radius, stream.hydrology)
@@ -283,11 +288,25 @@ func _open_clock(next: Settings) -> void:
 	_save_clock()
 	_clock_key = key
 	world_time = TimeEngine.new()
+	ecology = Ecology.new(next.world_seed)
 	_clock_path = ""
 	if DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--benchmark"):
 		_clock_path = "user://world_clock_%s.dat" % key
 		world_time.restore(State.load_snapshot(_clock_path))
 	_update_atmosphere()
+
+
+func _ecology_step(delta: float) -> void:
+	if ecology == null:
+		return
+	ecology.move(global_flat())
+	var rain: float = stream.hydrology.precipitation / maxf(0.35, stream.hydrology.evaporation)
+	ecology.update(world_time.day(), rain, stream.sample_ecology)
+	_ecology_refresh -= delta
+	if _ecology_refresh <= 0.0:
+		_ecology_refresh = 0.50
+		if ecology.changed:
+			stream.set_world_flora(ecology.visual_state())
 
 
 func _save_clock() -> void:
@@ -331,6 +350,7 @@ func apply_art(look: Art) -> void:
 	_update_atmosphere()
 	if repaint:
 		stream.configure(settings)
+		ecology.changed = true
 		explorer.set_physics_process(false)
 		waiting = true
 		laboratory.set_generating(true)

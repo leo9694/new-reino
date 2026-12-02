@@ -6,6 +6,7 @@ const Nature = preload("res://rendering/chunk_nature.gd")
 const Library = preload("res://rendering/nature_library.gd")
 const WaterMesh = preload("res://procedural/hydrology/water_mesh_generator.gd")
 const Job = preload("res://world/chunk_job.gd")
+const Riverbed = preload("res://procedural/hydrology/riverbed_carving.gd")
 
 var nature := Nature.new()
 var groups: Dictionary[int, Array]
@@ -13,6 +14,7 @@ var pending: Array[int]
 var terrain: MeshInstance3D
 var water: MeshInstance3D
 var water_volume: WaterMesh.Volume
+var flora_water: Riverbed
 var _water_lakes: Array[Depressions.Lake] = []
 var contacts: MeshInstance3D
 var heights: PackedFloat32Array
@@ -21,6 +23,7 @@ var _edge: MeshInstance3D
 
 
 func publish(job: Job, material: Material, contact_material: Material, water_material: Material = null) -> void:
+	flora_water = job.riverbed
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = job.grid.vertices
