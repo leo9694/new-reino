@@ -1,11 +1,12 @@
 extends VBoxContainer
-## An isolated experiment around the player. It does not publish into the world.
+## The ecological experiment publishes a read-only view around its sampled area.
 
 signal travel_requested(species: Genome, point: Vector2, soil: Soil)
 
 const Gallery = preload("res://debug/botanical_gallery.gd")
 const Botanical = preload("res://rendering/botanical_cache.gd")
 const State = preload("res://procedural/flora/flora_state.gd")
+const PreviewData = preload("res://procedural/flora/flora_preview_data.gd")
 const Locator = preload("res://procedural/flora/flora_locator.gd")
 const Catalog = preload("res://procedural/flora/flora_catalog.gd")
 const Genome = preload("res://procedural/flora/plant_genome.gd")
@@ -51,6 +52,7 @@ var _info: Label
 var _status: Label
 var _last_frame: float
 var _capture_requested: bool
+var _next_preview: int
 
 
 func _ready() -> void:
@@ -85,7 +87,7 @@ func _ready() -> void:
 	open.toggled.connect(func(enabled: bool) -> void: _gallery.visible = enabled)
 	add_child(HSeparator.new())
 	var scope := Label.new()
-	scope.text = "Tempo da amostra local. A idade do exemplar 3D tem um controle próprio."
+	scope.text = "O tempo atualiza a vegetação da área amostrada (96 × 96 m). A idade do exemplar 3D tem um controle próprio."
 	scope.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(scope)
 	_button(self, "Amostrar área atual / restaurar", _reset)
@@ -114,6 +116,8 @@ func _ready() -> void:
 	_running.toggled.connect(func(enabled: bool) -> void:
 		if enabled and _plot != null:
 			_begin_clock_comparison()
+		elif _plot != null and stream.flora_preview_day >= 0 and _plot.day != stream.flora_preview_day:
+			_publish_preview()
 		_update_clock())
 	clock.add_child(_running)
 	_clock_status = Label.new()
@@ -190,12 +194,20 @@ func _process(delta: float) -> void:
 		while _target_day > _plot.day and Time.get_ticks_usec() < deadline:
 			_plot.advance_toward(_target_day, rain, [1, 7, 30][_resolution.selected])
 		_inspect()
+		if _running.button_pressed or _plot.day < _target_day:
+			if Time.get_ticks_msec() >= _next_preview:
+				_publish_preview()
+		else:
+			_publish_preview()
 
 
 func _reset() -> void:
 	_capture_requested = true
 	_clock_start_day = -1
 	_running.set_pressed_no_signal(false)
+	if stream.flora_preview_day >= 0:
+		stream.set_flora_preview({}, -1)
+	_next_preview = 0
 	_status.text = "Aguardando amostra hidrológica da área…"
 	_update_clock()
 
@@ -244,7 +256,10 @@ func _save_plot() -> void:
 func _load_plot() -> void:
 	if _catalog == null:
 		return
-	var data: Dictionary = State.load_snapshot(_save_path())
+	_restore_plot(State.load_snapshot(_save_path()))
+
+
+func _restore_plot(data: Dictionary) -> void:
 	var restored: Population = State.restore(_catalog, data)
 	if restored == null or restored.cells.size() != 9:
 		_save_status.text = "Nenhum experimento compatível para este mundo."
@@ -267,6 +282,12 @@ func _load_plot() -> void:
 	_resolution.select(clampi(int(data.get("resolution", 0)), 0, 2))
 	_save_status.text = "Experimento carregado no dia %d." % restored.day
 	_inspect()
+	_publish_preview()
+
+
+func _publish_preview() -> void:
+	_next_preview = Time.get_ticks_msec() + 450
+	stream.set_flora_preview(PreviewData.snapshot(_plot), _plot.day)
 
 
 func _update_map(plant: Genome) -> void:

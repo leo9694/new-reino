@@ -16,6 +16,7 @@ const Field = preload("res://procedural/terrain/world_field.gd")
 const Grid = preload("res://procedural/geometry/height_grid.gd")
 const Job = preload("res://world/chunk_job.gd")
 const Chunk = preload("res://world/terrain_chunk.gd")
+const FloraSoil = preload("res://procedural/flora/soil_resources.gd")
 
 const BUDGET_USEC: int = 1800
 const COLLISION_RADIUS: int = 1
@@ -60,6 +61,11 @@ var _job: Job
 var _job_key: Vector2i
 var _amplitude: float
 var _dirty: bool = true
+var flora_preview_day: int = -1
+var _flora_preview_regions: Dictionary[Vector2i, Dictionary] = {}
+var _flora_preview_targets: Dictionary[Vector2i, bool] = {}
+var _flora_preview_revision: int
+var _flora_preview_density: Vector4
 
 
 func _ready() -> void:
@@ -74,6 +80,9 @@ func _ready() -> void:
 
 
 func configure(settings: Settings) -> void:
+	flora_preview_day = -1
+	_flora_preview_regions.clear()
+	_flora_preview_targets.clear()
 	for chunk: Chunk in chunks.values():
 		remove_child(chunk)
 		chunk.queue_free()
@@ -135,6 +144,8 @@ func stream(local: Vector3, direction: Vector3, delta: float = 0.0) -> void:
 	var started: int = Time.get_ticks_usec()
 	_build_slice()
 	_grow_pending(started + BUDGET_USEC)
+	if not _flora_preview_targets.is_empty():
+		_process_flora_preview(Time.get_ticks_usec() + 900)
 	if _visuals_dirty or _view.distance_squared_to(_last_view) > 64.0:
 		_refresh_visuals()
 	max_stream_ms = maxf(max_stream_ms, (Time.get_ticks_usec() - frame_start) / 1000.0)
@@ -281,6 +292,57 @@ func graphics_changed() -> void:
 	shadow_renderer.apply_contacts(options)
 	radius = options.radius
 	_visuals_dirty = true
+	var density := Vector4(options.trees, options.shrubs, options.flowers, options.grass)
+	if not density.is_equal_approx(_flora_preview_density):
+		_flora_preview_density = density
+		_flora_preview_revision += 1
+
+
+func set_flora_preview(cells: Dictionary[Vector2i, PackedVector4Array], day: int) -> void:
+	flora_preview_day = day
+	_flora_preview_regions.clear()
+	var ratio: float = Job.SIZE / FloraSoil.CELL_METERS
+	for cell: Vector2i in cells:
+		var key := Vector2i((Vector2(cell) / ratio).floor())
+		if not _flora_preview_regions.has(key):
+			var region: Dictionary[Vector2i, PackedVector4Array] = {}
+			_flora_preview_regions[key] = region
+		_flora_preview_regions[key][cell] = cells[cell]
+		_flora_preview_targets[key] = true
+	_flora_preview_revision += 1
+
+
+func _process_flora_preview(deadline: int) -> void:
+	var ratio: int = roundi(Job.SIZE / FloraSoil.CELL_METERS)
+	for key: Vector2i in _flora_preview_targets.keys():
+		var chunk: Chunk = chunks.get(key)
+		var active: bool = _flora_preview_regions.has(key)
+		if chunk == null:
+			if not active:
+				_flora_preview_targets.erase(key)
+			continue
+		if not chunk.pending.is_empty() or Time.get_ticks_usec() >= deadline:
+			continue
+		var cells: Dictionary[Vector2i, PackedVector4Array] = {}
+		if active:
+			cells = _flora_preview_regions[key]
+		if chunk.contacts != null and chunk.nature._preview_revision != _flora_preview_revision:
+			chunk.contacts.set_instance_shader_parameter(&"flora_preview_bounds", _flora_contact_bounds(cells, key * ratio))
+		if chunk.nature.preview_step(cells, key * ratio, options, _nature, _chunk_gap(chunk),
+				_flora_preview_revision, deadline) and not active:
+			_flora_preview_targets.erase(key)
+
+
+static func _flora_contact_bounds(cells: Dictionary[Vector2i, PackedVector4Array], origin: Vector2i) -> Vector4:
+	if cells.is_empty():
+		return Vector4.ZERO
+	var first := Vector2i(100, 100)
+	var past := Vector2i.ZERO
+	for cell: Vector2i in cells:
+		var slot: Vector2i = cell - origin
+		first = first.min(slot)
+		past = past.max(slot + Vector2i.ONE)
+	return Vector4(first.x, first.y, past.x, past.y) * FloraSoil.CELL_METERS
 
 
 func update_painter() -> void:

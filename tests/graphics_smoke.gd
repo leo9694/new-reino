@@ -4,9 +4,11 @@ const Demo = preload("res://scenes/world_demo.gd")
 const SCENE = preload("res://scenes/world_demo.tscn")
 const FloraBook = preload("res://procedural/flora/flora_catalog.gd")
 const FloraSoil = preload("res://procedural/flora/soil_resources.gd")
+const FloraState = preload("res://procedural/flora/flora_state.gd")
 const Generator = preload("res://procedural/geometry/procedural_material_generator.gd")
 const Options = preload("res://core/configuration/visual_settings.gd")
 const Scatter = preload("res://procedural/biomes/scatter.gd")
+const Job = preload("res://world/chunk_job.gd")
 
 var _demo: Demo
 var _failures: int
@@ -215,6 +217,9 @@ func _run() -> void:
 	check(tabs.get_tab_control(tabs.current_tab).name == "Flora" and flora._plot != null, "laboratório amostra a flora")
 	if flora._plot != null:
 		check(flora._species.item_count == 200 and flora._plot.cells.size() == 9, "catálogo e área experimental")
+		var plot_chunk := Vector2i((FloraSoil.center(flora._center) / Job.SIZE).floor())
+		var base_plants: int = _flora_buffer_signature(plot_chunk, false)
+		var base_rocks: int = _flora_buffer_signature(plot_chunk, true)
 		var gallery = flora._gallery
 		gallery.show()
 		var deadline_gallery: int = Time.get_ticks_msec() + 8000
@@ -250,12 +255,27 @@ func _run() -> void:
 			await process_frame
 		check(flora._plot.day == 31 and flora._clock_metrics != initial_metrics
 				and "Desde o dia 1" in flora._clock_status.text, "mês recalcula os indicadores da amostra")
+		await _wait_flora_preview(plot_chunk)
+		var month_plants: int = _flora_buffer_signature(plot_chunk, false)
+		check(_demo.stream.flora_preview_day == 31 and base_plants != month_plants,
+				"o avanço muda a vegetação renderizada")
+		check(_flora_buffer_signature(plot_chunk, true) == base_rocks, "a projeção ecológica preserva as rochas")
+		var saved: Dictionary = FloraState.snapshot(flora._plot, flora._center)
+		saved.day = 6636
+		for row: Array in saved.cells:
+			row[5] = []
+		flora._restore_plot(saved)
+		await _wait_flora_preview(plot_chunk)
+		check(_demo.stream.flora_preview_day == 6636 and _flora_buffer_signature(plot_chunk, false) != month_plants,
+				"carregar outra população muda os lotes visíveis")
 		_press("Amostrar área atual / restaurar")
 		check(flora._clock_buttons[0].disabled and "Aguardando a amostra" in flora._clock_status.text,
 				"espera da amostra é visível junto ao relógio")
 		await process_frame
 		await process_frame
 		check(flora._plot.day == 0 and not flora._clock_buttons[0].disabled, "restaurar reinicia o relógio")
+		await _wait_flora_preview(plot_chunk)
+		check(_flora_buffer_signature(plot_chunk, false) == base_plants, "restaurar recupera a vegetação original")
 		var absent: int = -1
 		var nearby: int = -1
 		for index: int in range(flora._species.item_count):
@@ -336,6 +356,26 @@ func _capture_botanical_families(gallery: Control, book: FloraBook) -> void:
 			sheet.blit_rect(image, Rect2i(Vector2i.ZERO, tile), Vector2i(family % 2, floori(family / 2.0)) * tile)
 			break
 	sheet.save_png(ProjectSettings.globalize_path("res://docs/screenshots/flora_2_familias.png"))
+
+
+func _wait_flora_preview(key: Vector2i) -> void:
+	var deadline: int = Time.get_ticks_msec() + 3500
+	while _demo.stream._flora_preview_targets.has(key) and Time.get_ticks_msec() < deadline:
+		var nature = _demo.stream.chunks[key].nature
+		if (nature._preview_revision == _demo.stream._flora_preview_revision
+				and nature._preview_cursor == nature._preview_batches.size()):
+			return
+		await process_frame
+
+
+func _flora_buffer_signature(key: Vector2i, rocks: bool) -> int:
+	var data: Array[int] = []
+	for batch: int in _demo.stream.chunks[key].nature.batches:
+		if Scatter.is_rock(Scatter.kind_of(batch)) != rocks:
+			continue
+		var mesh: MultiMesh = _demo.stream.chunks[key].nature.batches[batch].multimesh
+		data.append(hash([batch, mesh.visible_instance_count, mesh.buffer]))
+	return hash(data)
 
 
 func _check_resolution_vegetation(tabs: TabContainer) -> void:

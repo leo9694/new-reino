@@ -4,8 +4,15 @@ const Painter = preload("res://rendering/painter_renderer.gd")
 const Library = preload("res://rendering/nature_library.gd")
 const Options = preload("res://core/configuration/visual_settings.gd")
 const Scatter = preload("res://procedural/biomes/scatter.gd")
+const Soil = preload("res://procedural/flora/soil_resources.gd")
 
+const PLANT_STRIDE: int = 16 # 3 × 4 transform, then RGBA.
 var batches: Dictionary[int, MultiMeshInstance3D] = {}
+var _base_buffers: Dictionary[int, PackedFloat32Array] = {}
+var _preview_counts: Dictionary[int, int] = {}
+var _preview_revision: int = -1
+var _preview_batches: Array[int] = []
+var _preview_cursor: int
 
 
 func create(parent: Node3D, bank: Library, batch: int, placements: Array, options: Options, gap: float) -> void:
@@ -69,18 +76,7 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 	if previous != next:
 		node.multimesh.mesh = bank.mesh_for(kind, next, variant)
 		node.set_meta(&"tier", next)
-	var limit: float
-	match kind:
-		Scatter.Kind.FLOWER:
-			limit = options.flowers
-		Scatter.Kind.GRASS:
-			limit = options.grass
-		Scatter.Kind.DRY:
-			limit = options.grass if ground_cover else options.shrubs
-		Scatter.Kind.SHRUB, Scatter.Kind.FERN, Scatter.Kind.MUSHROOM, Scatter.Kind.AGAVE, Scatter.Kind.PADDLE_CACTUS:
-			limit = options.shrubs
-		_:
-			limit = options.rocks if rock else options.trees
+	var limit: float = _density(options, kind, variant)
 	var range_end: float = 70.0 + 34.0 * options.radius
 	if rock:
 		range_end = 75.0 + 37.0 * options.radius
@@ -94,6 +90,8 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 		range_end = 72.0 + 14.0 * options.radius
 	node.visibility_range_end = range_end
 	var count: int = roundi(limit * node.multimesh.instance_count)
+	if _preview_counts.has(batch):
+		count = mini(count, _preview_counts[batch])
 	if count != node.multimesh.visible_instance_count:
 		node.multimesh.visible_instance_count = count
 	node.visible = count > 0 and (rock or (options.vegetation and (canopy or options.secondary_vegetation)))
@@ -101,6 +99,75 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 	var caster: bool = rock or canopy or small_caster or (kind == Scatter.Kind.SHRUB and options.shadow_quality == Options.Profile.BALANCED)
 	node.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if options.dynamic_shadows() and gap < options.shadow_distance + 46.0 and caster
 			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+
+
+static func _density(options: Options, kind: int, variant: int) -> float:
+	match kind:
+		Scatter.Kind.FLOWER: return options.flowers
+		Scatter.Kind.GRASS: return options.grass
+		Scatter.Kind.DRY: return options.grass if variant == 1 else options.shrubs
+		Scatter.Kind.SHRUB, Scatter.Kind.FERN, Scatter.Kind.MUSHROOM, Scatter.Kind.AGAVE, Scatter.Kind.PADDLE_CACTUS:
+			return options.shrubs
+		_: return options.rocks if Scatter.is_rock(kind) else options.trees
+
+
+func preview_step(cells: Dictionary[Vector2i, PackedVector4Array], origin_cell: Vector2i,
+		options: Options, bank: Library, gap: float, revision: int, deadline: int) -> bool:
+	if _preview_revision != revision:
+		_preview_revision = revision
+		_preview_cursor = 0
+		_preview_batches = batches.keys() if not cells.is_empty() else _base_buffers.keys()
+	while _preview_cursor < _preview_batches.size() and Time.get_ticks_usec() < deadline:
+		var batch: int = _preview_batches[_preview_cursor]
+		_preview_cursor += 1
+		var kind: int = Scatter.kind_of(batch)
+		if Scatter.is_rock(kind) or kind == Scatter.Kind.MUSHROOM:
+			continue
+		_preview_batch(batch, kind, cells, origin_cell, options)
+		_update_batch(batches[batch], bank, batch, options, gap)
+	return _preview_cursor == _preview_batches.size()
+
+
+func _preview_batch(batch: int, kind: int, cells: Dictionary[Vector2i, PackedVector4Array],
+		origin_cell: Vector2i, options: Options) -> void:
+	var mesh: MultiMesh = batches[batch].multimesh
+	var original: PackedFloat32Array = _base_buffers.get(batch, PackedFloat32Array())
+	if cells.is_empty():
+		mesh.buffer = original
+		_base_buffers.erase(batch)
+		_preview_counts.erase(batch)
+		return
+	if original.is_empty():
+		original = mesh.buffer
+	if original.size() != mesh.instance_count * PLANT_STRIDE:
+		return
+	var stock: int = roundi(_density(options, kind, Scatter.variant_of(batch)) * mesh.instance_count)
+	var updated: PackedFloat32Array = original.duplicate()
+	var count: int = 0
+	for index: int in range(stock):
+		var from: int = index * PLANT_STRIDE
+		var x: float = original[from + 3]
+		var z: float = original[from + 11]
+		var key: Vector2i = origin_cell + Vector2i(floori(x / Soil.CELL_METERS), floori(z / Soil.CELL_METERS))
+		var state := Vector4.ONE
+		if cells.has(key):
+			state = cells[key][kind]
+			var rank: int = hash(Vector4i(key.x, key.y, roundi(x * 4096.0), roundi(z * 4096.0))) & 65535
+			if rank >= state.x * 65536.0:
+				continue
+		var target: int = count * PLANT_STRIDE
+		for offset: int in range(PLANT_STRIDE):
+			updated[target + offset] = original[from + offset]
+		for row: int in range(0, 12, 4):
+			updated[target + row] *= state.z
+			updated[target + row + 1] *= state.y
+			updated[target + row + 2] *= state.z
+		updated[target + 13] *= lerpf(0.70, 1.0, state.w)
+		updated[target + 14] *= lerpf(0.46, 1.0, state.w)
+		count += 1
+	_base_buffers[batch] = original
+	_preview_counts[batch] = count
+	mesh.buffer = updated
 
 
 func apply_materials(painter: Painter, enabled: bool) -> void:

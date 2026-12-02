@@ -4,7 +4,7 @@ Primeira entrega dos marcos A e B. Na seed atual, abra **F1 → Flora** para con
 
 ## Modelo
 
-Na aba **Flora**, os botões de tempo avançam a amostra ecológica. Junto ao relógio, o laboratório mostra o dia atual, o dia de destino e as mudanças em população esperada, biomassa e água na célula central desde o início do avanço. Na comparação 3D, o controle **Idade relativa** mostra as mudanças no exemplar.
+Na aba **Flora**, os botões de tempo avançam a amostra ecológica. Junto ao relógio, o laboratório mostra o dia atual, o dia de destino e as mudanças em população esperada, biomassa e água na célula central desde o início do avanço. Avançar o tempo ou carregar um experimento também atualiza a vegetação visível nas nove células amostradas, uma área de 96 × 96 m. **Amostrar área atual / restaurar** recupera os lotes originais. Na comparação 3D, o controle **Idade relativa** mostra as mudanças no exemplar.
 
 - O catálogo gera 100 espécies por bioma. As quantidades por tipo funcional são configuráveis no construtor. As cotas padrão de raridade são 40 comuns, 30 incomuns, 20 raras, 8 épicas e 2 lendárias por bioma. Identidade, genoma e eventos usam a versão `FLORA_VERSION`.
 - A formação inicial sorteia populações maduras, jovens e envelhecidas onde há suporte. Raridade estreita as faixas ambientais e reduz a extensão regional do habitat inicial. A reprodução posterior depende da adequação e dos recursos locais.
@@ -74,7 +74,11 @@ Na revisão visual, a árvore colunar passou a ser legível pela ramificação e
 
 O controle de abundância aumenta o potencial de recrutamento de cada tipo funcional conforme a água, a fertilidade e o espaço. Os multiplicadores não injetam plantas e a fundação regional por raridade não muda. O mapa de nove células mostra cobertura, água, nutrientes por proxy de fertilidade, competição, população da espécie e adequação. Salvar e carregar guarda os estados de solo e das coortes, com versão e identificação da seed e da configuração geográfica. Os passos semanais e mensais aproximam os resultados diários quando o tempo é acelerado. A retomada em modo igual é determinística.
 
-O ecossistema de inspeção continua isolado. A flora geral do mundo ainda não deriva as instâncias visíveis dessas coortes. Persistência de indivíduos e de regiões descarregadas, conversão automática entre populações e indivíduos e publicação ecológica no MultiMesh do mundo continuam pendentes.
+O laboratório projeta as coortes no mundo com uma vista local e reversível. A quantidade de plantas vivas determina quais posições procedurais continuam visíveis, a proporção de jovens e velhas define a escala e a água disponível modula a cor. A projeção reaproveita os MultiMesh de cada categoria, respeita os controles de densidade e LOD e usa os apoios originais do terreno. O modelo continua agregado por espécie e célula. A vista representa famílias por meio das malhas compartilhadas do cenário. A persistência dessa área usa o salvamento do laboratório. A ecologia do restante do mundo e a persistência de indivíduos continuam pendentes.
+
+Com a câmera fixa na floresta baixa (seed 28491, chunk `(-2, 0)`), as instâncias ativas passaram de 9.800 no dia 1 para 8.522 no dia 3.650, com chuva normal e passo semanal. Na mesma vista, a projeção estabilizada registrou 116,61 FPS, quadro médio de 8,58 ms, p95 de 12,12 ms e p99 de 17,08 ms durante quatro segundos. Condições de captura: perfil Leve, 1280 × 720, Godot 4.7.2 Compatibility, Intel UHD OpenGL 3.3 (32.0.101.7088), Intel Core i5-1235U, Windows 11. [Dia 1](screenshots/flora_tempo_antes.png) · [Dia 3.650](screenshots/flora_tempo_depois.png)
+
+Na travessia padrão de 128 m com o laboratório fechado, `Medir.ps1 -Perfil Leve -Ceu` registrou 117,28 FPS, p95 de 11,74 ms, p99 de 14,47 ms, pico residente de 394,9 MiB e geração média de 121,74 ms para 60 chunks. Houve colisão nas 76 amostras. A suíte `Testar.ps1 -Grafico` passou em 142,59 s, incluindo teste de avanço, carga e restauração dos MultiMesh.
 
 ### Benchmark da revisão botânica
 
