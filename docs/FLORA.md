@@ -1,6 +1,41 @@
 # Procedural Flora Engine
 
-Primeira entrega dos marcos A e B. Na seed atual, abra **F1 → Flora** para consultar o catálogo por bioma, família e raridade. O laboratório amostra uma área de 3 × 3 células perto do jogador. **Rodar** ativa o relógio do experimento. Os botões avançam um dia, um mês de 30 dias ou um ano de 365 dias. Selecione seca ou chuva intensa para ver o efeito sobre o solo, a população e a biomassa. Restaurar cria uma nova amostra local. **Ir até a espécie selecionada** move o explorador para o centro da célula mais próxima onde exista uma população simulada da espécie. Quando a espécie está ausente na amostra, a busca verifica outros habitats usando a seed, o relevo, o clima e a hidrologia. A busca prioriza células com população inicial prevista e, na falta delas, visita um habitat adequado para exibir um exemplar de inspeção. A câmera enquadra o exemplar do genoma selecionado, com contorno vermelho. O exemplar é temporário, separado dos lotes de vegetação e do estado ecológico persistente. [Contorno no mundo](screenshots/flora_contorno.png)
+## Flora contínua no mundo
+
+O relógio global avança com a física e funciona com o laboratório fechado. Um dia dura 30 minutos reais em velocidade normal. Em **F1 → Tempo**, é possível pausar, ajustar o calendário e a velocidade, avançar horas ou dias com confirmação e acompanhar a ecologia da célula atual. O HUD mostra a data e a hora. Uma única luz solar comanda a cor do céu, das nuvens, da água, do horizonte e da luz ambiente. O relógio é salvo por seed e geografia. O tempo entre sessões fica congelado.
+
+Ao caminhar, o mundo simula nove células próximas com passos diários e até 40 intermediárias com passos semanais. Cada célula mede 32 m de lado. O raio padrão cobre 224 × 224 m. Células já visitadas logo além dele usam passos mensais enquanto estiverem em cache. O cache comporta até 81 células. As demais guardam em disco populações, estágios, água no solo, biomassa, banco de sementes, eventos e dia processado. Ao retornar, a fila recupera o atraso com passos de até 30 dias e, para atrasos superiores a dois anos, de até 90 dias. O trabalho é repartido em fatias com orçamento de 1 ms para iniciar novas operações.
+
+A projeção por categoria reaproveita os MultiMeshes existentes. Perto do jogador, até nove representantes usam a anatomia e os materiais genéticos de suas espécies em novas posições verificadas no relevo. A célula salva a espécie e o dia de nascimento desse representante. A idade cronológica, o vigor e a água no solo influenciam a aparência. A escala é interpolada e as malhas são trocadas por estágio. Em **Tempo → Acompanhar planta selecionada**, um marcador mostra o vigor da planta próxima. **F1 → Flora** preserva a experiência manual e seu arquivo separado. **Voltar à flora do mundo** fecha a projeção experimental.
+
+Os recursos biológicos podem ser consultados e consumidos em quantidades limitadas por célula. O consumo reduz biomassa, sementes ou matéria orgânica, conforme o recurso. A regeneração segue a ecologia. A água disponível usa a precipitação, a evaporação e os dados de profundidade e margem da hidrologia, sem retirar volume dos rios ou lagos.
+
+As células distantes usam o mesmo modelo agregado com passos maiores, portanto a sequência de dispersão e o resultado podem diferir de uma visita com atualização diária. A dispersão alcança células vizinhas já carregadas. As condições hídricas atuais aproximam o intervalo ausente, sem histórico climático completo. O resto da população é acompanhado por grupos, e os representantes selecionados dependem de um ponto terrestre válido. As espécies aquáticas existem no modelo populacional e ainda não têm representantes vivos próprios no cenário. A regeneração de plantas pequenas aparece principalmente nos agrupamentos. O estado inicial e as regras do laboratório continuam disponíveis para comparação. O relógio comporta até 365 mil dias lógicos.
+
+[Floresta ao meio-dia](screenshots/flora_continua_dia.png) · [Mesma câmera à meia-noite](screenshots/flora_continua_noite.png) · [Após 120 dias](screenshots/flora_continua_120_dias.png)
+
+### Verificação da flora contínua
+
+O teste do mundo descarrega e recupera a mesma célula com sua população e identidade do representante intactas. Também exercita consumo de recursos limitado ao estoque, crescimento em posição estável e a atualização de nove células por 1, 10 e 100 anos em cinco seeds. A suíte do laboratório mantém 45 cenários controlados nesses mesmos horizontes. O teste gráfico verifica a independência do F1 e a confirmação antes de avançar o relógio global.
+
+Na captura da seed 28491, a floresta chegou ao dia 120 com 49 células carregadas e cinco novos representantes visíveis. O quadro ao meio-dia registra a mudança de cobertura e a meia-noite mantém o relevo legível em tons frios. Com a câmera parada ao fim do avanço, a medição de quatro segundos marcou 120,17 FPS, média de 8,32 ms, p95 de 9,26 ms e p99 de 9,93 ms. A última fatia de ecologia consumiu 0,037 ms. O avanço de 120 dias chegou a uma fatia de 2,777 ms. O orçamento de 1 ms controla o início de cada operação e uma operação já iniciada pode ultrapassá-lo.
+
+### Desempenho da flora contínua
+
+Comparação de `Medir.ps1 -Perfil Leve -Ceu` entre `c8db412` e a revisão com flora contínua. Godot 4.7.2 Standard, Compatibility OpenGL 3.3, driver Intel 32.0.101.7088, Windows 11, Core i5-1235U, Intel UHD e 16 GB de RAM. Janela e resolução interna em 1280 × 720, seed 28491, raio de três chunks e sombras ativas. O roteiro espera a estabilização de três vistas e atravessa 128 m da floresta ao deserto. Cada versão usa uma passagem em velocidade normal.
+
+| Vista | FPS antes → depois | Quadro médio (ms) | p95 (ms) | p99 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Floresta | 118,72 → 119,70 | 8,42 → 8,35 | 10,23 → 9,17 | 14,29 → 9,59 |
+| Deserto | 120,17 → 119,20 | 8,32 → 8,39 | 9,44 → 9,31 | 11,64 → 11,82 |
+| Transição | 118,45 → 119,96 | 8,44 → 8,34 | 9,81 → 9,08 | 14,02 → 9,91 |
+| Travessia | 106,12 → 108,94 | 9,42 → 9,18 | 14,81 → 15,06 | 19,34 → 19,24 |
+
+A RAM residente de pico passou de 431,4 para 444,0 MiB. O tempo médio de geração e publicação dos 98 chunks passou de 129,42 para 119,34 ms. O maior quadro na travessia subiu de 41,78 para 72,54 ms. O personagem teve colisão disponível nas 76 amostras de cada versão. As medições descrevem esse trajeto e podem variar com a carga do sistema.
+
+## Laboratório isolado
+
+Na seed atual, abra **F1 → Flora** para consultar o catálogo por bioma, família e raridade. O laboratório amostra uma área de 3 × 3 células perto do jogador. **Rodar** ativa o relógio do experimento. Os botões avançam um dia, um mês de 30 dias ou um ano de 365 dias. Selecione seca ou chuva intensa para ver o efeito sobre o solo, a população e a biomassa. Restaurar cria uma nova amostra local. **Ir até a espécie selecionada** move o explorador para o centro da célula mais próxima onde exista uma população simulada da espécie. Quando a espécie está ausente na amostra, a busca verifica outros habitats usando a seed, o relevo, o clima e a hidrologia. A busca prioriza células com população inicial prevista e, na falta delas, visita um habitat adequado para exibir um exemplar de inspeção. A câmera enquadra o exemplar do genoma selecionado, com contorno vermelho. O exemplar é temporário, separado dos lotes de vegetação e do estado ecológico persistente. [Contorno no mundo](screenshots/flora_contorno.png)
 
 ## Modelo
 

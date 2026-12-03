@@ -28,6 +28,12 @@ func _ready() -> void:
 	material_override = backdrop
 
 
+func shade_at(daylight: float, twilight: float) -> void:
+	var backdrop: StandardMaterial3D = material_override as StandardMaterial3D
+	if backdrop != null:
+		backdrop.albedo_color = Color("#536487").lerp(Color.WHITE, daylight).lerp(Color("#ffe0b6"), twilight * 0.16)
+
+
 func update_region(field: Field, center: Vector2i, anchor: Vector2i, radius: int, hydrology: Hydrology = null) -> void:
 	if DisplayServer.get_name() == "headless":
 		return

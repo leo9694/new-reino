@@ -24,13 +24,35 @@ class Exhibit:
 
 var _items: Dictionary[String, Exhibit] = {}
 var _wanted: Dictionary[String, Recruits.Recruit] = {}
+var tracked := Vector2.INF
+var _caption: Label3D
+
+
+func visible_recruits() -> Array[Recruits.Recruit]:
+	var candidates: Array[Recruits.Recruit] = []
+	if visible:
+		for item: Exhibit in _items.values():
+			if not item.retiring and item.node.visible:
+				candidates.append(item.candidate)
+	return candidates
+
+
+func _ready() -> void:
+	_caption = Label3D.new()
+	_caption.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_caption.font_size = 30
+	_caption.pixel_size = 0.008
+	_caption.modulate = Color("#fff1aa")
+	_caption.visibility_range_end = 38.0
+	_caption.hide()
+	add_child(_caption)
 
 
 func select(candidates: Array[Recruits.Recruit]) -> void:
 	_wanted.clear()
 	for candidate: Recruits.Recruit in candidates:
 		var cell := Vector2i((candidate.point / Soil.CELL_METERS).floor())
-		var id: String = "%d/%d/%d/%d" % [cell.x, cell.y, candidate.species.id, candidate.slot]
+		var id: String = "%d/%d/%d/%d/%d" % [cell.x, cell.y, candidate.species.id, candidate.born, candidate.slot]
 		_wanted[id] = candidate
 		if _items.has(id):
 			_items[id].dirty = true
@@ -40,6 +62,7 @@ func update(delta: float, stream: Manager, bank: Botanical) -> void:
 	visible = stream.options.vegetation and stream.flora_preview_day < 0
 	if not visible:
 		return
+	_caption.hide()
 	var generated: bool = false
 	for id: String in _items.keys():
 		var item: Exhibit = _items[id]
@@ -58,6 +81,10 @@ func update(delta: float, stream: Manager, bank: Botanical) -> void:
 		var scale_to: float = 0.0 if item.retiring else item.size
 		var size: float = lerpf(item.node.scale.y, scale_to, 1.0 - exp(-delta * 4.0))
 		item.node.scale = Vector3.ONE * maxf(size, 0.001)
+		if not item.retiring and item.candidate.point == tracked and item.node.visible:
+			_caption.position = item.node.position + Vector3.UP * (size * item.node.mesh.get_aabb().size.y + 0.42)
+			_caption.text = "%s · vigor %.0f%%" % [item.candidate.species.name, item.candidate.health * 100.0]
+			_caption.show()
 		if item.retiring and size < 0.01:
 			item.node.queue_free()
 			_items.erase(id)

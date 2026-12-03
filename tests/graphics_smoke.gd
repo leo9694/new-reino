@@ -41,12 +41,15 @@ func _run() -> void:
 			func(chunk: Node3D) -> bool: return chunk.get("water") != null), "chunks publicam água perto da floresta de referência")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	await create_timer(0.4).timeout
+	var before_time: int = _demo.world_time.minute
 	var initial: Vector2 = _demo.global_flat()
 	check(_demo.explorer.is_on_floor(), "explorador assentado")
 	Input.action_press("forward")
 	Input.action_press("run")
 	await create_timer(1.3).timeout
 	Input.action_release("run")
+	check(not _demo.laboratory._panel.visible and _demo.world_time.minute > before_time,
+			"relógio global avança durante a exploração com F1 fechado")
 	Input.action_release("forward")
 	check(_demo.global_flat().y < initial.y - 3.3 and _demo.stream.center != start, "corrida cruza a borda")
 	check(_demo.stream.ready_to_walk(_demo.explorer.position), "colisão durante travessia")
@@ -347,6 +350,14 @@ func _run() -> void:
 	_press("Aplicar ajustes gráficos")
 	await RenderingServer.frame_post_draw
 	check(root.content_scale_size == Vector2i(1920, 1080) and _demo.stream.options.shadows, "1080p e sombras do perfil")
+	var time_lab = _demo.laboratory.time_lab
+	tabs.current_tab = tabs.get_tab_count() - 1
+	var previous_minute: int = _demo.world_time.minute
+	_press("+1 hora")
+	check(time_lab._confirmation.visible and _demo.world_time.minute == previous_minute, "avanço global pede confirmação")
+	time_lab._confirmation.confirmed.emit()
+	time_lab._confirmation.hide()
+	check(_demo.world_time.minute == previous_minute + 60, "avanço confirmado atualiza o mundo")
 	print("Teste gráfico: %d falhas." % _failures)
 	quit(1 if _failures > 0 else 0)
 

@@ -244,6 +244,10 @@ func set_camera_submerged(submerged: bool) -> void:
 	_water_material.set_shader_parameter(&"camera_submerged", submerged)
 
 
+func shade_water(daylight: float) -> void:
+	_water_material.set_shader_parameter(&"sunlight", daylight)
+
+
 func _sync_water_material() -> void:
 	if _lake_clock != hydrology.simulated_s:
 		_lake_clock = hydrology.simulated_s

@@ -21,6 +21,7 @@ const Job = preload("res://world/chunk_job.gd")
 const HydroLaboratory = preload("res://debug/hydrology_laboratory.gd")
 const MaterialGallery = preload("res://debug/material_gallery.gd")
 const FloraLaboratory = preload("res://debug/flora_laboratory.gd")
+const WorldTimeLaboratory = preload("res://debug/world_time_laboratory.gd")
 
 var stream: Manager
 var botanical: FloraLaboratory.Botanical
@@ -68,6 +69,7 @@ var _hydrology_tab: int
 var _hydrology: HydroLaboratory
 var _flora_lab: FloraLaboratory
 var _flora_tab: int
+var time_lab: WorldTimeLaboratory
 
 
 func _ready() -> void:
@@ -96,6 +98,10 @@ func _ready() -> void:
 	flora_button.text = "Flora"
 	flora_button.pressed.connect(func() -> void: _tabs.current_tab = _flora_tab)
 	shortcuts.add_child(flora_button)
+	var time_button := Button.new()
+	time_button.text = "Tempo"
+	time_button.pressed.connect(func() -> void: _tabs.current_tab = _tabs.get_tab_count() - 1)
+	shortcuts.add_child(time_button)
 	layout.add_child(tabs)
 	_build_world(_tab(tabs, "Mundo"), base)
 	_build_graphics(_tab(tabs, "Gráficos"))
@@ -120,6 +126,8 @@ func _ready() -> void:
 	_flora_lab.botanical = botanical
 	_flora_lab.travel_requested.connect(flora_travel_requested.emit)
 	_tab(tabs, "Flora").add_child(_flora_lab)
+	time_lab = WorldTimeLaboratory.new()
+	_tab(tabs, "Tempo").add_child(time_lab)
 	_body = base
 	tabs.tab_changed.connect(func(index: int) -> void:
 		if index == 3:
@@ -472,6 +480,8 @@ func update_world(settings: Settings, absolute: Vector2, altitude: float, versio
 	var active: Array[Vector2i] = stream.active_keys()
 	update_metrics(settings.world_seed, version, stream.last_build_ms,
 			active.size() * Job.CELLS * Job.CELLS * 2, flying)
+	if time_lab.clock != null:
+		_hud.text += "\n%s" % time_lab.clock.label()
 	var climate := stream.field.climate.sample(absolute.x, absolute.y,
 			stream.field.height(absolute.x, absolute.y), 1.0)
 	_state.text = "Preparando região…" if _generating else "%s  •  %s" % [

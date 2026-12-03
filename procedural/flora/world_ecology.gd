@@ -14,6 +14,7 @@ const BUDGET_USEC: int = 1000
 const NEAR_RADIUS: int = 1
 const MAX_RADIUS: int = 3
 const MAX_CACHED: int = 81
+const MAX_SEED_DAYS: int = 24
 const CELL_FORMAT: int = 1
 
 var population: Population
@@ -25,6 +26,8 @@ var changed: bool
 var unloaded: int
 var storage: String
 var _window: Array[Vector2i] = []
+var _distant: Array[Vector2i] = []
+var _distant_cursor: int
 var _wanted: Dictionary[Vector2i, bool] = {}
 var _dirty: Dictionary[Vector2i, bool] = {}
 var _pending_seed: Dictionary[Vector2i, Dictionary] = {}
@@ -34,6 +37,7 @@ var _cursor: int
 
 func _init(world_seed: int, folder: String = "") -> void:
 	population = Population.new(Catalog.new(world_seed))
+	population.abundance = 0.35
 	storage = folder
 	if not storage.is_empty():
 		DirAccess.make_dir_recursive_absolute(storage)
@@ -55,6 +59,12 @@ func move(point: Vector2) -> void:
 					_window.append(key)
 					_wanted[key] = true
 	_cursor = 0
+	_distant.clear()
+	for key: Vector2i in population.cells:
+		if not _wanted.has(key) and _distance(key) <= extent + 2:
+			_distant.append(key)
+	_distant.sort()
+	_distant_cursor = 0
 	changed = true
 
 
@@ -75,33 +85,14 @@ func update(target_day: int, rain: float, soil_at: Callable, refresh_water: Call
 				if soil == null:
 					continue
 				population.add_cell(key, soil)
+				_founder_seed_bank(key)
 			changed = true
-		var cell: Population.Cell = population.cells[key]
-		var age: int = target_day - cell.last_day
-		if age <= 0:
-			_receive_seeds(key, cell.last_day)
-			continue
-		var near: bool = _distance(key) <= NEAR_RADIUS
-		var stride: int = 1 if near else 7
-		if age < stride and not near:
-			_receive_seeds(key, cell.last_day)
-			continue
-		if age > 720:
-			stride = 90
-		elif age > 30:
-			stride = 30
-		var days: int = mini(age, stride - posmod(cell.last_day, stride))
-		if refresh_water.is_valid() and age <= 7:
-			refresh_water.call(key, cell.soil)
-		_receive_seeds(key, cell.last_day)
-		var arrivals: Dictionary[Vector2i, Dictionary] = {}
-		population.step_cell(key, cell.last_day, days, rain, arrivals)
-		for destination: Vector2i in arrivals:
-			_queue_seeds(destination, cell.last_day, arrivals[destination])
-		_receive_seeds(key, cell.last_day)
-		_dirty[key] = true
-		last_update_day = maxi(last_update_day, cell.last_day)
-		changed = true
+		_step_cell(key, target_day, rain, 1 if _distance(key) <= NEAR_RADIUS else 7, refresh_water)
+	if not _distant.is_empty() and Time.get_ticks_usec() - started < BUDGET_USEC:
+		var key: Vector2i = _distant[_distant_cursor]
+		_distant_cursor = (_distant_cursor + 1) % _distant.size()
+		if population.cells.has(key):
+			_step_cell(key, target_day, rain, 30, Callable())
 	last_usec = Time.get_ticks_usec() - started
 	if not _dirty.is_empty() and not storage.is_empty() and Time.get_ticks_msec() >= _save_at and last_usec < BUDGET_USEC:
 		_save_at = Time.get_ticks_msec() + 250
@@ -109,20 +100,79 @@ func update(target_day: int, rain: float, soil_at: Callable, refresh_water: Call
 		last_usec = Time.get_ticks_usec() - started
 
 
+func _founder_seed_bank(key: Vector2i) -> void:
+	var cell: Population.Cell = population.cells[key]
+	# The initial founders share finite growing room, including space for dormant seeds.
+	var share: float = minf(1.0, 0.36 / maxf(cell.pressure, 0.001))
+	for id: int in cell.residents:
+		var cohort: Population.Cohort = cell.residents[id]
+		cohort.adults *= share
+		cohort.juveniles *= share
+		cohort.old *= share
+		cohort.biomass *= share
+		var reproduction: float = population.catalog.by_id[id].reproduction
+		cohort.seeds = cohort.adults * reproduction * 0.42
+	population._update_cover(cell)
+
+
+func _step_cell(key: Vector2i, target_day: int, rain: float, stride: int, refresh_water: Callable) -> void:
+	var cell: Population.Cell = population.cells[key]
+	var age: int = target_day - cell.last_day
+	if age <= 0:
+		_receive_seeds(key, cell.last_day)
+		return
+	if age < stride:
+		_receive_seeds(key, cell.last_day)
+		return
+	if age > 720:
+		stride = 90
+	elif age > 30:
+		stride = 30
+	var days: int = mini(age, stride - posmod(cell.last_day, stride))
+	if refresh_water.is_valid() and age <= 7:
+		refresh_water.call(key, cell.soil)
+	_receive_seeds(key, cell.last_day)
+	var arrivals: Dictionary[Vector2i, Dictionary] = {}
+	population.step_cell(key, cell.last_day, days, rain, arrivals)
+	for destination: Vector2i in arrivals:
+		_queue_seeds(destination, cell.last_day, arrivals[destination])
+	_receive_seeds(key, cell.last_day)
+	if not cell.soil.inundated:
+		var recruit: Recruits.Recruit = Recruits.select_candidate(key, cell, population.catalog)
+		if recruit != null:
+			cell.representative_species = recruit.species.id
+			cell.representative_birth = recruit.born
+		else:
+			cell.representative_birth = -1
+	_dirty[key] = true
+	last_update_day = maxi(last_update_day, cell.last_day)
+	changed = true
+
+
 func _queue_seeds(key: Vector2i, day: int, births: Dictionary) -> void:
 	if not _pending_seed.has(key):
 		_pending_seed[key] = {}
 	var pending: Dictionary = _pending_seed[key]
 	if not pending.has(day):
+		if pending.size() >= MAX_SEED_DAYS:
+			var dates: Array = pending.keys()
+			dates.sort()
+			var oldest: Dictionary = pending[dates[0]]
+			var next: Dictionary = pending[dates[1]]
+			for id: int in oldest:
+				next[id] = minf(6.0, float(next.get(id, 0.0)) + float(oldest[id]))
+			pending.erase(dates[0])
 		pending[day] = {}
 	var deposit: Dictionary = pending[day]
 	for id: int in births:
-		deposit[id] = float(deposit.get(id, 0.0)) + float(births[id])
+		deposit[id] = minf(6.0, float(deposit.get(id, 0.0)) + float(births[id]))
 	_dirty[key] = true
 
 
 func _receive_seeds(key: Vector2i, day: int) -> void:
-	var pending: Dictionary = _pending_seed.get(key, {})
+	if not _pending_seed.has(key):
+		return
+	var pending: Dictionary = _pending_seed[key]
 	var days: Array = pending.keys()
 	days.sort()
 	for arrival: int in days:
@@ -170,6 +220,12 @@ func _load_cell(key: Vector2i) -> bool:
 	cell.germinated = events.x
 	cell.deaths = events.y
 	cell.seeds_produced = events.z
+	var representative: Array = record.get("representative", [])
+	if (representative.size() == 2 and representative[0] is int and representative[1] is int
+			and population.catalog.by_id.has(representative[0]) and representative[1] >= 0
+			and representative[1] <= cell.last_day):
+		cell.representative_species = representative[0]
+		cell.representative_birth = representative[1]
 	population.cells[key] = cell
 	if record.get("pending") is Dictionary and not record.pending.is_empty():
 		_pending_seed[key] = record.pending
@@ -183,7 +239,8 @@ func _save_cell(key: Vector2i) -> bool:
 		var record := {"format": State.FORMAT, "cell_format": CELL_FORMAT, "flora": Seed.FLORA_VERSION,
 				"seed": population.catalog.world_seed, "day": cell.last_day, "center": key,
 				"cells": [State.cell_row(key, cell)], "pending": _pending_seed.get(key, {}),
-				"events": Vector3(cell.germinated, cell.deaths, cell.seeds_produced)}
+				"events": Vector3(cell.germinated, cell.deaths, cell.seeds_produced),
+				"representative": [cell.representative_species, cell.representative_birth]}
 		if State.save(_cell_path(key), record) != OK:
 			return false
 	_dirty.erase(key)

@@ -5,6 +5,7 @@ const Soil = preload("res://procedural/flora/soil_resources.gd")
 const State = preload("res://procedural/flora/flora_state.gd")
 const Settings = preload("res://core/configuration/terrain_settings.gd")
 const Field = preload("res://procedural/terrain/world_field.gd")
+const LONG_SEEDS: Array[int] = [3, 19, 28491, 63827, 930758057]
 
 var _field := Field.new(Settings.new())
 
@@ -18,6 +19,7 @@ func _initialize() -> void:
 		ecology.update(36, 1.0, _soil)
 	var cell: Ecology.Population.Cell = ecology.population.cells[first]
 	var saved: Array = State.cell_row(first, cell)
+	var individual: Array = [cell.representative_species, cell.representative_birth]
 	var good: bool = cell.last_day == 36 and ecology.population.cells.size() == 49
 	ecology.flush()
 	for step: int in range(1, 4):
@@ -31,18 +33,76 @@ func _initialize() -> void:
 	ecology.update(36, 1.0, _soil)
 	cell = ecology.population.cells[first]
 	good = good and cell.last_day == 36 and State.cell_row(first, cell) == saved
+	good = good and [cell.representative_species, cell.representative_birth] == individual
 	for frame: int in range(500):
 		ecology.update(1000, 1.0, _soil)
 	good = good and cell.last_day == 1000 and not ecology.visual_state().is_empty()
 	var stock: float = ecology.query_resource(first, Ecology.Resources.Kind.ORGANIC)
 	var consumed: float = ecology.consume_resource(first, Ecology.Resources.Kind.ORGANIC, stock + 1.0)
 	good = good and is_equal_approx(consumed, stock) and ecology.query_resource(first, Ecology.Resources.Kind.ORGANIC) == 0.0
+	good = good and _check_new_position(ecology, first)
 	for file: String in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)
-	print("Ecologia do mundo: %d falhas." % int(not good))
-	quit(int(not good))
+	var failures: int = int(not good) + _check_long_evolution()
+	print("Ecologia do mundo: %d seeds, %d falhas." % [LONG_SEEDS.size(), failures])
+	quit(int(failures > 0))
 
 
 func _soil(key: Vector2i) -> Soil:
 	return Soil.sample(_field, key)
+
+
+func _check_long_evolution() -> int:
+	var failures: int = 0
+	for seed: int in LONG_SEEDS:
+		var settings := Settings.new()
+		settings.world_seed = seed
+		_field = Field.new(settings)
+		var ecology := Ecology.new(seed)
+		ecology.radius = Ecology.NEAR_RADIUS
+		ecology.move(Soil.center(Vector2i(-3, -1)))
+		for day: int in [360, 3600, 36000]:
+			var min_day: int = 0
+			for frame: int in range(5600):
+				ecology.update(day, 1.0, _soil)
+				if ecology.population.cells.size() != 9:
+					continue
+				min_day = day
+				for cell: Ecology.Population.Cell in ecology.population.cells.values():
+					min_day = mini(min_day, cell.last_day)
+				if min_day == day:
+					break
+			var valid: bool = min_day == day and ecology.recruits().size() <= 9
+			for cell: Ecology.Population.Cell in ecology.population.cells.values():
+				valid = valid and cell.soil.water >= 0.0 and cell.soil.water <= 1.0
+				for cohort: Ecology.Population.Cohort in cell.residents.values():
+					for quantity: float in [cohort.juveniles, cohort.adults, cohort.old, cohort.seeds, cohort.biomass]:
+						valid = valid and is_finite(quantity) and quantity >= 0.0
+			if not valid:
+				failures += 1
+				printerr("Ecologia do mundo fora dos limites na seed %d, dia %d (alcançou %d)." % [seed, day, min_day])
+	return failures
+
+
+func _check_new_position(ecology: Ecology, key: Vector2i) -> bool:
+	var cell := Ecology.Population.Cell.new()
+	cell.soil = _soil(key)
+	cell.last_day = 37
+	var seedling := Ecology.Population.Cohort.new()
+	seedling.juveniles = 1.0
+	var book: Ecology.Population.Catalog = ecology.population.catalog
+	cell.residents[book.species[0].id] = seedling
+	if Ecology.Recruits.select_candidate(key, cell, book) != null:
+		return false
+	cell.germinated = 1.0
+	var first: Ecology.Recruits.Recruit = Ecology.Recruits.select_candidate(key, cell, book)
+	if first == null:
+		return false
+	cell.representative_species = first.species.id
+	cell.representative_birth = first.born
+	cell.last_day += 30
+	var repeated: Ecology.Recruits.Recruit = Ecology.Recruits.select_candidate(key, cell, book)
+	return (first != null and repeated != null and first.point == repeated.point
+			and first.species.id == repeated.species.id and repeated.age_fraction > first.age_fraction
+			and Vector2i((first.point / Soil.CELL_METERS).floor()) == key)

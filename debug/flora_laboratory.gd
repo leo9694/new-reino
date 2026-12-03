@@ -90,6 +90,12 @@ func _ready() -> void:
 	scope.text = "O tempo atualiza a vegetação da área amostrada (96 × 96 m). A idade do exemplar 3D tem um controle próprio."
 	scope.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(scope)
+	_button(self, "Voltar à flora do mundo", func() -> void:
+		_running.set_pressed_no_signal(false)
+		if _plot != null:
+			_target_day = _plot.day
+		stream.set_flora_preview({}, -1)
+		_update_clock())
 	_button(self, "Amostrar área atual / restaurar", _reset)
 	_weather = _select(self, ["Chuva normal", "Seca", "Chuva intensa"])
 	_resolution = _select(self, ["Passo diário", "Passo semanal", "Passo mensal"])

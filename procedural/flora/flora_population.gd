@@ -31,6 +31,8 @@ class Cell:
 	var germinated: float
 	var deaths: float
 	var seeds_produced: float
+	var representative_species: int
+	var representative_birth: int = -1
 
 
 var cells: Dictionary[Vector2i, Cell] = {}

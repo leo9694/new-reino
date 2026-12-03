@@ -65,6 +65,7 @@ func _ready() -> void:
 	laboratory.stream = stream
 	laboratory.botanical = botanical
 	add_child(laboratory)
+	laboratory.time_lab.track_requested.connect(func(point: Vector2) -> void: _living_flora.tracked = point)
 	laboratory.apply_requested.connect(request_generation)
 	laboratory.flight_requested.connect(toggle_flight)
 	laboratory.graphics_requested.connect(apply_graphics)
@@ -302,6 +303,8 @@ func _open_clock(next: Settings) -> void:
 		folder = "user://world_flora_%s" % key
 		world_time.restore(State.load_snapshot(_clock_path))
 	ecology = Ecology.new(next.world_seed, folder)
+	laboratory.time_lab.configure(world_time, ecology, _living_flora.visible_recruits)
+	_living_flora.tracked = Vector2.INF
 	_living_flora.select([])
 	_update_atmosphere()
 
@@ -393,6 +396,8 @@ func _update_atmosphere() -> void:
 	Shadows.calibrate_exposure(sun, stream.options)
 	sun.shadow_enabled = stream.options.dynamic_shadows() and direction.y > 0.04
 	painted_sky.shade_at(direction, daylight, twilight)
+	_distant_landscape.shade_at(daylight, twilight)
+	stream.shade_water(daylight)
 
 
 func apply_graphics(use_current_resolution: bool = false) -> void:

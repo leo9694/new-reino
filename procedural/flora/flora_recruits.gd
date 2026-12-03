@@ -10,6 +10,7 @@ class Recruit:
 	var species: Genome
 	var point: Vector2
 	var slot: int
+	var born: int
 	var amount: float
 	var age_fraction: float
 	var health: float
@@ -17,10 +18,17 @@ class Recruit:
 
 
 static func select_candidate(key: Vector2i, cell: Population.Cell, book: Population.Catalog) -> Recruit:
-	if cell.last_day < 3:
+	if cell.last_day < 3 or cell.germinated < 0.005:
 		return null
+	if cell.representative_birth >= 0:
+		var id: int = cell.representative_species
+		var living: Population.Cohort = cell.residents.get(id)
+		if living != null and living.count() > 0.08:
+			var plant: Genome = book.by_id[id]
+			if cell.last_day - cell.representative_birth < plant.life_days:
+				return _recruit(key, cell, plant, living, cell.representative_birth)
 	var best: float = 0.20
-	var result: Recruit
+	var winner: int
 	var ids: Array[int] = cell.residents.keys()
 	ids.sort()
 	for id: int in ids:
@@ -33,18 +41,23 @@ static func select_candidate(key: Vector2i, cell: Population.Cell, book: Populat
 		if weight <= best:
 			continue
 		best = weight
-		var rng: RandomNumberGenerator = Seed.generator(id, "recruit_position", key, Seed.FLORA_VERSION)
-		result = Recruit.new()
-		result.species = species
-		result.slot = rng.randi_range(0, 15)
-		var patch := Vector2(result.slot % 4, floori(result.slot / 4.0))
-		result.point = Vector2(key) * Soil.CELL_METERS + (patch + Vector2(rng.randf_range(0.16, 0.84),
-				rng.randf_range(0.16, 0.84))) * (Soil.CELL_METERS / 4.0)
-		result.amount = weight
-		var mature_fraction: float = float(species.maturity_days) / species.life_days
-		var age: float = (cohort.juveniles * mature_fraction * 0.45 + cohort.adults * maxf(mature_fraction, 0.36)
-				+ cohort.old * 0.86) / maxf(cohort.count(), 0.001)
-		result.age_fraction = clampf(age, 0.01, 0.99)
-		result.health = clampf(cohort.biomass / maxf(species.biomass * cohort.count(), 0.02), 0.10, 1.0)
-		result.stress = clampf(1.0 - cell.soil.water / maxf(species.water, 0.04), 0.0, 1.0)
+		winner = id
+	if best <= 0.20:
+		return null
+	return _recruit(key, cell, book.by_id[winner], cell.residents[winner], cell.last_day)
+
+
+static func _recruit(key: Vector2i, cell: Population.Cell, plant: Genome, cohort: Population.Cohort, born: int) -> Recruit:
+	var rng: RandomNumberGenerator = Seed.generator(plant.id ^ (born * 7919), "recruit_position", key, Seed.FLORA_VERSION)
+	var result := Recruit.new()
+	result.species = plant
+	result.born = born
+	result.slot = rng.randi_range(0, 15)
+	var patch := Vector2(result.slot % 4, floori(result.slot / 4.0))
+	result.point = Vector2(key) * Soil.CELL_METERS + (patch + Vector2(rng.randf_range(0.16, 0.84),
+			rng.randf_range(0.16, 0.84))) * (Soil.CELL_METERS / 4.0)
+	result.amount = cohort.count()
+	result.age_fraction = clampf(float(cell.last_day - born) / plant.life_days, 0.0, 1.0)
+	result.health = clampf(cohort.biomass / maxf(plant.biomass * cohort.count(), 0.02), 0.10, 1.0)
+	result.stress = clampf(1.0 - cell.soil.water / maxf(plant.water, 0.04), 0.0, 1.0)
 	return result

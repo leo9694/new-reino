@@ -13,6 +13,7 @@ uniform bool show_water = true;
 uniform bool camera_submerged = false;
 uniform bool show_falls = true;
 uniform bool painted = true;
+uniform float sunlight = 1.0;
 uniform vec3 shallow_water : source_color = vec3(0.26, 0.62, 0.55);
 uniform vec3 river_water : source_color = vec3(0.16, 0.47, 0.58);
 uniform vec3 lake_water : source_color = vec3(0.20, 0.49, 0.64);
@@ -114,4 +115,5 @@ void fragment() {
 		ALBEDO = mix(deep_water, sky_reflection, facing * 0.72 + wash.g * 0.11);
 		ALPHA = mix(0.96, 0.66, facing) * edge;
 	}
+	ALBEDO *= mix(vec3(0.29, 0.36, 0.55), vec3(1.0), sunlight);
 }

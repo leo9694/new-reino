@@ -22,6 +22,8 @@ Os quatro perfis usam densidade integral e raio de três chunks. **Ultra Leve** 
 
 ## Desenvolvimento
 
+**F1 → Tempo** controla e inspeciona o relógio do mundo, a simulação contínua da flora e as plantas próximas. **F1 → Flora** mantém o catálogo e os experimentos independentes. [Como funciona a flora contínua](docs/FLORA.md#flora-contínua-no-mundo)
+
 | Comando PowerShell | Uso |
 | --- | --- |
 | `.\Iniciar.ps1 -Editor` | Abrir o editor Godot |
