@@ -93,7 +93,7 @@ function Invoke-Validation {
     } else {
         $tests = @(Get-ChildItem -LiteralPath (Join-Path $ProjectPath 'tests') -Filter 'test_*.gd' -File | Sort-Object Name)
         if ($Persistencia) { $tests = @($tests | Where-Object Name -In @('test_finite_streaming.gd', 'test_world_ecology.gd', 'test_world_geography.gd', 'test_world_time.gd')) }
-        if ($Prolongado) { $tests = @($tests | Where-Object Name -In @('test_flora.gd', 'test_world_ecology.gd', 'test_climate_grid.gd', 'test_soil_resources.gd')) }
+        if ($Prolongado) { $tests = @($tests | Where-Object Name -In @('test_flora.gd', 'test_world_ecology.gd', 'test_climate_grid.gd', 'test_soil_resources.gd', 'test_global_genome.gd')) }
         if ($Memoria) { $tests = @($tests | Where-Object Name -EQ 'test_streaming.gd') }
         if ($tests.Count -eq 0) { throw 'Nenhum teste encontrado.' }
         foreach ($test in $tests) { Invoke-GodotTest -Name $test.Name }

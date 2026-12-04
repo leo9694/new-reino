@@ -232,6 +232,21 @@ func _run() -> void:
 	check(tabs.get_tab_control(tabs.current_tab).name == "Flora" and flora._plot != null, "laboratório amostra a flora")
 	if flora._plot != null:
 		check(flora._species.item_count == 200 and flora._plot.cells.size() == 9, "catálogo e área experimental")
+		check(flora._catalog == _demo.ecology.population.catalog and flora._genera.item_count > 20,
+				"laboratório compartilha o catálogo global e lista gêneros")
+		var genome_map = flora._geography_map
+		genome_map.show()
+		var map_limit: int = Time.get_ticks_msec() + 5000
+		while genome_map._picture.texture == null and Time.get_ticks_msec() < map_limit:
+			await process_frame
+		check(genome_map._picture.texture != null and "potencial" in genome_map._legend.text,
+				"mapa publica habitat potencial sob demanda")
+		genome_map._mode.select(1)
+		genome_map._mode.item_selected.emit(1)
+		await process_frame
+		check(genome_map._picture.texture != null and "residentes" in genome_map._legend.text,
+				"mapa distingue população simulada e habitat potencial")
+		genome_map.hide()
 		var plot_chunk := Vector2i((FloraSoil.center(flora._center) / Job.SIZE).floor())
 		var base_plants: int = _flora_buffer_signature(plot_chunk, false)
 		var base_rocks: int = _flora_buffer_signature(plot_chunk, true)
@@ -248,6 +263,12 @@ func _run() -> void:
 		gallery._mode.select(2)
 		gallery._mode.item_selected.emit(2)
 		check(gallery._left.mesh != gallery._right.mesh, "comparação entre receita anterior e atual")
+		gallery._mode.select(4)
+		gallery._mode.item_selected.emit(4)
+		check(gallery._left.mesh == gallery._right.mesh and gallery._left.scale.y > gallery._right.scale.y,
+				"ecótipos comparam porte e reutilizam a anatomia")
+		gallery._mode.select(2)
+		gallery._mode.item_selected.emit(2)
 		if OS.get_cmdline_user_args().has("--capture-flora"):
 			while gallery._waiting and Time.get_ticks_msec() < deadline_gallery:
 				await process_frame
