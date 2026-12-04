@@ -257,7 +257,10 @@ func accept_seeds(key: Vector2i, births: Dictionary) -> void:
 		if not catalog.by_id.has(id):
 			continue
 		var delivery: Variant = births[id]
-		var inherited: Vector2 = seed_channels(delivery, Catalog.Registry.variety(catalog.by_id[id], key))
+		var legacy_strain: int = 0
+		if cell.soil.bucket != null and not delivery is Vector2:
+			legacy_strain = Catalog.Registry.variety(catalog.by_id[id], key)
+		var inherited: Vector2 = seed_channels(delivery, legacy_strain)
 		var incoming: float = inherited.x + inherited.y
 		if not cell.residents.has(id):
 			var species: Genome = catalog.by_id[id]
@@ -376,7 +379,10 @@ func _deposit(arrivals: Dictionary[Vector2i, Dictionary], key: Vector2i, species
 		arrivals[key] = {}
 	var entries: Dictionary = arrivals[key]
 	var payload: Variant = amount if strain < 0 else Vector2(amount, 0.0) if strain == 0 else Vector2(0.0, amount)
-	entries[species] = combine_seeds(entries.get(species, 0.0), payload, 0, INF)
+	if entries.has(species):
+		entries[species] = combine_seeds(entries[species], payload, 0, INF)
+	else:
+		entries[species] = payload
 	return amount
 
 

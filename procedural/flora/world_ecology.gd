@@ -222,7 +222,11 @@ func _queue_seeds(key: Vector2i, day: int, births: Dictionary) -> void:
 
 func _merge_seed_payload(key: Vector2i, id: int, prior: Variant, incoming: Variant) -> Variant:
 	var species: Catalog.Genome = population.catalog.by_id.get(id)
-	var legacy: int = Catalog.Registry.variety(species, key) if species != null and (prior is Vector2 or incoming is Vector2) else 0
+	var mixed: bool = (prior is Vector2) != (incoming is Vector2)
+	var untyped: Variant = incoming if prior is Vector2 else prior
+	var legacy: int = 0
+	if mixed and species != null and (untyped is float or untyped is int) and untyped > 0.0:
+		legacy = Catalog.Registry.variety(species, key)
 	return Population.combine_seeds(prior, incoming, legacy, 6.0)
 
 
