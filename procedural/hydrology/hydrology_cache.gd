@@ -15,14 +15,18 @@ func touch(key: Vector2i) -> Region:
 	return region
 
 
-func publish(region: Region) -> void:
+func publish(region: Region) -> Region:
 	if _regions.has(region.key):
 		touch(region.key)
-		return
+		return null
 	_regions[region.key] = region
 	_lru.append(region.key)
 	if _lru.size() > LIMIT:
-		_regions.erase(_lru.pop_front())
+		var key: Vector2i = _lru.pop_front()
+		var evicted: Region = _regions[key]
+		_regions.erase(key)
+		return evicted
+	return null
 
 
 func regions() -> Array:

@@ -46,6 +46,8 @@ static func sample_at(field: Field, point: Vector2, riverbed: Riverbed = null) -
 			result.bank_influence = maxf(result.bank_influence, smoothstep(-1.5, 0.65, lake.lake_footprint))
 			if lake.lake_footprint > 0.0:
 				result.depth_m = maxf(result.depth_m, lake.level - ground)
+	result.depth_m = maxf(result.depth_m, Field.Geography.SEA_LEVEL - ground)
+	result.bank_influence = maxf(result.bank_influence, 1.0 - smoothstep(0.0, 2.2, absf(ground - Field.Geography.SEA_LEVEL)))
 	result.inundated = result.depth_m > 0.03
 	var climate = field.climate.sample(point.x, point.y, ground, 1.0 / sqrt(1.0 + gradient.length_squared()))
 	result.altitude = ground

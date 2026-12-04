@@ -14,6 +14,9 @@ var key: Vector2i
 var side: int
 var step_m: float
 var generation_ms: float
+var lake_revision: int
+var saved_revision: int
+var updated_s: float
 var heights := PackedFloat32Array()
 var aridity := PackedFloat32Array()
 var lake_levels := PackedFloat32Array()
@@ -68,9 +71,11 @@ func _build(field: Field, outlet: Watersheds.Link, seed_value: int) -> void:
 	no_loss.resize(count)
 	no_loss.fill(1.0)
 	var lowest: int = 0
+	var coastal: bool = false
 	for cell: int in range(count):
 		var point: Vector2 = Rivers.position(key, cell, side)
 		heights[cell] = field.height(point.x, point.y)
+		coastal = coastal or heights[cell] < Field.Geography.SEA_LEVEL
 		aridity[cell] = field.climate.desert_weight(point.x, point.y)
 		var humidity: float = field.climate.humidity(point.x, point.y)
 		runoff[cell] = Balance.runoff(step_m * step_m, humidity, aridity[cell])
@@ -92,7 +97,7 @@ func _build(field: Field, outlet: Watersheds.Link, seed_value: int) -> void:
 	for cell: int in range(count):
 		discharge[cell] += baseflow[cell]
 	lakes = Depressions.find(heights, flow, side, step_m, aridity)
-	if outlet == null:
+	if outlet == null and not coastal:
 		var closed: Depressions.Lake = Depressions.terminal(heights, side, step_m, lowest, aridity)
 		if closed != null:
 			lakes.append(closed)

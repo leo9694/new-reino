@@ -37,7 +37,6 @@ func _ready() -> void:
 	for configuration: Array in [
 		["Precipitação", 0.0, 4.0, 0.05, hydrology.precipitation],
 		["Evaporação", 0.0, 4.0, 0.05, hydrology.evaporation],
-		["Tempo simulado ×", 0.0, 7200.0, 60.0, hydrology.clock_scale],
 	]:
 		var row := HBoxContainer.new()
 		var label := Label.new()
@@ -162,7 +161,6 @@ func _edit_weather(value: float, label: String) -> void:
 	match label:
 		"Precipitação": hydrology.precipitation = value
 		"Evaporação": hydrology.evaporation = value
-		_: hydrology.clock_scale = value
 
 
 func _preset(rain: float, dry: float) -> void:

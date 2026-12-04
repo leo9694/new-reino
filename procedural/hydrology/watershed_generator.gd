@@ -54,9 +54,24 @@ func outlet(key: Vector2i) -> Link:
 	return result
 
 
+func basin_at(point: Vector2) -> Vector2i:
+	var key: Vector2i = key_at(point)
+	# Every portal decreases regional rank. The limit bounds work in the inspector.
+	for step: int in range(128):
+		var link: Link = outlet(key)
+		if link == null or link.level <= Field.Geography.SEA_LEVEL:
+			break
+		key = link.target
+	return key
+
+
 func _candidate(key: Vector2i) -> Link:
 	if _outputs.has(key):
 		return _outputs[key]
+	var center: Vector2 = (Vector2(key) + Vector2.ONE * 0.5) * REGION_METERS
+	if _field.geography.oceanward(center) or _rank(key) <= Field.Geography.SEA_LEVEL:
+		_outputs[key] = null
+		return null
 	var best: float = _rank(key)
 	var target: Vector2i = key
 	for direction: Vector2i in NEIGHBORS:
@@ -85,7 +100,6 @@ func _candidate(key: Vector2i) -> Link:
 			lowest = cost
 			link.point = position
 			link.level = level - 0.68
-	var center: Vector2 = (Vector2(key) + Vector2(0.5, 0.5)) * REGION_METERS
 	var humidity: float = _field.climate.humidity(center.x, center.y)
 	var arid: float = _field.climate.desert_weight(center.x, center.y)
 	link.discharge = BORDER_RUNOFF * lerpf(0.18, 1.0, humidity) * lerpf(1.0, 0.23, arid)

@@ -8,6 +8,8 @@ const Balance = preload("res://procedural/hydrology/water_balance.gd")
 const Depressions = preload("res://procedural/hydrology/depression_lakes.gd")
 const Riverbed = preload("res://procedural/hydrology/riverbed_carving.gd")
 const CHUNK_SIZE: int = Settings.CHUNK_SIZE
+const Field = preload("res://procedural/terrain/world_field.gd")
+const State = preload("res://procedural/flora/flora_state.gd")
 
 const SIM_STEP_SECONDS: float = 900.0
 const RUNOFF_RESPONSE_SECONDS: float = 420.0
@@ -33,27 +35,71 @@ var _request: Vector2i
 var _epoch: int
 var _worker_epoch: int
 var _elapsed: float
+var _logical_minute: int
+var _storage: String
+var _field: Field
+var _last_update_minute: int = -1
+var saves: int
+var lake_epoch: int
+var _region_cursor: int
 
 
 func configure(settings: Settings) -> void:
+	flush()
 	_epoch += 1
 	_settings = settings
+	_field = Field.new(settings)
 	cache = Cache.new()
 	simulated_s = 0.0
 	groundwater = 0.88
 	runoff = 0.88
 	_elapsed = 0.0
+	_last_update_minute = -1
+	lake_epoch += 1
+
+
+func set_runtime(minute: int, folder: String, runtime: Dictionary) -> void:
+	_logical_minute = minute
+	_storage = folder
+	precipitation = clampf(float(runtime.get("rain", 1.0)), 0.0, 4.0)
+	evaporation = clampf(float(runtime.get("evaporation", 1.0)), 0.0, 4.0)
+	runoff = clampf(float(runtime.get("runoff", 0.88)), 0.0, 7.0)
+	groundwater = clampf(float(runtime.get("groundwater", 0.88)), 0.0, 7.0)
+	simulated_s = maxf(0.0, float(runtime.get("seconds", 0.0)))
+	_elapsed = clampf(float(runtime.get("remainder", 0.0)), 0.0, simulation_interval)
+	if not _storage.is_empty():
+		DirAccess.make_dir_recursive_absolute(_storage)
+
+
+func snapshot() -> Dictionary:
+	return {"rain": precipitation, "evaporation": evaporation, "runoff": runoff, "groundwater": groundwater,
+			"seconds": simulated_s, "remainder": _elapsed}
+
+
+func advance_logical(minute: int) -> void:
+	if minute == _last_update_minute:
+		return
+	var elapsed_seconds: float = maxi(0, minute - _logical_minute) * 60.0
+	_logical_minute = minute
+	_last_update_minute = minute
+	_apply_elapsed(elapsed_seconds, false)
 
 
 func update(delta: float) -> void:
+	poll()
+	_apply_elapsed(delta * clock_scale)
+
+
+func poll() -> void:
 	if _worker.is_started() and not _worker.is_alive():
 		var data: Region = _worker.wait_to_finish()
 		if data != null and _worker_epoch == _epoch:
-			cache.publish(data)
-			latest_ms = data.generation_ms
+			_publish(data)
+
+
+func _apply_elapsed(simulated_delta: float, simulate_all: bool = true) -> void:
 	if paused:
 		return
-	var simulated_delta: float = delta * clock_scale
 	runoff = lerpf(runoff, weather(), 1.0 - exp(-simulated_delta / RUNOFF_RESPONSE_SECONDS))
 	_elapsed += simulated_delta
 	var interval: float = maxf(1.0, simulation_interval)
@@ -64,16 +110,40 @@ func update(delta: float) -> void:
 		_elapsed -= seconds
 		simulated_s += seconds
 		groundwater = lerpf(groundwater, weather(), 1.0 - exp(-seconds / 18000.0))
-		_simulate(seconds)
+		if simulate_all:
+			_simulate(seconds)
 		last_sim_usec = Time.get_ticks_usec() - started
+
+
+func _publish(region: Region) -> void:
+	region.updated_s = simulated_s
+	_restore_region(region)
+	var previous: Region = cache.publish(region)
+	if previous != null:
+		_save_region(previous)
+	latest_ms = region.generation_ms
+
+
+func settle_regions(budget_usec: int) -> void:
+	var started: int = Time.get_ticks_usec()
+	var regions: Array = cache.regions()
+	for step: int in range(regions.size()):
+		if Time.get_ticks_usec() - started >= budget_usec:
+			break
+		_region_cursor = posmod(_region_cursor + 1, regions.size())
+		var region: Region = regions[_region_cursor]
+		var elapsed: float = simulated_s - region.updated_s
+		if elapsed > 0.0:
+			_simulate_region(region, elapsed)
+			region.updated_s = simulated_s
+	last_sim_usec = Time.get_ticks_usec() - started
 
 
 func request(key: Vector2i) -> Region:
 	var data: Region = cache.touch(key)
 	if data == null and DisplayServer.get_name() == "headless":
 		data = Region.generate(_settings, key, grid_resolution)
-		cache.publish(data)
-		latest_ms = data.generation_ms
+		_publish(data)
 		return data
 	if data == null and not _worker.is_started():
 		_worker_epoch = _epoch
@@ -85,6 +155,8 @@ func request(key: Vector2i) -> Region:
 
 func patch_for_chunk(chunk: Vector2i) -> Riverbed:
 	var origin: Vector2 = Vector2(chunk) * CHUNK_SIZE
+	if _field.geography.oceanward(origin + Vector2.ONE * CHUNK_SIZE * 0.5):
+		return Riverbed.new()
 	var begin: Vector2i = Watershed.key_at(origin - Vector2.ONE * 24.0)
 	var end: Vector2i = Watershed.key_at(origin + Vector2.ONE * (CHUNK_SIZE + 24.0))
 	var neighbors: Dictionary[Vector2i, Region] = {}
@@ -101,8 +173,15 @@ func patch_for_chunk(chunk: Vector2i) -> Riverbed:
 
 
 func _simulate(seconds: float) -> void:
-
 	for region: Region in cache.regions():
+		_simulate_region(region, seconds)
+		region.updated_s = simulated_s
+
+
+func _simulate_region(region: Region, seconds: float) -> void:
+	if not region.lakes.is_empty() and seconds > 0.0:
+		region.lake_revision += 1
+		lake_epoch += 1
 		var transferred := PackedFloat32Array()
 		var diverted := PackedFloat32Array()
 		transferred.resize(region.lakes.size())
@@ -129,6 +208,43 @@ func _simulate(seconds: float) -> void:
 func weather() -> float:
 	var season: float = 0.88 + 0.40 * sin(TAU * simulated_s / 86400.0)
 	return maxf(0.0, precipitation * season)
+
+
+func flush() -> void:
+	for region: Region in cache.regions():
+		_save_region(region)
+
+
+func _region_path(key: Vector2i) -> String:
+	return _storage.path_join("%d_%d.dat" % [key.x, key.y])
+
+
+func _save_region(region: Region) -> void:
+	if _storage.is_empty() or region.lakes.is_empty() or region.lake_revision == region.saved_revision:
+		return
+	var volumes := PackedFloat64Array()
+	for lake: Depressions.Lake in region.lakes:
+		volumes.append(lake.volume_m3)
+	var status: Error = State.save(_region_path(region.key), {"format": 1, "side": region.side, "volumes": volumes,
+			"seconds": region.updated_s})
+	if status == OK:
+		region.saved_revision = region.lake_revision
+		saves += 1
+	else:
+		push_warning("Falha ao salvar a região hidrográfica %s." % region.key)
+
+
+func _restore_region(region: Region) -> void:
+	if _storage.is_empty() or region.lakes.is_empty():
+		return
+	var data: Dictionary = State.load_snapshot(_region_path(region.key))
+	var volumes = data.get("volumes")
+	if data.get("format") != 1 or data.get("side") != region.side or not volumes is PackedFloat64Array or volumes.size() != region.lakes.size():
+		return
+	for id: int in range(volumes.size()):
+		if is_finite(volumes[id]):
+			region.lakes[id].volume_m3 = clampf(volumes[id], 0.0, region.lakes[id].capacity_m3)
+	_simulate_region(region, maxf(0.0, simulated_s - float(data.get("seconds", simulated_s))))
 
 
 func close() -> void:

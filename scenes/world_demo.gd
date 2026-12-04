@@ -19,11 +19,11 @@ const Appearance = preload("res://procedural/flora/plant_appearance.gd")
 const Graphics = preload("res://core/configuration/visual_settings.gd")
 const FloraOutline = preload("res://rendering/flora_outline.gdshader")
 const TimeEngine = preload("res://core/time/world_time.gd")
-const State = preload("res://procedural/flora/flora_state.gd")
 const Ecology = preload("res://procedural/flora/world_ecology.gd")
 const LivingView = preload("res://rendering/living_flora_view.gd")
 const Store = preload("res://core/configuration/world_store.gd")
 const Ocean = preload("res://rendering/painted_ocean.gd")
+const Scheduler = preload("res://core/time/simulation_scheduler.gd")
 
 const REBASE_METERS: float = 1024.0
 
@@ -33,6 +33,8 @@ const REBASE_METERS: float = 1024.0
 var settings := Settings.new()
 var world_time := TimeEngine.new()
 var ecology: Ecology
+var scheduler := Scheduler.new()
+var clock_usec: int
 var _living_flora := LivingView.new()
 var _ecology_refresh: float
 var world_store: Store
@@ -70,6 +72,12 @@ func _ready() -> void:
 	laboratory.stream = stream
 	laboratory.botanical = botanical
 	add_child(laboratory)
+	stream.external_hydro_clock = true
+	scheduler.register(&"água", _hydrology_step, 5, 0, 250)
+	scheduler.register(&"flora", _ecology_step, 4, 0, 700, [&"água"])
+	scheduler.register(&"projeção", _project_ecology, 2, 0, 500, [&"flora"])
+	scheduler.register(&"luz", _light_step, 3, 0, 150)
+	scheduler.register(&"gravação", _persist_step, 1, 0, 300)
 	laboratory.time_lab.track_requested.connect(func(point: Vector2) -> void: _living_flora.tracked = point)
 	laboratory.apply_requested.connect(request_generation)
 	laboratory.flight_requested.connect(toggle_flight)
@@ -108,7 +116,13 @@ func request_generation(next: Settings) -> void:
 		_marked_plant = null
 	settings = next
 	laboratory.sync_fields(next)
-	stream.configure(next)
+	stream.configure(next, not changed_world)
+	if changed_world:
+		var water_storage: String = ""
+		if world_store != null and not next.world_id.is_empty():
+			water_storage = world_store.path_for(next.world_id).path_join("water")
+		var hydro_state: Dictionary = _runtime.get("water", {})
+		stream.hydrology.set_runtime(world_time.minute, water_storage, hydro_state)
 	painted_sky.configure(next.world_seed)
 	var saved_point = _runtime.get("position")
 	if changed_world and saved_point is Vector2 and saved_point.is_finite():
@@ -141,7 +155,7 @@ func restart_world() -> void:
 func regenerate_vegetation(scale_variation: float, clustering: float) -> void:
 	settings.tree_scale_variation = scale_variation
 	settings.plant_clustering = clustering
-	stream.configure(settings)
+	stream.configure(settings, true)
 	ecology.changed = true
 	explorer.set_physics_process(false)
 	waiting = true
@@ -182,7 +196,7 @@ func _process(delta: float) -> void:
 	if heading.length_squared() < 0.1 or explorer.flying:
 		heading = -explorer.global_basis.z
 	stream.stream(explorer.position, heading.normalized(), delta)
-	_ecology_step(delta)
+	scheduler.tick(world_time.minute, delta)
 	botanical.poll()
 	_update_flora_marker()
 	_distant_landscape.update_region(stream.field, stream.center, stream.anchor, stream.radius, stream.hydrology)
@@ -331,6 +345,7 @@ func _update_flora_marker() -> void:
 func _exit_tree() -> void:
 	if ecology != null:
 		ecology.flush()
+	stream.hydrology.flush()
 	_save_clock()
 	botanical.close()
 
@@ -356,16 +371,25 @@ func _open_clock(next: Settings) -> bool:
 	laboratory.time_lab.configure(world_time, ecology, _living_flora.visible_recruits)
 	_living_flora.tracked = Vector2.INF
 	_living_flora.select([])
+	scheduler.reset(world_time.minute)
 	_update_atmosphere()
 	return true
 
 
-func _ecology_step(delta: float) -> void:
+func _hydrology_step(minute: int, _delta: float, budget: int) -> void:
+	stream.hydrology.advance_logical(minute)
+	stream.hydrology.settle_regions(budget)
+
+
+func _ecology_step(_minute: int, _delta: float, budget: int) -> void:
 	if ecology == null:
 		return
-	ecology.move(global_flat())
+	ecology.move(global_flat(), stream.ecological_cell_available)
 	var rain: float = stream.hydrology.precipitation / maxf(0.35, stream.hydrology.evaporation)
-	ecology.update(world_time.day(), rain, stream.sample_ecology, stream.refresh_flora_water)
+	ecology.update(world_time.day(), rain, stream.sample_ecology, stream.refresh_flora_water, budget)
+
+
+func _project_ecology(_minute: int, delta: float, _budget: int) -> void:
 	_ecology_refresh -= delta
 	if _ecology_refresh <= 0.0:
 		_ecology_refresh = 0.50
@@ -379,17 +403,26 @@ func _ecology_step(delta: float) -> void:
 func _save_clock() -> void:
 	if world_store != null and not settings.world_id.is_empty() and stream.field != null:
 		var error: Error = world_store.save_runtime(settings.world_id, {"clock": world_time.snapshot(),
-				"position": global_flat(), "heading": explorer.rotation.y})
+				"position": global_flat(), "heading": explorer.rotation.y, "water": stream.hydrology.snapshot()})
 		if error != OK:
 			push_warning("Falha ao salvar o relógio do mundo: %s" % error_string(error))
 
 
 func _physics_process(delta: float) -> void:
+	var started: int = Time.get_ticks_usec()
 	world_time.tick(delta)
+	clock_usec = Time.get_ticks_usec() - started
+
+
+func _light_step(_minute: int, delta: float, _budget: int) -> void:
 	_sun_refresh -= delta
 	if _sun_refresh <= 0.0:
 		_sun_refresh = 0.20
 		_update_atmosphere()
+
+
+func _persist_step(_minute: int, delta: float, _budget: int) -> void:
+	ecology.save_one()
 	_save_clock_in -= delta
 	if _save_clock_in <= 0.0:
 		_save_clock_in = 30.0
@@ -417,7 +450,7 @@ func apply_art(look: Art) -> void:
 	stream.art = look
 	_update_atmosphere()
 	if repaint:
-		stream.configure(settings)
+		stream.configure(settings, true)
 		ecology.changed = true
 		explorer.set_physics_process(false)
 		waiting = true

@@ -24,6 +24,7 @@ var last_usec: int
 var last_update_day: int
 var changed: bool
 var unloaded: int
+var saves: int
 var storage: String
 var _window: Array[Vector2i] = []
 var _distant: Array[Vector2i] = []
@@ -33,6 +34,7 @@ var _dirty: Dictionary[Vector2i, bool] = {}
 var _pending_seed: Dictionary[Vector2i, Dictionary] = {}
 var _save_at: int
 var _cursor: int
+var _extent: int
 
 
 func _init(world_seed: int, folder: String = "") -> void:
@@ -43,12 +45,13 @@ func _init(world_seed: int, folder: String = "") -> void:
 		DirAccess.make_dir_recursive_absolute(storage)
 
 
-func move(point: Vector2) -> void:
+func move(point: Vector2, available: Callable = Callable()) -> void:
 	var next := Vector2i((point / Soil.CELL_METERS).floor())
 	var extent: int = mini(MAX_RADIUS, maxi(radius, NEAR_RADIUS))
-	if next == center and _window.size() == (extent * 2 + 1) ** 2:
+	if next == center and _extent == extent:
 		return
 	center = next
+	_extent = extent
 	_window.clear()
 	_wanted.clear()
 	for width: int in range(extent + 1):
@@ -56,6 +59,8 @@ func move(point: Vector2) -> void:
 			for x: int in range(-width, width + 1):
 				if maxi(absi(x), absi(z)) == width:
 					var key := center + Vector2i(x, z)
+					if available.is_valid() and not available.call(key):
+						continue
 					_window.append(key)
 					_wanted[key] = true
 	_cursor = 0
@@ -68,12 +73,13 @@ func move(point: Vector2) -> void:
 	changed = true
 
 
-func update(target_day: int, rain: float, soil_at: Callable, refresh_water: Callable = Callable()) -> void:
+func update(target_day: int, rain: float, soil_at: Callable, refresh_water: Callable = Callable(),
+		budget_usec: int = BUDGET_USEC) -> void:
 	if _window.is_empty():
 		return
 	var started: int = Time.get_ticks_usec()
 	var count: int = 0
-	while count < mini(8, _window.size()) and Time.get_ticks_usec() - started < BUDGET_USEC:
+	while count < mini(8, _window.size()) and Time.get_ticks_usec() - started < budget_usec:
 		var key: Vector2i = _window[_cursor]
 		_cursor = (_cursor + 1) % _window.size()
 		count += 1
@@ -88,16 +94,29 @@ func update(target_day: int, rain: float, soil_at: Callable, refresh_water: Call
 				_founder_seed_bank(key)
 			changed = true
 		_step_cell(key, target_day, rain, 1 if _distance(key) <= NEAR_RADIUS else 7, refresh_water)
-	if not _distant.is_empty() and Time.get_ticks_usec() - started < BUDGET_USEC:
+	if not _distant.is_empty() and Time.get_ticks_usec() - started < budget_usec:
 		var key: Vector2i = _distant[_distant_cursor]
 		_distant_cursor = (_distant_cursor + 1) % _distant.size()
 		if population.cells.has(key):
 			_step_cell(key, target_day, rain, 30, Callable())
 	last_usec = Time.get_ticks_usec() - started
-	if not _dirty.is_empty() and not storage.is_empty() and Time.get_ticks_msec() >= _save_at and last_usec < BUDGET_USEC:
+
+
+func save_one() -> void:
+	if not _dirty.is_empty() and not storage.is_empty() and Time.get_ticks_msec() >= _save_at:
 		_save_at = Time.get_ticks_msec() + 250
 		_save_cell(_dirty.keys()[0])
-		last_usec = Time.get_ticks_usec() - started
+
+
+func backlog(target_day: int) -> Vector2i:
+	var result := Vector2i.ZERO
+	for key: Vector2i in _window:
+		var cell: Population.Cell = population.cells.get(key)
+		var lag: int = target_day if cell == null else target_day - cell.last_day
+		var stride: int = 1 if _distance(key) <= NEAR_RADIUS else 7
+		result.x += int(cell == null or lag >= stride)
+		result.y = maxi(result.y, lag)
+	return result
 
 
 func _founder_seed_bank(key: Vector2i) -> void:
@@ -243,6 +262,7 @@ func _save_cell(key: Vector2i) -> bool:
 				"representative": [cell.representative_species, cell.representative_birth]}
 		if State.save(_cell_path(key), record) != OK:
 			return false
+		saves += 1
 	_dirty.erase(key)
 	return true
 

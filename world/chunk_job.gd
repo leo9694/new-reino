@@ -38,6 +38,7 @@ var _origin: Vector2
 var _amplitude: float
 var _cursor: int
 var _art: Art
+var _coastal: bool
 
 
 func _init(field: Field, key: Vector2i, topology: PackedInt32Array, amplitude: float, flora: Scatter = null, art: Art = null, water: Riverbed = null) -> void:
@@ -47,6 +48,7 @@ func _init(field: Field, key: Vector2i, topology: PackedInt32Array, amplitude: f
 	_art = art
 	_amplitude = amplitude
 	_origin = Vector2(key) * SIZE
+	_coastal = (_origin / field.geography.half_extent).length() > Field.Geography.INLAND
 	riverbed = water
 	var carve: Callable = riverbed.carve if riverbed != null else Callable()
 	grid = Grid.new(field, _origin, CELLS, STEP, topology, true, carve)
@@ -121,7 +123,9 @@ func _project_contacts(deadline: int) -> bool:
 
 
 func _distribute(deadline: int) -> bool:
-	var moisture: Callable = _water_at if water_volume != null else Callable()
+	if _field.geography.oceanward(_origin + Vector2.ONE * SIZE * 0.5):
+		return true
+	var moisture: Callable = _water_at if water_volume != null or _coastal else Callable()
 	while _band < 3 and Time.get_ticks_usec() < deadline:
 		var width: int = SIZE >> (3 - _band)
 		@warning_ignore("integer_division")
@@ -153,6 +157,10 @@ func _vertex_surface(index: int) -> Vector2:
 
 
 func _water_at(point: Vector2) -> float:
+	if _coastal and surface_at(point).x < Field.Geography.SEA_LEVEL:
+		return -1.0
+	if water_volume == null:
+		return 0.0
 	if water_volume.flooded_at(point):
 		return -1.0
 	var nearest: Vector2i = Vector2i((point / STEP).round()).clamp(Vector2i.ZERO, Vector2i(CELLS, CELLS))

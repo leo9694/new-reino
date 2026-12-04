@@ -55,8 +55,9 @@ var _topology: PackedInt32Array
 var _material: StandardMaterial3D
 var _water_material: ShaderMaterial
 var _water_look := Vector3(-1.0, -1.0, -1.0)
-var _lake_clock: float = -1.0
+var _lake_clock: int = -1
 var _water_flags := Vector3i(-1, -1, -1)
+var external_hydro_clock: bool
 var _job: Job
 var _job_key: Vector2i
 var _amplitude: float
@@ -81,7 +82,7 @@ func _ready() -> void:
 	_line_material.albedo_color = Color("#fff290")
 
 
-func configure(settings: Settings) -> void:
+func configure(settings: Settings, retain_hydrology: bool = false) -> void:
 	flora_preview_day = -1
 	_experiment_flora.clear()
 	_world_flora.clear()
@@ -94,7 +95,8 @@ func configure(settings: Settings) -> void:
 	queue.clear()
 	_job = null
 	field = Field.new(settings)
-	hydrology.configure(settings)
+	if not retain_hydrology:
+		hydrology.configure(settings)
 	_nature.configure_art(art)
 	_flora = Scatter.new(settings.world_seed, settings.tree_scale_variation, settings.plant_clustering)
 	_amplitude = settings.amplitude
@@ -136,7 +138,10 @@ func _exit_tree() -> void:
 
 
 func stream(local: Vector3, direction: Vector3, delta: float = 0.0) -> void:
-	hydrology.update(delta)
+	if external_hydro_clock:
+		hydrology.poll()
+	else:
+		hydrology.update(delta)
 	_sync_water_material()
 	painter.poll_materials()
 	var frame_start: int = Time.get_ticks_usec()
@@ -234,6 +239,10 @@ func camera_water_depth(position: Vector3) -> float:
 	if not hydrology.visible:
 		return 0.0
 	var chunk: Chunk = chunks.get(logical_key(position))
+	if position.y < Field.Geography.SEA_LEVEL and chunk != null:
+		var flat := Vector2(position.x - chunk.position.x, position.z - chunk.position.z)
+		if chunk.surface_height(flat) < Field.Geography.SEA_LEVEL:
+			return Field.Geography.SEA_LEVEL - position.y
 	if chunk == null or chunk.water_volume == null:
 		return 0.0
 	var local: Vector3 = position - chunk.position
@@ -252,8 +261,8 @@ func shade_water(daylight: float) -> void:
 
 
 func _sync_water_material() -> void:
-	if _lake_clock != hydrology.simulated_s:
-		_lake_clock = hydrology.simulated_s
+	if _lake_clock != hydrology.lake_epoch:
+		_lake_clock = hydrology.lake_epoch
 		for chunk: Chunk in chunks.values():
 			chunk.update_lakes()
 	var weather := Vector3(snappedf(hydrology.runoff, 0.001), hydrology.evaporation, hydrology.groundwater)
@@ -338,7 +347,10 @@ func _queue_flora_view() -> void:
 
 
 func sample_ecology(key: Vector2i) -> FloraSoil:
-	var chunk_key := Vector2i((FloraSoil.center(key) / Job.SIZE).floor())
+	var point: Vector2 = FloraSoil.center(key)
+	if field.geography.oceanward(point):
+		return null
+	var chunk_key := Vector2i((point / Job.SIZE).floor())
 	var chunk: Chunk = chunks.get(chunk_key)
 	if chunk == null:
 		if distance(chunk_key, center) <= radius:
@@ -350,6 +362,10 @@ func sample_ecology(key: Vector2i) -> FloraSoil:
 	return soil
 
 
+func ecological_cell_available(key: Vector2i) -> bool:
+	return not field.geography.oceanward(FloraSoil.center(key))
+
+
 func refresh_flora_water(key: Vector2i, soil: FloraSoil) -> void:
 	var center_point: Vector2 = FloraSoil.center(key)
 	var chunk_key := Vector2i((center_point / Job.SIZE).floor())
@@ -357,7 +373,7 @@ func refresh_flora_water(key: Vector2i, soil: FloraSoil) -> void:
 	if chunk == null or chunk.water_volume == null:
 		return
 	var point: Vector2 = center_point - Vector2(chunk_key) * Job.SIZE
-	soil.depth_m = maxf(0.0, chunk.water_volume.depth_at(Vector3(point.x, soil.altitude, point.y),
+	soil.depth_m = maxf(Field.Geography.SEA_LEVEL - soil.altitude, chunk.water_volume.depth_at(Vector3(point.x, soil.altitude, point.y),
 			hydrology.runoff, hydrology.groundwater, hydrology.evaporation))
 	soil.inundated = soil.depth_m > 0.035
 
@@ -369,6 +385,8 @@ func recruit_height(point: Vector2) -> float:
 		return NAN
 	var local: Vector2 = point - Vector2(key) * Job.SIZE
 	var height: float = chunk.surface_height(local)
+	if height < Field.Geography.SEA_LEVEL:
+		return NAN
 	var slope: float = maxf(absf(chunk.surface_height(local + Vector2.RIGHT) - height),
 			absf(chunk.surface_height(local + Vector2.DOWN) - height))
 	if slope > 0.45 or field.trail(point.x, point.y, slope * 0.50, field.climate.desert_weight(point.x, point.y)) > 0.47:

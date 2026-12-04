@@ -568,10 +568,10 @@ func _measure_water(forest: Vector2i) -> bool:
 			if distance < fall_distance:
 				fall_distance = distance
 				fall = reach
-	var clock: float = _demo.stream.hydrology.clock_scale
-	_demo.stream.hydrology.clock_scale = 2400.0
+	var clock: float = _demo.world_time.speed
+	_demo.world_time.speed = 60.0
 	await create_timer(0.52).timeout
-	_demo.stream.hydrology.clock_scale = clock
+	_demo.world_time.speed = clock
 	print("hidrologia grade=%d² geração_ms=%.2f trechos=%d nascentes=%d lagos=%d quedas=%d cache=%d sim_us=%.2f" % [
 			region.side, region.generation_ms, region.reaches.size(), region.springs.size(), region.lakes.size(), falls,
 			_demo.stream.hydrology.cache.count(), _demo.stream.hydrology.last_sim_usec])
