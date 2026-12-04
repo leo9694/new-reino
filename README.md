@@ -17,6 +17,8 @@ Abra **Iniciar.cmd** com dois cliques. Em outro computador, execute `tools\Prepa
 | M | Abrir ou fechar o mapa mundial. Clique para teleportar e use a roda para ampliar |
 | Espaço e Ctrl em voo | Subir e descer |
 
+O minimapa no canto superior direito mostra 1 × 1 km ao seu redor, com o norte fixo, relevo sombreado e uma seta que indica sua direção. O horário do mundo aparece logo abaixo.
+
 No laboratório, **Mundo** altera seed e geração, **Gráficos** troca perfis e detalhes, **Dados** exibe métricas e localiza biomas, e **Mapa** amostra as máscaras ambientais. Em **Vegetação**, controle densidades, LOD e composição. Em **Arte**, ajuste paleta, luz e profundidade atmosférica. Em **Sombras**, controle a projeção solar, o contato e a comparação entre os modos. Em **Pintura**, alterne entre Painterly e Original na mesma câmera e ajuste as cores da luz e da sombra. Para testar os dois biomas na mesma seed, abra **F1 → Dados** e escolha **Floresta**, **Deserto** ou **Transição**. Ao regenerar, o explorador retorna a um ponto de floresta determinado pela seed.
 
 Os quatro perfis usam densidade integral e raio de três chunks. **Ultra Leve** usa 540p, malhas simplificadas mais cedo e sombras de contato. **Leve** usa 720p e sombras solares de curto alcance. **Equilibrado** usa 900p e amplia as sombras e o detalhe. **Alto** usa 1080p, mantém as malhas detalhadas por mais distância e oferece sombras de maior resolução. A resolução e as densidades podem ser ajustadas separadamente pelo laboratório.

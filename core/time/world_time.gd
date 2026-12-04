@@ -48,10 +48,15 @@ func hour() -> float:
 
 
 @warning_ignore("integer_division")
+func time_label() -> String:
+	return "%02d:%02d" % [posmod(minute, MINUTES_PER_DAY) / 60, minute % 60]
+
+
+@warning_ignore("integer_division")
 func label() -> String:
 	var month: int = day() / days_per_month
-	return "%02d/%02d/%04d · %02d:%02d" % [day() % days_per_month + 1, month % months_per_year + 1,
-			month / months_per_year + 1, posmod(minute, MINUTES_PER_DAY) / 60, minute % 60]
+	return "%02d/%02d/%04d · %s" % [day() % days_per_month + 1, month % months_per_year + 1,
+			month / months_per_year + 1, time_label()]
 
 
 func snapshot() -> Dictionary:

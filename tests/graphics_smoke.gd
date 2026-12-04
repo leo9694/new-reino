@@ -370,9 +370,23 @@ func _run() -> void:
 	await create_timer(0.32).timeout
 	_demo.world_time.speed = 1.0
 	check(_demo.world_time.minute > visible_minute, "o relógio avança com o laboratório aberto")
+	await _check_minimap()
 	await _check_travel_map()
 	print("Teste gráfico: %d falhas." % _failures)
 	quit(1 if _failures > 0 else 0)
+
+
+func _check_minimap() -> void:
+	var minimap: Demo.MiniMap = _demo._minimap
+	var deadline: int = Time.get_ticks_msec() + 9000
+	while minimap._tiles.size() < minimap._wanted.size() and Time.get_ticks_msec() < deadline:
+		await process_frame
+	check(minimap.visible and not minimap._wanted.is_empty() and minimap._tiles.size() >= minimap._wanted.size(),
+			"minimapa carrega o relevo da vizinhança sob demanda")
+	check(minimap._player.is_equal_approx(_demo.global_flat()) and Demo.MiniMap.SPAN == 1000.0,
+			"minimapa de 1 km acompanha a posição global")
+	check(minimap._clock == _demo.world_time and minimap._clock.time_label().length() == 5,
+			"horário do minimapa usa o relógio global")
 
 
 func _check_travel_map() -> void:
@@ -381,7 +395,8 @@ func _check_travel_map() -> void:
 	key.pressed = true
 	root.push_input(key, true)
 	var overlay: Demo.TravelMap = _demo._travel_map
-	check(overlay.visible and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "M abre o mapa com o cursor livre")
+	check(overlay.visible and not _demo._minimap.visible and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE,
+			"M abre o mapa com o cursor livre e oculta o minimapa")
 	var deadline: int = Time.get_ticks_msec() + 7000
 	while overlay._map.texture == null and Time.get_ticks_msec() < deadline:
 		await process_frame
@@ -390,7 +405,7 @@ func _check_travel_map() -> void:
 		return
 	check(overlay._map.player.is_equal_approx(_demo.global_flat()), "mapa rápido marca a posição global")
 	root.push_input(key, true)
-	check(not overlay.visible, "M fecha o mapa rápido")
+	check(not overlay.visible and _demo._minimap.visible, "M fecha o mapa rápido e restaura o minimapa")
 	root.push_input(key, true)
 	check(overlay._map.texture != null, "reabrir reaproveita o mapa")
 	var destination := Vector2(4200.0, -3100.0)
@@ -401,6 +416,9 @@ func _check_travel_map() -> void:
 	root.push_input(click, true)
 	check(not overlay.visible and _demo.global_flat().distance_to(destination) < 1.0,
 			"clicar no mapa teleporta para a coordenada selecionada")
+	await process_frame
+	await process_frame
+	check(_demo._minimap._player.distance_to(destination) < 1.0, "minimapa muda de região após teleporte")
 
 
 func _capture_botanical_families(gallery: Control, book: FloraBook) -> void:

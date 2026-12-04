@@ -27,6 +27,7 @@ const Scheduler = preload("res://core/time/simulation_scheduler.gd")
 const FrameHistory = preload("res://core/time/frame_history.gd")
 const FieldGeography = preload("res://procedural/terrain/world_geography.gd")
 const TravelMap = preload("res://debug/travel_map.gd")
+const MiniMap = preload("res://debug/exploration_minimap.gd")
 
 const REBASE_METERS: float = 1024.0
 const FLIGHT_CEILING: float = 1500.0
@@ -49,6 +50,7 @@ var _sun_refresh: float
 var _save_clock_in: float = 30.0
 var laboratory: Laboratory
 var _travel_map := TravelMap.new()
+var _minimap := MiniMap.new()
 var _map_mouse_mode: Input.MouseMode
 var waiting: bool = true
 var _distant_landscape := DistantLandscape.new()
@@ -92,6 +94,7 @@ func _ready() -> void:
 	geography.travel_requested.connect(locate_geography)
 	laboratory.geography_lab = geography
 	add_child(laboratory)
+	laboratory.add_child(_minimap)
 	laboratory.add_child(_travel_map)
 	_travel_map.travel_requested.connect(_travel_from_map)
 	stream.external_hydro_clock = true
@@ -168,6 +171,8 @@ func request_generation(next: Settings) -> void:
 		travel_to(stream.field.climate.locate(Climate.Region.FOREST, Vector2i.ZERO))
 		_face_landscape()
 	laboratory.world_changed(global_flat())
+	_minimap.configure(next, world_time)
+	_track_minimap()
 
 
 func load_world(id: String) -> void:
@@ -226,6 +231,8 @@ func _process(delta: float) -> void:
 	frame_history.record()
 	if _travel_map.visible:
 		_travel_map.track(global_flat())
+	elif DisplayServer.get_name() != "headless":
+		_track_minimap()
 	if explorer.flying:
 		explorer.position.y = clampf(explorer.position.y, -110.0, FLIGHT_CEILING)
 	var local: Vector3 = explorer.position
@@ -335,12 +342,14 @@ func _toggle_travel_map() -> void:
 	_map_mouse_mode = Input.MOUSE_MODE_CAPTURED if laboratory._panel.visible else Input.mouse_mode
 	laboratory.hide_panel()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_minimap.hide()
 	_travel_map.open_map(settings, global_flat())
 
 
 func _close_travel_map() -> void:
 	if _travel_map.visible:
 		_travel_map.hide()
+		_minimap.show()
 		Input.mouse_mode = _map_mouse_mode
 
 
@@ -352,6 +361,11 @@ func _travel_from_map(point: Vector2) -> void:
 
 func global_flat() -> Vector2:
 	return Vector2(stream.anchor) * Job.SIZE + Vector2(explorer.position.x, explorer.position.z)
+
+
+func _track_minimap() -> void:
+	var forward: Vector3 = -explorer.global_basis.z
+	_minimap.track(global_flat(), Vector2(forward.x, forward.z))
 
 
 func locate_region(region: Climate.Region) -> void:

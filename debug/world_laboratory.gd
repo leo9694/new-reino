@@ -517,8 +517,6 @@ func update_world(settings: Settings, absolute: Vector2, altitude: float, versio
 	var active: Array[Vector2i] = stream.active_keys()
 	update_metrics(settings.world_seed, version, stream.last_build_ms,
 			active.size() * Job.CELLS * Job.CELLS * 2, flying)
-	if time_lab.clock != null:
-		_hud.text += "\n%s" % time_lab.clock.label()
 	var climate := stream.field.climate.sample(absolute.x, absolute.y,
 			stream.field.height(absolute.x, absolute.y), 1.0)
 	_state.text = "Preparando região…" if _generating else "%s  •  %s" % [

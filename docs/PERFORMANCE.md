@@ -48,3 +48,7 @@ Os ensaios gráficos de comparação usam 720p, inclusive no perfil Equilibrado.
 
 
 A revisão de 01/12/2026 tem uma comparação própria, incluindo o custo por camada nos três perfis. [Benchmark da vegetação](VEGETACAO_DESEMPENHO.md)
+
+## Minimapa de exploração
+
+Medição de 04/12/2026 com Godot 4.7.2 Compatibility, Intel Core i5-1235U, Intel UHD 32.0.101.7088, Windows 11 e 16 GB de RAM. Roteiro `Medir.ps1 -Perfil Leve -Ceu`, 1280 × 720, seed 28491, raio três e sombras ativas. A travessia de 128 m registrou 118,15 FPS médios, p95 de 9,39 ms e p99 de 13,94 ms, com colisão disponível nas 76 amostras e pico de 451,9 MiB de RAM. Foram publicados 98 chunks, com média de 63,37 ms de geração e publicação. O minimapa amostra o relevo a cada 4 m em segundo plano e guarda até 36 blocos de textura. A medição descreve o jogo com o minimapa visível.
