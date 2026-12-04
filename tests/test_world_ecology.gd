@@ -61,6 +61,14 @@ func _initialize() -> void:
 	if not caught_up:
 		printerr("Recuperação temporal parou no dia %d." % cell.last_day)
 	good = good and caught_up
+	var projection: Dictionary = ecology.visual_state()
+	ecology.changed = true
+	ecology.begin_visual_projection()
+	var waited: bool = not ecology.advance_visual_projection(0)
+	for slice: int in range(256):
+		if ecology.advance_visual_projection(100):
+			break
+	good = good and waited and not ecology.projection_active and ecology.projected_rows == projection
 	var stock: float = ecology.query_resource(first, Ecology.Resources.Kind.ORGANIC)
 	var consumed: float = ecology.consume_resource(first, Ecology.Resources.Kind.ORGANIC, stock + 1.0)
 	good = good and is_equal_approx(consumed, stock) and ecology.query_resource(first, Ecology.Resources.Kind.ORGANIC) == 0.0

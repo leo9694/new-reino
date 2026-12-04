@@ -469,6 +469,12 @@ func _check_soil_laboratories() -> void:
 	food._advance_experiment()
 	check(food._plot != null and food._plot.day == cell.last_day + 7
 			and snapshot == Demo.Ecology.State.cell_row(key, cell), "ensaios de recursos isolados da sessão")
+	var integration: Demo.Laboratory.EcologyLab = _demo.laboratory.ecology_lab
+	integration.player = lab.player
+	integration._next_sample = 0
+	integration._process(0.0)
+	check("Histórico observado" in integration._history.text and "biomassa" in integration._details.text
+			and snapshot == Demo.Ecology.State.cell_row(key, cell), "painel integrado lê a célula sem alterá-la")
 
 
 func _check_climate_destinations(lab: Demo.ClimateLab) -> void:

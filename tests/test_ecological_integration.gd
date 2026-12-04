@@ -20,6 +20,7 @@ func _initialize() -> void:
 				break
 		_seed_transit(seed_value, plant)
 		_harvest_tiny_pool(seed_value, catalog, plant)
+		_depth_limit(seed_value, plant)
 		_connected_basins(seed_value, catalog, plant)
 	print("Ecologia integrada: %d seeds, %d falhas." % [Seeds.size(), _failures])
 	quit(int(_failures > 0))
@@ -60,6 +61,17 @@ func _harvest_tiny_pool(seed_value: int, catalog: Population.Catalog, plant: Pop
 	var first: float = Ecology.Resources.harvest(cell, plot, Ecology.Resources.Kind.ORGANIC, 1.0)
 	var second: float = Ecology.Resources.harvest(cell, plot, Ecology.Resources.Kind.ORGANIC, 1.0)
 	_check(absf(first - 0.000002) < 0.000000001 and second == 0.0, seed_value, "retiradas sucessivas de matéria orgânica")
+
+
+func _depth_limit(seed_value: int, plant: Population.Genome) -> void:
+	var soil: Soil = _soil(seed_value, CENTER, plant, 0.5)
+	var bucket: Soil.Bucket = soil.bucket
+	bucket.minerals = Vector3.ZERO
+	var reserve: Vector3 = bucket.deep_minerals
+	var shallow: float = bucket.uptake(10.0, 0.0)
+	var deep: float = bucket.uptake(10.0, 0.75)
+	_check(shallow == 0.0 and deep > 0.0 and bucket.deep_minerals.distance_to(
+			reserve - Soil.Bucket.NPK * deep) < 0.00001, seed_value, "profundidade limita acesso a NPK")
 
 
 func _connected_basins(seed_value: int, catalog: Population.Catalog, plant: Population.Genome) -> void:
