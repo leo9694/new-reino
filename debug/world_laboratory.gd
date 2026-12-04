@@ -1,6 +1,7 @@
 extends "res://debug/laboratory.gd"
 
 const PerformanceLab = preload("res://debug/performance_laboratory.gd")
+const GeographyLab = preload("res://debug/geography_laboratory.gd")
 
 signal graphics_requested
 signal painter_requested
@@ -73,12 +74,16 @@ var _flora_lab: FloraLaboratory
 var _flora_tab: int
 var time_lab: WorldTimeLaboratory
 var performance_lab: PerformanceLab
+var geography_lab: GeographyLab
+var _width_km: OptionButton
+var _length_km: OptionButton
 
 
 func _ready() -> void:
 	super()
 	_options = stream.options
 	_panel.custom_minimum_size.x = 432.0
+	_panel.position.y = 92.0
 	var base: VBoxContainer = _body
 	_shortcut_help = "F1 Laboratório   F2 Câmera livre   F3 Materiais   Esc Libera mouse"
 	var tabs := TabContainer.new()
@@ -90,7 +95,7 @@ func _ready() -> void:
 	var materials_button := Button.new()
 	materials_button.text = "Materiais (F3)"
 	materials_button.pressed.connect(open_materials)
-	var shortcuts := HBoxContainer.new()
+	var shortcuts := HFlowContainer.new()
 	layout.add_child(shortcuts)
 	shortcuts.add_child(materials_button)
 	var water_button := Button.new()
@@ -129,7 +134,18 @@ func _ready() -> void:
 	_flora_lab.botanical = botanical
 	_flora_lab.travel_requested.connect(flora_travel_requested.emit)
 	_tab(tabs, "Flora").add_child(_flora_lab)
+	var geography_tab: int = tabs.get_tab_count()
+	var geography_button := Button.new()
+	geography_button.text = "Geografia"
+	geography_button.pressed.connect(func() -> void: tabs.current_tab = geography_tab)
+	shortcuts.add_child(geography_button)
+	_tab(tabs, "Geografia").add_child(geography_lab)
 	performance_lab.graphics_requested.connect(func() -> void: tabs.current_tab = 1)
+	var performance_tab: int = tabs.get_tab_count()
+	var performance_button := Button.new()
+	performance_button.text = "Desempenho"
+	performance_button.pressed.connect(func() -> void: tabs.current_tab = performance_tab)
+	shortcuts.add_child(performance_button)
 	_tab(tabs, "Desempenho").add_child(performance_lab)
 	time_lab = WorldTimeLaboratory.new()
 	_tab(tabs, "Tempo").add_child(time_lab)
@@ -138,6 +154,13 @@ func _ready() -> void:
 		if index == 3:
 			_refresh_map())
 	_sync_graphics()
+	get_viewport().size_changed.connect(_resize_tabs)
+	_resize_tabs()
+
+
+func _resize_tabs() -> void:
+	_tabs.custom_minimum_size.y = clampf(get_viewport().get_visible_rect().size.y - 182.0, 280.0, 457.0)
+	_panel.reset_size()
 
 
 func open_materials() -> void:
@@ -172,6 +195,11 @@ func _build_world(container: VBoxContainer, base: VBoxContainer) -> void:
 	_transition = _field("Largura da transição", 0.05, 0.40, 0.01)
 	for i: int in range(3):
 		base.move_child(base.get_child(start + i), 5 + i)
+	var dimensions: Array[String] = []
+	for size: int in Settings.WORLD_SIZES_KM:
+		dimensions.append("%d km" % size)
+	_width_km = _select("Largura do mundo", dimensions)
+	_length_km = _select("Comprimento do mundo", dimensions)
 
 
 func _build_graphics(content: VBoxContainer) -> void:
@@ -373,13 +401,14 @@ func sync_fields(settings: Settings) -> void:
 	super(settings)
 	_settings = settings
 	_flora_lab.world_seed = settings.world_seed
-	_flora_lab.world_signature = hash([settings.amplitude, settings.frequency, settings.octaves,
-			settings.geography_scale, settings.biome_scale, settings.transition_width])
+	_flora_lab.world_signature = hash(settings.ecology_key())
 	_geography.value = settings.geography_scale
 	_biomes.value = settings.biome_scale
 	_transition.value = settings.transition_width
 	_tree_scale.value = settings.tree_scale_variation
 	_clustering.value = settings.plant_clustering
+	_width_km.select(Settings.WORLD_SIZES_KM.find(settings.width_km))
+	_length_km.select(Settings.WORLD_SIZES_KM.find(settings.length_km))
 
 
 func _commit_editor_values() -> void:
@@ -395,6 +424,8 @@ func _settings_from_fields() -> Settings:
 	next.transition_width = _transition.value
 	next.tree_scale_variation = _tree_scale.value
 	next.plant_clustering = _clustering.value
+	next.width_km = Settings.WORLD_SIZES_KM[_width_km.selected]
+	next.length_km = Settings.WORLD_SIZES_KM[_length_km.selected]
 	return next
 
 
@@ -481,6 +512,7 @@ func update_world(settings: Settings, absolute: Vector2, altitude: float, versio
 	if Time.get_ticks_msec() < _next_update:
 		return
 	_player = absolute
+	geography_lab.player = absolute
 	_flora_lab.position_global = absolute
 	var active: Array[Vector2i] = stream.active_keys()
 	update_metrics(settings.world_seed, version, stream.last_build_ms,

@@ -30,6 +30,7 @@ var _materials: bool
 var _sky: bool
 var _biome_detail: bool
 var _hydrology: bool
+var _foundation: bool
 
 
 func _initialize() -> void:
@@ -50,6 +51,7 @@ func _run() -> void:
 	_sky = args.has("--sky")
 	_biome_detail = args.has("--biome-detail")
 	_hydrology = args.has("--hydrology")
+	_foundation = args.has("--foundation")
 	if _paint or _fields or _materials or _hydrology:
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	_shadows = args.has("--shadow-benchmark")
@@ -138,11 +140,78 @@ func _run() -> void:
 			return
 	if _materials and not await _compare_materials(keys[2], keys[0]):
 		return
-	if _sky and _capture and not await _capture_cloud_motion(keys[0]):
+	if _sky and _capture and not _foundation and not await _capture_cloud_motion(keys[0]):
 		return
 	if _hydrology and not await _measure_water(keys[0]):
 		return
+	if _foundation and not await _measure_foundation(keys[0]):
+		return
 	quit()
+
+
+func _measure_foundation(forest: Vector2i) -> bool:
+	_demo.travel_to(forest, Vector2(32, 32), 4.0)
+	if not await _settle():
+		return false
+	_orient(forest, 0)
+	_demo.world_time.advance(120 * 1440)
+	var center: Vector2i = _demo.ecology.center
+	var start: int = Time.get_ticks_msec()
+	var target: int = _demo.world_time.day()
+	var cell: Demo.Ecology.Population.Cell = _demo.ecology.population.cells.get(center)
+	await _measure("flora_avanco", 12.0)
+	var lag: Vector2i = _demo.ecology.backlog(target)
+	print("fundacao dia_alvo=%d dia_central=%d atraso_celulas=%d atraso_dias=%d plantas_visiveis=%d ambiente_pico_us=%d excessos=%d duracao_ms=%d" % [
+			target, cell.last_day if cell != null else -1, lag.x, lag.y, _demo._living_flora.visible_recruits().size(),
+			_demo.scheduler.peak_usec, _demo.scheduler.overruns, Time.get_ticks_msec() - start])
+	for job: Demo.Scheduler.Job in _demo.scheduler.jobs.values():
+		print("agenda %s chamadas=%d ultimo_us=%d pico_us=%d" % [job.id, job.runs, job.last_usec, job.peak_usec])
+	var geography: Field.Geography = _demo.stream.field.geography
+	var coast: Vector2 = _find_coast(geography)
+	_demo.locate_geography(coast)
+	if not await _settle():
+		return false
+	_demo.explorer.position.y += 8.0
+	_demo.explorer.rotation.y = PI * 0.33
+	_demo.explorer.camera.rotation.x = -0.25
+	if _capture and not await _snapshot("fundacao_litoral"):
+		return false
+	await _measure("litoral", 4.0)
+	var along: Vector2 = geography.clamp_point(coast + Vector2(0.0, 384.0))
+	await _measure("percurso_litoral", 32.0, coast, along)
+	print("percurso_litoral cache_hidrologia=%d cache_flora=%d tarefas=%d pendencias=%d" % [
+			_demo.stream.hydrology.cache.count(), _demo.ecology.population.cells.size(),
+			_demo.scheduler.jobs.size(), _demo.scheduler.pending])
+	var border: Vector2 = geography.clamp_point(Vector2(geography.half_extent.x + 10000.0, coast.y))
+	_demo.locate_geography(border)
+	if not await _settle():
+		return false
+	await _measure("fronteira", 4.0)
+	if _capture:
+		var lab: Demo.Laboratory = _demo.laboratory
+		lab._panel.show()
+		var geo: Control = lab.geography_lab.get_parent().get_parent().get_parent()
+		lab._tabs.current_tab = lab._tabs.get_tab_idx_from_control(geo)
+		var deadline: int = Time.get_ticks_msec() + 12000
+		while lab.geography_lab._atlas == null and Time.get_ticks_msec() < deadline:
+			await process_frame
+		if lab.geography_lab._atlas == null or not await _snapshot("fundacao_mapa"):
+			quit(2)
+			return false
+	return true
+
+
+func _find_coast(geography: Field.Geography) -> Vector2:
+	var along: float = geography.half_extent.y * 0.23
+	var inner: float = geography.half_extent.x * 0.16
+	var outer: float = geography.half_extent.x * 0.99
+	for step: int in range(16):
+		var x: float = (inner + outer) * 0.5
+		if _demo.stream.field.height(x, along) > Field.Geography.SEA_LEVEL:
+			inner = x
+		else:
+			outer = x
+	return Vector2(outer + 25.0, along)
 
 
 func _wait_for_materials() -> bool:
@@ -692,6 +761,8 @@ func _feature_view(aim: Vector2, eye: Vector2, height: float, caption: String) -
 
 
 func _capture_prefix() -> String:
+	if _foundation:
+		return "fundacao_"
 	if _hydrology:
 		return "lagos_planos_"
 	if _biome_detail:

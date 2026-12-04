@@ -335,7 +335,7 @@ func _run() -> void:
 					await RenderingServer.frame_post_draw
 					root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://docs/screenshots/flora_2_mundo.png"))
 	tabs.current_tab = 1
-	var profile: OptionButton = _demo.laboratory.find_children("*", "OptionButton", true, false).front()
+	var profile: OptionButton = _demo.laboratory._presets
 	profile.select(Options.Profile.ULTRA)
 	profile.item_selected.emit(Options.Profile.ULTRA)
 	await process_frame
@@ -345,7 +345,7 @@ func _run() -> void:
 	check(low_resolution != null and low_resolution.get_width() == 128, "Ultra Leve usa materiais de 128")
 	profile.select(Options.Profile.BALANCED)
 	profile.item_selected.emit(Options.Profile.BALANCED)
-	var resolution: OptionButton = _demo.laboratory.find_children("*", "OptionButton", true, false)[1]
+	var resolution: OptionButton = _demo.laboratory._resolution
 	resolution.select(3)
 	_press("Aplicar ajustes gráficos")
 	await RenderingServer.frame_post_draw
@@ -358,6 +358,18 @@ func _run() -> void:
 	time_lab._confirmation.confirmed.emit()
 	time_lab._confirmation.hide()
 	check(_demo.world_time.minute == previous_minute + 60, "avanço confirmado atualiza o mundo")
+	var geography = _demo.laboratory.geography_lab
+	_demo.laboratory._panel.show()
+	tabs.current_tab = tabs.get_tab_idx_from_control(geography.get_parent().get_parent().get_parent())
+	var limit: int = Time.get_ticks_msec() + 12000
+	while geography._atlas == null and Time.get_ticks_msec() < limit:
+		await process_frame
+	check(geography._atlas != null and geography._textures.size() == 8, "mapa mundial procedural publicado")
+	var visible_minute: int = _demo.world_time.minute
+	_demo.world_time.speed = 12.0
+	await create_timer(0.32).timeout
+	_demo.world_time.speed = 1.0
+	check(_demo.world_time.minute > visible_minute, "o relógio avança com o laboratório aberto")
 	print("Teste gráfico: %d falhas." % _failures)
 	quit(1 if _failures > 0 else 0)
 

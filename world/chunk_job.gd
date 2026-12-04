@@ -86,6 +86,9 @@ func advance(deadline: int) -> bool:
 		var paint: Color = Palette.painted_ground(env, grid.tint[_cursor], _amplitude, grid.normals[_cursor], _art, trail)
 		if water_mesh != null:
 			paint = Palette.wet_bank(paint, env, water_mesh.wet_ground[_cursor])
+		if _coastal:
+			var beach: float = 1.0 - smoothstep(0.2, 4.8, absf(vertex.y - Field.Geography.SEA_LEVEL))
+			paint = paint.lerp(Color("#bfa885"), beach * (1.0 - smoothstep(0.08, 0.26, env.slope)) * 0.78)
 		var rg: int = roundi(paint.r * 255.0) * 256 + roundi(paint.g * 255.0)
 		var bd: int = roundi(paint.b * 255.0) * 256 + roundi(env.desert * 255.0)
 		paint_uv[_cursor] = Vector2(float(rg), float(bd)) / 65535.0

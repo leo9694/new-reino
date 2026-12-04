@@ -10,6 +10,8 @@
 | `scenes/`, `controllers/` e `debug/` | Composição, movimento e inspeção |
 | `tests/` e `benchmarks/` | Testes headless e medição gráfica reproduzível |
 
+O mundo principal combina uma envoltória costeira contínua e o relevo regional existente. Os manifestos em `user://worlds` guardam a receita e as versões por WorldID. A origem visual pode mudar sem alterar a receita, os portais hidrográficos ou as chaves ecológicas. O relógio, as posições e as alterações de flora e água são salvos separadamente dos recursos procedurais. [Geografia e persistência](WORLD_FOUNDATION.md)
+
 ## Streaming e memória
 
 O mundo usa chaves `Vector2i` para chunks de 64 m. O gerenciador calcula a janela desejada por distância de Chebyshev. O raio de descarregamento tem um chunk a mais que o de geração. Chunks nessa faixa ficam ocultos e podem voltar ao campo de visão sem regeneração. A fila prioriza proximidade e direção. Uma tarefa perde prioridade quando sai da janela ou quando um chunk vizinho muito mais urgente surge na fila.
@@ -32,7 +34,7 @@ A cena finita de referência continua disponível em `scenes/terrain_demo.tscn`.
 
 `procedural/flora/` reúne catálogo, genoma, recursos do solo, adequação de habitat e simulação. O catálogo é derivado da seed uma vez por experimento. As células de 32 m usam o clima e os dados de rio e lago do motor existente. Idade e reprodução são atualizadas em dias lógicos. A dispersão acumula as chegadas e aplica os depósitos depois que todas as populações foram atualizadas.
 
-A aba **Flora** amostra nove células ao redor do jogador e cria um experimento descartável. O controlador desse experimento fica na interface. A simulação de base não depende da árvore de cena, de MultiMesh ou do perfil gráfico. O estado da ecologia ainda não é publicado pelo streaming do mundo. [Algoritmos e resultados](FLORA.md)
+A aba **Flora** amostra nove células ao redor do jogador e cria um experimento separado. O relógio global também alimenta a flora viva, que publica cobertura nos MultiMeshes e até nove representantes botânicos próximos. O perfil gráfico controla a projeção. A agenda ambiental controla os lotes de água, ecologia, projeção, luz e gravação. [Algoritmos e resultados](FLORA.md)
 
 ### Flora 2.0
 

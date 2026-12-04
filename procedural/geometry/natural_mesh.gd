@@ -12,6 +12,13 @@ var material_phase: float
 
 
 func surface(material: Material, art: Art, reuse_vertices: bool = false) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface_data(art, reuse_vertices))
+	mesh.surface_set_material(0, material)
+	return mesh
+
+
+func surface_data(art: Art, reuse_vertices: bool = false) -> Array:
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _vertices
@@ -22,10 +29,7 @@ func surface(material: Material, art: Art, reuse_vertices: bool = false) -> Arra
 	arrays[Mesh.ARRAY_TEX_UV] = _material_coordinates
 	if reuse_vertices:
 		_index_surface(arrays)
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	mesh.surface_set_material(0, material)
-	return mesh
+	return arrays
 
 
 func _index_surface(arrays: Array) -> void:

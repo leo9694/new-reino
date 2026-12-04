@@ -2,6 +2,8 @@
 
 ## Flora contínua no mundo
 
+O mundo finito preserva as 200 espécies e identifica a flora salva por WorldID. Novos representantes exigem um evento de germinação da própria espécie. A idade do representante começa nesse dia. As cópias salvas antes desse campo continuam legíveis e voltam a registrar novas germinações ao avançar. [Fundação ambiental](WORLD_FOUNDATION.md)
+
 O relógio global avança com a física e funciona com o laboratório fechado. Um dia dura 30 minutos reais em velocidade normal. Em **F1 → Tempo**, é possível pausar, ajustar o calendário e a velocidade, avançar horas ou dias com confirmação e acompanhar a ecologia da célula atual. O HUD mostra a data e a hora. Uma única luz solar comanda a cor do céu, das nuvens, da água, do horizonte e da luz ambiente. O relógio é salvo por seed e geografia. O tempo entre sessões fica congelado.
 
 Ao caminhar, o mundo simula nove células próximas com passos diários e até 40 intermediárias com passos semanais. Cada célula mede 32 m de lado. O raio padrão cobre 224 × 224 m. Células já visitadas logo além dele usam passos mensais enquanto estiverem em cache. O cache comporta até 81 células. As demais guardam em disco populações, estágios, água no solo, biomassa, banco de sementes, eventos e dia processado. Ao retornar, a fila recupera o atraso com passos de até 30 dias e, para atrasos superiores a dois anos, de até 90 dias. O trabalho é repartido em fatias com orçamento de 1 ms para iniciar novas operações.

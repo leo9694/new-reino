@@ -1,6 +1,6 @@
 # Procedural World Engine
 
-Explore um mundo procedural contínuo de fantasia natural com floresta baixa, deserto, transições climáticas, vegetação e rochas geradas em tempo real. Projeto para Godot 4.7.2 Standard, renderizador Compatibility e execução offline.
+Explore um mundo procedural de fantasia natural com floresta baixa, deserto e litoral. A cena principal tem 64 × 64 km por padrão e gera terreno, água e flora durante a exploração. Projeto para Godot 4.7.2 Standard, renderizador Compatibility e execução offline.
 
 ## Jogar no Windows
 
@@ -23,6 +23,8 @@ Os quatro perfis usam densidade integral e raio de três chunks. **Ultra Leve** 
 ## Desenvolvimento
 
 **F1 → Tempo** controla e inspeciona o relógio do mundo, a simulação contínua da flora e as plantas próximas. **F1 → Flora** mantém o catálogo e os experimentos independentes. [Como funciona a flora contínua](docs/FLORA.md#flora-contínua-no-mundo)
+
+**F1 → Mundo** permite trocar seed e dimensões. **F1 → Geografia** abre seus saves e o atlas. **F1 → Desempenho** mostra os custos da fila ambiental e permite exportar uma medição. [Mundos finitos, saves e agenda](docs/WORLD_FOUNDATION.md)
 
 | Comando PowerShell | Uso |
 | --- | --- |
@@ -49,6 +51,7 @@ Os quatro perfis usam densidade integral e raio de três chunks. **Ultra Leve** 
 | `.\Medir.ps1 -Perfil Leve -Ceu -Capturar` | Medir o mundo e registrar as nuvens em movimento |
 | `.\Medir.ps1 -Perfil Leve -Biomas -Capturar` | Medir o mundo e capturar a flora e os solos dos dois biomas |
 | `.\Medir.ps1 -Perfil Leve -Hidrologia -Capturar` | Medir rios, lagos, cachoeiras e o custo da água |
+| `.\Medir.ps1 -Perfil Leve -Fundacao -Capturar` | Medir flora acelerada, litoral, fronteira e capturar o atlas |
 | `.\Medir.ps1 -Referencia` | Repetir o benchmark da cena finita |
 
 O modo rápido mantém as verificações com cinco seeds, costuras, vegetação, colisão e recriação de chunks. A suíte completa acrescenta 20 mudanças de centro para verificar retenção e memória. As duas usam passos simulados fixos no modo headless e mostram a duração real de cada teste. A opção `-Grafico` acrescenta o teste em janela no relógio real e pode ser combinada com qualquer modo.

@@ -182,3 +182,7 @@ A exclusão vale para toda a vegetação terrestre, incluindo os tufos de grama 
 A auditoria verifica as instâncias do gerador de chunks contra a malha da água. Ela encontrou 154 plantas em posições inundadas na revisão `db930f0`. Após a correção, a amostra inclui 4.623 plantas em terra e 27 rochas na água, com zero plantas em áreas inundadas. A auditoria levou 9,10 s e a suíte completa `./Testar.ps1 -Grafico` passou em 83,32 s.
 
 Medição em 01/12/2026 com `./Medir.ps1 -Perfil Leve -Hidrologia`, Godot 4.7.2 Compatibility, Intel UHD OpenGL 3.3, 1280 × 720, raio dois, sombras ativas e seed 28491. Havia outra janela do jogo aberta. A travessia de 128 m registrou 117,28 FPS médios, p95 de 9,22 ms e p99 de 15,48 ms, com colisão nas 76 amostras. Na revisão `db930f0`, a travessia do mesmo roteiro registrou 117,15 FPS e p99 de 16,25 ms. O tempo médio de geração por chunk no roteiro passou de 146,32 para 148,84 ms. O pico de RAM residente foi de 375,6 MiB, ante 376,4 MiB. A vista de rio registrou 119,98 FPS e a de lago 119,44 FPS.
+
+## Integração geográfica
+
+Na cena principal, a hidrologia avança pelo **F1 → Tempo** em intervalos de 15 minutos lógicos. A precipitação e a evaporação continuam ajustáveis na aba **Hidrologia**. Os volumes lacustres são gravados por região e por WorldID. Ao revisitar uma região, o atraso hídrico usa a vazão, a evaporação e a infiltração atuais. Os portais regionais precedem a geração dos chunks. O litoral escoa para o nível do mar, com um oceano simplificado. [Validação e limites](WORLD_FOUNDATION.md)

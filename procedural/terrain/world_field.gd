@@ -70,7 +70,12 @@ func _local_height(x: float, z: float) -> float:
 	var desert: float = crest * 0.43 + regions * 0.15 + lerpf(escarpment, mesa, 0.67) * (0.10 + mountain * 0.29)
 	desert -= gully * (0.075 + mountain * 0.32)
 	desert += grain * 0.29
-	return _height_scale * (base + lerpf(meadow, desert, climate.desert_weight(x, z)))
+	var terrain_height: float = _height_scale * (base + lerpf(meadow, desert, climate.desert_weight(x, z)))
+	var shore_guard: float = Geography.SEA_LEVEL + 6.0
+	if terrain_height < shore_guard:
+		# Only the continental mask opens the ocean. Deep inland valleys remain above it.
+		return shore_guard - 5.0 * (1.0 - exp((terrain_height - shore_guard) / 5.0))
+	return terrain_height
 
 
 func trail(x: float, z: float, slope: float, desert: float) -> float:

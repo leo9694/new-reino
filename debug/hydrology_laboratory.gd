@@ -163,6 +163,16 @@ func _edit_weather(value: float, label: String) -> void:
 		"Evaporação": hydrology.evaporation = value
 
 
+func sync_weather() -> void:
+	for row: Node in get_children():
+		var rain: SpinBox = row.get_node_or_null("Precipitação")
+		var loss: SpinBox = row.get_node_or_null("Evaporação")
+		if rain != null:
+			rain.set_value_no_signal(hydrology.precipitation)
+		if loss != null:
+			loss.set_value_no_signal(hydrology.evaporation)
+
+
 func _preset(rain: float, dry: float) -> void:
 	for row: Node in get_children():
 		var rainfall: SpinBox = row.get_node_or_null("Precipitação")

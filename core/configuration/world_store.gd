@@ -79,7 +79,7 @@ func save_runtime(id: String, state: Dictionary) -> Error:
 		return ERR_INVALID_PARAMETER
 	var path: String = path_for(id).path_join("runtime.dat")
 	var previous: Dictionary = State.load_snapshot(path)
-	if not previous.is_empty():
+	if previous.get("format") == FORMAT and previous.get("id") == id and previous.get("runtime") is Dictionary:
 		var backup_error: Error = State.save(path + ".backup", previous)
 		if backup_error != OK:
 			return backup_error

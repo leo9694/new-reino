@@ -32,5 +32,7 @@ func follow(center: Vector2i, anchor: Vector2i, geography: Geography) -> void:
 	_material.set_shader_parameter(&"world_offset", origin)
 
 
-func shade_at(daylight: float) -> void:
+func shade_at(direction: Vector3, daylight: float, twilight: float) -> void:
+	_material.set_shader_parameter(&"sun_direction", direction)
 	_material.set_shader_parameter(&"daylight", daylight)
+	_material.set_shader_parameter(&"twilight", twilight)

@@ -35,18 +35,22 @@ class BotanicalMesh extends Builder:
 		super.triangle(a, b, c, n, shade)
 		coordinates.append_array([ua, ub, uc])
 
-	func finish(material: Material, art: Art) -> ArrayMesh:
-		var base: ArrayMesh = surface(material, art)
-		var data: Array = base.surface_get_arrays(0)
+	func finish(art: Art) -> Array:
+		var data: Array = surface_data(art)
 		data[Mesh.ARRAY_TEX_UV2] = coordinates
-		var result := ArrayMesh.new()
-		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
-		result.surface_set_material(0, material)
-		return result
+		return data
 
 
 static func generate(plant: Genome, look: Art, fallback: Material, tier: int = 0,
 		maturity: float = 1.0, bloom: bool = true, fruiting: bool = true, individual: int = 0) -> ArrayMesh:
+	var result := ArrayMesh.new()
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, generate_data(plant, look, tier, maturity, bloom, fruiting, individual))
+	result.surface_set_material(0, fallback)
+	return result
+
+
+static func generate_data(plant: Genome, look: Art, tier: int,
+		maturity: float, bloom: bool, fruiting: bool, individual: int = 0) -> Array:
 	var mesh := BotanicalMesh.new()
 	var dna: DNA = plant.visual
 	var rng: RandomNumberGenerator = Seed.generator(plant.id, "botanical_individual", Vector2i(individual, 0), Seed.FLORA_VISUAL_VERSION)
@@ -56,7 +60,7 @@ static func generate(plant: Genome, look: Art, fallback: Material, tier: int = 0
 		_organ(mesh, Organ.SEED)
 		_lobe(mesh, Vector3.UP * 0.14, Vector3(0.10, 0.14 + dna.fruit_profile * 0.035, 0.075), phase,
 				dna.palette[Organ.SEED], 7, 3)
-		return mesh.finish(fallback, look)
+		return mesh.finish(look)
 	match plant.functional_type:
 		Genome.Type.TREE, Genome.Type.SHRUB:
 			_woody(mesh, dna, plant.functional_type == Genome.Type.SHRUB, phase, detail, maturity, bloom, fruiting)
@@ -73,7 +77,7 @@ static func generate(plant: Genome, look: Art, fallback: Material, tier: int = 0
 				_flowers(mesh, dna, phase, detail, maturity, bloom)
 		_:
 			_ground(mesh, dna, plant.functional_type, phase, detail, maturity)
-	return mesh.finish(fallback, look)
+	return mesh.finish(look)
 
 
 static func _organ(mesh: BotanicalMesh, organ: int) -> void:

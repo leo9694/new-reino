@@ -75,7 +75,7 @@ static func label(desert: float) -> String:
 	return "Transição"
 
 
-func locate(region: Region, around: Vector2i) -> Vector2i:
+func locate(region: Region, around: Vector2i, allowed: Callable = Callable()) -> Vector2i:
 	var target: float = 0.5 if region == Region.TRANSITION else float(region)
 	var closest: Vector2i = around
 	var best: float = INF
@@ -85,6 +85,8 @@ func locate(region: Region, around: Vector2i) -> Vector2i:
 				if maxi(absi(x), absi(z)) != ring:
 					continue
 				var cell: Vector2i = around + Vector2i(x, z) * (2 if ring < 20 else 4)
+				if allowed.is_valid() and not allowed.call(cell):
+					continue
 				var side: float = Settings.CHUNK_SIZE
 				var weight: float = desert_weight((float(cell.x) + 0.5) * side, (float(cell.y) + 0.5) * side)
 				var error: float = absf(weight - target)

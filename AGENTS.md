@@ -24,3 +24,9 @@
 
 - Preserve o identificador ecológico ao revisar o DNA visual. Versione de forma independente as receitas de anatomia e de tecido em `world_seed.gd`.
 - Exiba o custo de malhas e texturas botânicas no laboratório. Gere imagens CPU em segundo plano e faça o upload na thread principal. Mantenha o limite de cache verificável.
+
+## Geografia e agenda ambiental
+
+- O mundo principal deve começar em 64 × 64 km. Preserve a cena de referência e os saves antigos em seus caminhos originais. Identifique cada partida por WorldID e versionamento do manifesto.
+- Resolva contorno, nível do mar e portais de drenagem em coordenadas globais. Gere imagens de mapa sem instanciar chunks. Limite exploração e streaming aos retângulos suportados.
+- Reutilize o relógio global e a fila ambiental. Meça orçamento, atrasos, picos e retenção a 1280 × 720. Registre excessos de orçamento, inclusive ao adiantar dias.

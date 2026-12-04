@@ -32,7 +32,7 @@ func ecology_key() -> String:
 	if not world_id.is_empty():
 		return world_id
 	return "%d_%d_%d" % [world_seed, Seed.LANDSCAPE_VERSION,
-			hash([amplitude, frequency, octaves, geography_scale, biome_scale, transition_width])]
+			hash(recipe())]
 
 
 func recipe() -> Dictionary:

@@ -52,6 +52,7 @@ func _ready() -> void:
 	for label: Label in [_result, _stats]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		add_child(label)
+	visibility_changed.connect(_set_viewport_measurement)
 
 
 func _process(_delta: float) -> void:
@@ -86,6 +87,18 @@ func _process(_delta: float) -> void:
 	_stats.text += "%.0f chamadas · %.0f primitivas · %d gravações ecológicas · %d hídricas" % [
 			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 			Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), ecology.saves, stream.hydrology.saves]
+	_stats.text += "\nWorker botânico · geometria %.2f ms · textura %.2f ms" % [
+			botanical.last_geometry_bake_usec / 1000.0, botanical.last_bake_usec / 1000.0]
+	var rid: RID = get_viewport().get_viewport_rid()
+	var gpu_ms: float = RenderingServer.viewport_get_measured_render_time_gpu(rid)
+	if gpu_ms > 0.0:
+		_stats.text += "\nGPU do viewport %.2f ms" % gpu_ms
+
+
+func _set_viewport_measurement() -> void:
+	var viewport: Viewport = get_viewport()
+	if viewport != null:
+		RenderingServer.viewport_set_measure_render_time(viewport.get_viewport_rid(), is_visible_in_tree())
 
 
 func _start() -> void:

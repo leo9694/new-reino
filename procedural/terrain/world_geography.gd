@@ -41,7 +41,8 @@ func clamp_point(point: Vector2) -> Vector2:
 
 func oceanward(point: Vector2) -> bool:
 	# The envelope is fully submerged at this distance even at the largest relief amplitude.
-	return (point / half_extent).abs().length() >= 1.10 or not contains(point)
+	var normalized: Vector2 = (point / half_extent).abs()
+	return maxf(normalized.x, normalized.y) >= 0.98 or normalized.length_squared() >= 1.21
 
 
 func surface(point: Vector2, local: float) -> float:

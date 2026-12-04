@@ -25,8 +25,10 @@ const Store = preload("res://core/configuration/world_store.gd")
 const Ocean = preload("res://rendering/painted_ocean.gd")
 const Scheduler = preload("res://core/time/simulation_scheduler.gd")
 const FrameHistory = preload("res://core/time/frame_history.gd")
+const FieldGeography = preload("res://procedural/terrain/world_geography.gd")
 
 const REBASE_METERS: float = 1024.0
+const FLIGHT_CEILING: float = 1500.0
 
 @onready var explorer: Explorer = $Explorer
 @onready var stream: Manager = $Chunks
@@ -80,6 +82,12 @@ func _ready() -> void:
 	performance.botanical = botanical
 	performance.clock_cost = func() -> int: return clock_usec
 	laboratory.performance_lab = performance
+	var geography := Laboratory.GeographyLab.new()
+	geography.stream = stream
+	geography.load_requested.connect(load_world)
+	geography.restart_requested.connect(restart_world)
+	geography.travel_requested.connect(locate_geography)
+	laboratory.geography_lab = geography
 	add_child(laboratory)
 	stream.external_hydro_clock = true
 	scheduler.register(&"água", _hydrology_step, 5, 0, 250)
@@ -104,6 +112,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--benchmark"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		world_store = Store.new()
+		geography.store = world_store
 		var saved: Settings = world_store.last_world()
 		if saved != null:
 			settings = saved
@@ -113,7 +122,9 @@ func _ready() -> void:
 
 func request_generation(next: Settings) -> void:
 	if world_store != null and next.world_id.is_empty():
-		next.world_id = world_store.find(next)
+		next.world_id = settings.world_id if settings.recipe() == next.recipe() else ""
+		if next.world_id.is_empty():
+			next.world_id = world_store.find(next)
 		if next.world_id.is_empty():
 			next.world_id = world_store.create(next)
 		if next.world_id.is_empty():
@@ -125,20 +136,28 @@ func request_generation(next: Settings) -> void:
 		_marked_plant = null
 	settings = next
 	laboratory.performance_lab.settings = settings
+	laboratory.geography_lab.configure(next, ecology)
 	laboratory.sync_fields(next)
 	stream.configure(next, not changed_world)
+	ecology.changed = true
 	if changed_world:
 		var water_storage: String = ""
 		if world_store != null and not next.world_id.is_empty():
 			water_storage = world_store.path_for(next.world_id).path_join("water")
 		var hydro_state: Dictionary = _runtime.get("water", {})
 		stream.hydrology.set_runtime(world_time.minute, water_storage, hydro_state)
+		laboratory._hydrology.sync_weather()
 	painted_sky.configure(next.world_seed)
 	var saved_point = _runtime.get("position")
 	if changed_world and saved_point is Vector2 and saved_point.is_finite():
 		var chunk := Vector2i((saved_point / Job.SIZE).floor())
-		travel_to(chunk, saved_point - Vector2(chunk) * Job.SIZE)
+		var height: float = stream.field.height(saved_point.x, saved_point.y)
+		var altitude: float = float(_runtime.get("altitude", height + 0.55))
+		travel_to(chunk, saved_point - Vector2(chunk) * Job.SIZE, clampf(altitude - height - 0.55, 0.0, FLIGHT_CEILING - height))
+		if bool(_runtime.get("flying", false)) != explorer.flying:
+			toggle_flight()
 		explorer.rotation.y = float(_runtime.get("heading", 0.0))
+		explorer.camera.rotation.x = clampf(float(_runtime.get("pitch", -0.18)), -1.53, 1.53)
 	else:
 		travel_to(stream.field.climate.locate(Climate.Region.FOREST, Vector2i.ZERO))
 		_face_landscape()
@@ -160,6 +179,17 @@ func restart_world() -> void:
 	next.world_id = world_store.create(next)
 	if not next.world_id.is_empty():
 		request_generation(next)
+
+
+func locate_geography(point: Vector2) -> void:
+	if not explorer.flying:
+		toggle_flight()
+	var safe: Vector2 = stream.field.geography.clamp_point(point)
+	var key := Vector2i((safe / Job.SIZE).floor())
+	var depth: float = maxf(FieldGeography.SEA_LEVEL - stream.field.height(safe.x, safe.y), 0.0)
+	travel_to(key, safe - Vector2(key) * Job.SIZE, depth + 5.0)
+	_face_landscape()
+	laboratory.hide_panel()
 
 
 func regenerate_vegetation(scale_variation: float, clustering: float) -> void:
@@ -188,6 +218,8 @@ func travel_to(key: Vector2i, offset: Vector2 = Vector2(32, 32), altitude_offset
 
 func _process(delta: float) -> void:
 	frame_history.record()
+	if explorer.flying:
+		explorer.position.y = clampf(explorer.position.y, -110.0, FLIGHT_CEILING)
 	var local: Vector3 = explorer.position
 	var absolute: Vector2 = global_flat()
 	if not stream.field.geography.contains(absolute):
@@ -282,8 +314,16 @@ func global_flat() -> Vector2:
 
 
 func locate_region(region: Climate.Region) -> void:
-	travel_to(stream.field.climate.locate(region, stream.center))
+	var key: Vector2i = stream.field.climate.locate(region, stream.center, _on_land)
+	if not _on_land(key):
+		key = stream.field.climate.locate(region, Vector2i.ZERO, _on_land)
+	travel_to(key)
 	_face_landscape()
+
+
+func _on_land(key: Vector2i) -> bool:
+	var point: Vector2 = (Vector2(key) + Vector2.ONE * 0.5) * Job.SIZE
+	return stream.field.geography.contains(point) and stream.field.height(point.x, point.y) > FieldGeography.SEA_LEVEL + 0.5
 
 
 func locate_flora(plant: Genome, point: Vector2, soil: FloraSoil) -> void:
@@ -416,7 +456,8 @@ func _project_ecology(_minute: int, delta: float, _budget: int) -> void:
 func _save_clock() -> void:
 	if world_store != null and not settings.world_id.is_empty() and stream.field != null:
 		var error: Error = world_store.save_runtime(settings.world_id, {"clock": world_time.snapshot(),
-				"position": global_flat(), "heading": explorer.rotation.y, "water": stream.hydrology.snapshot()})
+				"position": global_flat(), "heading": explorer.rotation.y, "water": stream.hydrology.snapshot(),
+				"altitude": explorer.position.y, "pitch": explorer.camera.rotation.x, "flying": explorer.flying})
 		if error != OK:
 			push_warning("Falha ao salvar o relógio do mundo: %s" % error_string(error))
 
@@ -495,7 +536,7 @@ func _update_atmosphere() -> void:
 	sun.shadow_enabled = stream.options.dynamic_shadows() and direction.y > 0.04
 	painted_sky.shade_at(direction, daylight, twilight)
 	_distant_landscape.shade_at(daylight, twilight)
-	_ocean.shade_at(daylight)
+	_ocean.shade_at(direction, daylight, twilight)
 	stream.shade_water(daylight)
 
 

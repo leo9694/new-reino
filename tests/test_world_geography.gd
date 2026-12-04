@@ -5,6 +5,8 @@ const Field = preload("res://procedural/terrain/world_field.gd")
 const Geography = preload("res://procedural/terrain/world_geography.gd")
 const Store = preload("res://core/configuration/world_store.gd")
 const Clock = preload("res://core/time/world_time.gd")
+const Hydrology = preload("res://procedural/hydrology/hydrology_manager.gd")
+const Overview = preload("res://procedural/terrain/world_overview.gd")
 
 
 func _initialize() -> void:
@@ -12,6 +14,11 @@ func _initialize() -> void:
 	for size: int in [4, 16, 64, 128]:
 		good = _verify_envelope(size) and good
 	good = _verify_saves() and good
+	var small := Settings.new()
+	small.width_km = 4
+	small.length_km = 4
+	var atlas: Overview = Overview.build(small)
+	good = good and atlas.maps.size() == 8 and atlas.area_land_km2 > 4.0 and atlas.area_sea_km2 > 4.0
 	print("Geografia e saves: %d falhas." % int(not good))
 	quit(int(not good))
 
@@ -61,6 +68,7 @@ func _verify_saves() -> bool:
 	good = good and store.open("../outside") == null
 	DirAccess.remove_absolute(store.path_for(first).path_join("runtime.dat"))
 	good = good and store.load_runtime(first).get("clock", {}) == clock.snapshot()
+	good = _verify_water(store.path_for(first), settings) and good
 	for id: String in DirAccess.get_directories_at(folder):
 		var directory: String = folder.path_join(id)
 		for file: String in DirAccess.get_files_at(directory):
@@ -69,3 +77,32 @@ func _verify_saves() -> bool:
 	DirAccess.remove_absolute(folder.path_join("active.dat"))
 	DirAccess.remove_absolute(folder)
 	return good
+
+
+func _verify_water(folder: String, settings: Settings) -> bool:
+	var hydro := Hydrology.new()
+	hydro.configure(settings)
+	hydro.set_runtime(720, folder, {})
+	hydro.advance_logical(735)
+	hydro.advance_logical(735)
+	var reached: bool = hydro.simulated_s == 900.0
+	var region := Hydrology.Region.new()
+	region.side = 32
+	var lake := Hydrology.Depressions.Lake.new()
+	lake.capacity_m3 = 150.0
+	lake.volume_m3 = 40.0
+	region.lakes.append(lake)
+	hydro._publish(region)
+	region.lake_revision += 1
+	hydro.flush()
+	var saved: Dictionary = hydro.snapshot()
+	hydro.close()
+	var reopened := Hydrology.new()
+	reopened.configure(settings)
+	reopened.set_runtime(735, folder, saved)
+	lake.volume_m3 = 140.0
+	reopened._publish(region)
+	reopened.advance_logical(735)
+	reached = reached and reopened.simulated_s == 900.0 and lake.volume_m3 == 40.0
+	reopened.close()
+	return reached

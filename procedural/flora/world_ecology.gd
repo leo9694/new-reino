@@ -16,6 +16,7 @@ const MAX_RADIUS: int = 3
 const MAX_CACHED: int = 81
 const MAX_SEED_DAYS: int = 24
 const CELL_FORMAT: int = 1
+const WINDOW_HYSTERESIS_M: float = 2.0
 
 var population: Population
 var center := Vector2i(2147483647, 2147483647)
@@ -48,7 +49,8 @@ func _init(world_seed: int, folder: String = "") -> void:
 func move(point: Vector2, available: Callable = Callable()) -> void:
 	var next := Vector2i((point / Soil.CELL_METERS).floor())
 	var extent: int = mini(MAX_RADIUS, maxi(radius, NEAR_RADIUS))
-	if next == center and _extent == extent:
+	var window := Rect2(Vector2(center) * Soil.CELL_METERS, Vector2.ONE * Soil.CELL_METERS)
+	if _extent == extent and window.grow(WINDOW_HYSTERESIS_M).has_point(point):
 		return
 	center = next
 	_extent = extent

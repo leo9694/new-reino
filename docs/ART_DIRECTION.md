@@ -73,3 +73,7 @@ Os genomas guardam paleta, receita de material e parâmetros de copa, tronco, fo
 Compare silhuetas sob a mesma câmera e escala antes de julgar pigmentos. Copas em cone, coluna, guarda-sol e andares têm perfis radiais distintos. As folhas usam uma nervura central, variações laterais desenhadas no UV e perfis da geometria que mudam conforme o genoma. Pétalas recebem pigmento mais forte no bordo e dobras radiais. Casca, musgo e suculentas têm modelos de máscara próprios.
 
 As formas usam cores coordenadas em HSV, luz quente e sombra fria. Idade e estresse atuam sobre o fundo de pigmento sem regenerar as máscaras genéticas. [Flora 2.0](FLORA.md#flora-engine-20)
+
+## Litoral procedural
+
+No mundo finito, a areia acompanha o relevo do litoral e a água usa azuis frios. A cor do oceano responde à mesma luz que a mata, o céu e os rios. A comparação **F1 → Pintura** continua disponível para o mesmo terreno.

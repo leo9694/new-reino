@@ -76,7 +76,7 @@ func update(delta: float, stream: Manager, bank: Botanical) -> void:
 				item.texture_ready = bank.bind_texture(item.material, item.candidate.species, 1)
 		var local: Vector2 = item.candidate.point - Vector2(stream.anchor) * Job.SIZE
 		item.node.position = Vector3(local.x, item.height, local.y)
-		item.node.visible = stream.chunks.has(stream.logical_key(item.node.position)) and (
+		item.node.visible = item.node.mesh != null and stream.chunks.has(stream.logical_key(item.node.position)) and (
 				stream.options.secondary_vegetation or item.candidate.species.functional_type == Genome.Type.TREE)
 		var scale_to: float = 0.0 if item.retiring else item.size
 		var size: float = lerpf(item.node.scale.y, scale_to, 1.0 - exp(-delta * 4.0))
@@ -103,6 +103,7 @@ func update(delta: float, stream: Manager, bank: Botanical) -> void:
 		item.phase = Vector4i(-1, -1, -1, -1)
 		item.material = bank.material(candidate.species)
 		item.node = MeshInstance3D.new()
+		item.node.hide()
 		item.node.scale = Vector3.ONE * 0.001
 		item.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		item.node.material_override = item.material
@@ -122,8 +123,12 @@ func _refresh(item: Exhibit, stream: Manager, bank: Botanical) -> bool:
 	var phase := Vector4i(state.stage, int(state.blooming), int(state.fruiting), hash(stream.art.paint_signature()))
 	var remesh: bool = phase != item.phase
 	if remesh:
+		var prepared: ArrayMesh = bank.request_mesh(plant, stream.art, 1, state.stage, state.blooming, state.fruiting)
+		if prepared == null:
+			item.dirty = true
+			return false
 		item.phase = phase
-		item.node.mesh = bank.mesh(plant, stream.art, 1, state.stage, state.blooming, state.fruiting)
+		item.node.mesh = prepared
 	var target_height: float = lerpf(plant.height_m.x, plant.height_m.y, 0.43) * lerpf(0.24, 1.0, state.maturity)
 	item.size = target_height / maxf(item.node.mesh.get_aabb().size.y, 0.04)
 	item.material.set_shader_parameter(&"tissue_tint", state.pigments(plant))

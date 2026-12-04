@@ -82,12 +82,29 @@ func _initialize() -> void:
 		_check(reduced.surface_get_array_len(0) <= geometry.size(), "LOD reduz complexidade %s" % plant.name)
 	_check(texture_signatures.size() == 200, "uma assinatura de textura por espécie")
 	_check(silhouettes.size() == 200 and forms.size() >= 28 and close_pairs < 10, "diversidade estrutural do catálogo")
+	_check_worker(book.species[0], art)
 	print("Flora visual | %d arquiteturas, %d malhas normalizadas, %d pares próximos, %d triângulos médios, pico %d, %.2f ms" % [
 			forms.size(), silhouettes.size(), close_pairs, vertices / 600, peak, (Time.get_ticks_usec() - started) / 1000.0])
 	print("Flora preparo CPU | geometria adulta %.3f ms, texturas por arquitetura 128² %.2f ms / 64² %.2f ms" % [
 			mesh_usec / 200000.0, bake_usec.x / (1000.0 * forms.size()), bake_usec.y / (1000.0 * forms.size())])
 	print("Flora visual: %d falhas." % _failures)
 	quit(int(_failures > 0))
+
+
+func _check_worker(plant: Genome, art: Art) -> void:
+	var cache := Botanical.new()
+	var built: ArrayMesh = cache.request_mesh(plant, art, 1, 3, true, false)
+	_check(built == null, "malha de exploração é preparada pelo worker")
+	var deadline: int = Time.get_ticks_msec() + 2000
+	while built == null and Time.get_ticks_msec() < deadline:
+		cache.poll()
+		built = cache.request_mesh(plant, art, 1, 3, true, false)
+		OS.delay_usec(200)
+	var direct: ArrayMesh = Specimen.generate(plant, art, null, 1, 1.0, true, false)
+	_check(built != null and built.surface_get_arrays(0) == direct.surface_get_arrays(0)
+			and cache.stats().x == 1 and cache.last_geometry_bake_usec > 0,
+			"publicação da malha reaproveita o mesmo genoma e materiais")
+	cache.close()
 
 
 func _check(value: bool, message: String) -> void:
