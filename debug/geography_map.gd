@@ -3,6 +3,8 @@ extends Control
 signal picked(point: Vector2)
 
 const Soil = preload("res://procedural/flora/soil_resources.gd")
+const CARDINALS: Array[String] = ["N", "S", "O", "L"]
+const CARDINAL_DIRECTIONS: Array[Vector2] = [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]
 
 var texture: Texture2D
 var half_extent := Vector2.ONE
@@ -11,6 +13,7 @@ var selection := Vector2.INF
 var cells: Array[Vector2i] = []
 var ecological_center: Vector2i
 var show_cells: bool
+var show_compass: bool
 var zoom: float = 1.0
 var _focus := Vector2(0.5, 0.5)
 
@@ -37,6 +40,20 @@ func _draw() -> void:
 	draw_circle(_project(player), 4.5, Color("#fff095"))
 	if selection.is_finite():
 		draw_arc(_project(selection), 7.0, 0.0, TAU, 20, Color.WHITE, 1.5, true)
+	if show_compass:
+		_draw_compass(map)
+
+
+func _draw_compass(map: Rect2) -> void:
+	var frame: Rect2 = map.intersection(Rect2(Vector2.ZERO, size).grow(-24.0))
+	var font: Font = get_theme_default_font()
+	for i: int in range(CARDINALS.size()):
+		var direction: Vector2 = CARDINAL_DIRECTIONS[i]
+		var position: Vector2 = frame.get_center() + direction * (frame.size * 0.5 + Vector2.ONE * 12.0)
+		var width: float = font.get_string_size(CARDINALS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		draw_circle(position, 10.0, Color("#19282cf5"), true, -1.0, true)
+		draw_string(font, position + Vector2(-width * 0.5, 5.0), CARDINALS[i],
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#f5f0d9"))
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -64,7 +81,8 @@ func _gui_input(event: InputEvent) -> void:
 
 func _map_rect() -> Rect2:
 	var aspect: Vector2 = half_extent / maxf(half_extent.x, half_extent.y)
-	var fit: float = minf(size.x / aspect.x, size.y / aspect.y) * zoom
+	var available: Vector2 = size - Vector2.ONE * 54.0 if show_compass else size
+	var fit: float = minf(available.x / aspect.x, available.y / aspect.y) * zoom
 	var scaled: Vector2 = aspect * fit
 	var focus: Vector2 = Vector2(0.5, 0.5) if zoom == 1.0 else _focus
 	return Rect2(size * 0.5 - scaled * focus, scaled)

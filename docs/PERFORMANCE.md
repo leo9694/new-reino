@@ -52,3 +52,5 @@ A revisão de 01/12/2026 tem uma comparação própria, incluindo o custo por ca
 ## Minimapa de exploração
 
 Medição de 04/12/2026 com Godot 4.7.2 Compatibility, Intel Core i5-1235U, Intel UHD 32.0.101.7088, Windows 11 e 16 GB de RAM. Roteiro `Medir.ps1 -Perfil Leve -Ceu`, 1280 × 720, seed 28491, raio três e sombras ativas. A travessia de 128 m registrou 118,15 FPS médios, p95 de 9,39 ms e p99 de 13,94 ms, com colisão disponível nas 76 amostras e pico de 451,9 MiB de RAM. Foram publicados 98 chunks, com média de 63,37 ms de geração e publicação. O minimapa amostra o relevo a cada 4 m em segundo plano e guarda até 36 blocos de textura. A medição descreve o jogo com o minimapa visível.
+
+Com rios e lagos, uma repetição do mesmo roteiro registrou 104,04 FPS, p95 de 15,08 ms, p99 de 20,93 ms e pico de 459,9 MiB. Foram gerados 98 chunks, com média de 173,14 ms. Outra janela do jogo estava aberta durante a medição, portanto os números não isolam o custo da camada de água. Em duas passagens com essa janela aberta, trocar o traçado espesso pelo traçado fino reduziu os objetos médios reportados na travessia de 11.576 para 506.

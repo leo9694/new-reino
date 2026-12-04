@@ -17,7 +17,7 @@ Abra **Iniciar.cmd** com dois cliques. Em outro computador, execute `tools\Prepa
 | M | Abrir ou fechar o mapa mundial. Clique para teleportar e use a roda para ampliar |
 | Espaço e Ctrl em voo | Subir e descer |
 
-O minimapa no canto superior direito mostra 1 × 1 km ao seu redor, com o norte fixo, relevo sombreado e uma seta que indica sua direção. O horário do mundo aparece logo abaixo.
+O minimapa no canto superior direito mostra 1 × 1 km ao seu redor, com relevo sombreado, mar, rios e lagos das regiões carregadas e uma seta que indica sua direção. O horário do mundo aparece logo abaixo. O minimapa e o mapa mundial usam a mesma orientação, com norte acima, sul abaixo, oeste à esquerda e leste à direita.
 
 No laboratório, **Mundo** altera seed e geração, **Gráficos** troca perfis e detalhes, **Dados** exibe métricas e localiza biomas, e **Mapa** amostra as máscaras ambientais. Em **Vegetação**, controle densidades, LOD e composição. Em **Arte**, ajuste paleta, luz e profundidade atmosférica. Em **Sombras**, controle a projeção solar, o contato e a comparação entre os modos. Em **Pintura**, alterne entre Painterly e Original na mesma câmera e ajuste as cores da luz e da sombra. Para testar os dois biomas na mesma seed, abra **F1 → Dados** e escolha **Floresta**, **Deserto** ou **Transição**. Ao regenerar, o explorador retorna a um ponto de floresta determinado pela seed.
 

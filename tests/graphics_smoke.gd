@@ -404,6 +404,11 @@ func _check_travel_map() -> void:
 		check(false, "mapa rápido publica a textura")
 		return
 	check(overlay._map.player.is_equal_approx(_demo.global_flat()), "mapa rápido marca a posição global")
+	var north: Vector2 = overlay._map._project(Vector2(0.0, -1000.0))
+	var east: Vector2 = overlay._map._project(Vector2(1000.0, 0.0))
+	var center: Vector2 = overlay._map._project(Vector2.ZERO)
+	check(overlay._map.show_compass and north.y < center.y and east.x > center.x,
+			"mapa mundial usa norte −Z e leste +X como o minimapa")
 	root.push_input(key, true)
 	check(not overlay.visible and _demo._minimap.visible, "M fecha o mapa rápido e restaura o minimapa")
 	root.push_input(key, true)

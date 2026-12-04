@@ -7,6 +7,7 @@ const Store = preload("res://core/configuration/world_store.gd")
 const Clock = preload("res://core/time/world_time.gd")
 const Hydrology = preload("res://procedural/hydrology/hydrology_manager.gd")
 const Overview = preload("res://procedural/terrain/world_overview.gd")
+const WaterMap = preload("res://procedural/hydrology/minimap_water.gd")
 
 
 func _initialize() -> void:
@@ -14,6 +15,7 @@ func _initialize() -> void:
 	for size: int in [4, 16, 64, 128]:
 		good = _verify_envelope(size) and good
 	good = _verify_saves() and good
+	good = _verify_water_map() and good
 	var small := Settings.new()
 	small.width_km = 4
 	small.length_km = 4
@@ -21,6 +23,37 @@ func _initialize() -> void:
 	good = good and atlas.maps.size() == 8 and atlas.area_land_km2 > 4.0 and atlas.area_sea_km2 > 4.0
 	print("Geografia e saves: %d falhas." % int(not good))
 	quit(int(not good))
+
+
+func _verify_water_map() -> bool:
+	var hydro := Hydrology.new()
+	var region := Hydrology.Region.new()
+	region.side = 4
+	region.step_m = 8.0
+	region.heights.resize(16)
+	region.lake_levels.resize(16)
+	region.lake_levels.fill(2.0)
+	var lake := Hydrology.Depressions.Lake.new()
+	lake.cells = PackedInt32Array([4, 5, 9])
+	lake.level = 2.0
+	lake.volume_m3 = 30.0
+	lake.capacity_m3 = 30.0
+	region.lakes.append(lake)
+	var river := Hydrology.Region.Rivers.Reach.new()
+	river.stations = PackedVector2Array([Vector2(2, 7), Vector2(14, 7), Vector2(30, 22)])
+	river.discharge = 1.0
+	region.reaches.append(river)
+	hydro.cache.publish(region)
+	var map := WaterMap.new()
+	var bounds := Rect2(8.0, 0.0, 24.0, 25.0)
+	map.refresh(hydro, bounds)
+	var clipped: PackedVector2Array = WaterMap.clip_segment(map.rivers[0], map.rivers[1], bounds)
+	var good: bool = map.rivers.size() == 4 and map.lakes.size() == 2
+	good = good and clipped == PackedVector2Array([Vector2(8, 7), Vector2(14, 7)])
+	hydro.runoff = 0.0
+	lake.volume_m3 = 0.0
+	map.refresh(hydro, bounds)
+	return good and map.rivers.is_empty() and map.lakes.is_empty()
 
 
 func _verify_envelope(size: int) -> bool:

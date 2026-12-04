@@ -48,6 +48,7 @@ func _ready() -> void:
 		_layers.add_item(title)
 	_layers.item_selected.connect(_layer_changed)
 	add_child(_layers)
+	_map.show_compass = true
 	add_child(_map)
 	_map.picked.connect(_inspect)
 	add_child(_point_status)

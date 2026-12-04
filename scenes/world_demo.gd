@@ -366,6 +366,8 @@ func global_flat() -> Vector2:
 func _track_minimap() -> void:
 	var forward: Vector3 = -explorer.global_basis.z
 	_minimap.track(global_flat(), Vector2(forward.x, forward.z))
+	if DisplayServer.get_name() != "headless":
+		_minimap.refresh_water(stream.hydrology)
 
 
 func locate_region(region: Climate.Region) -> void:

@@ -2,6 +2,8 @@ extends Control
 
 const Relief = preload("res://procedural/terrain/local_map_relief.gd")
 const Clock = preload("res://core/time/world_time.gd")
+const WorldMap = preload("res://debug/geography_map.gd")
+const Water = preload("res://procedural/hydrology/minimap_water.gd")
 const SPAN: float = 1000.0
 const TILE_METERS: int = Relief.TILE_METERS
 const BATCH: int = 4
@@ -11,6 +13,9 @@ const MAP := Rect2(17.0, 17.0, 176.0, 176.0)
 const INK := Color("#f5f0d9")
 const BORDER := Color("#687f78")
 
+var _water := Water.new()
+var _water_refresh_at: int
+var _water_center := Vector2.INF
 var _clock: Clock
 var _recipe: Dictionary = {}
 var _wanted: Array[Vector2i] = []
@@ -43,6 +48,9 @@ func _ready() -> void:
 
 
 func configure(settings: Relief.Field.Settings, clock: Clock) -> void:
+	_water = Water.new()
+	_water_refresh_at = 0
+	_water_center = Vector2.INF
 	if _clock != clock:
 		if _clock != null:
 			_clock.minute_changed.disconnect(_clock_changed)
@@ -58,6 +66,17 @@ func configure(settings: Relief.Field.Settings, clock: Clock) -> void:
 		_wanted.clear()
 		_window = Rect2i()
 		_wake()
+	queue_redraw()
+
+
+func refresh_water(hydrology: Water.Hydro) -> void:
+	var now: int = Time.get_ticks_msec()
+	if now < _water_refresh_at and _water_center.distance_squared_to(_player) < 96.0 * 96.0:
+		return
+	_water_refresh_at = now + 800
+	_water_center = _player
+	var coverage: float = SPAN + 192.0
+	_water.refresh(hydrology, Rect2(_player - Vector2.ONE * coverage * 0.5, Vector2.ONE * coverage))
 	queue_redraw()
 
 
@@ -134,15 +153,35 @@ func _draw() -> void:
 					visible_part.size * scale_to_map)
 			var source := Rect2((visible_part.position - tile.position) / Relief.STEP, visible_part.size / Relief.STEP)
 			draw_texture_rect_region(texture, destination, source)
+	_draw_water(window, scale_to_map)
 	draw_rect(MAP, BORDER, false, 1.0)
 	_draw_heading()
-	_text("N", Vector2(105.0, 13.0), 12)
-	_text("S", Vector2(105.0, 205.0), 12)
-	_text("O", Vector2(9.0, 109.0), 12)
-	_text("L", Vector2(201.0, 109.0), 12)
+	for i: int in range(WorldMap.CARDINALS.size()):
+		var direction: Vector2 = WorldMap.CARDINAL_DIRECTIONS[i]
+		_text(WorldMap.CARDINALS[i], MAP.get_center() + direction * 96.0 + Vector2(0.0, 4.0), 12)
 	_text("1 km", Vector2(35.0, 221.0), 12)
 	if _clock != null:
 		_text(_clock.time_label(), Vector2(105.0, 224.0), 18)
+
+
+func _draw_water(window: Rect2, scale_to_map: float) -> void:
+	var offset: Vector2 = MAP.position - window.position * scale_to_map
+	for lake: Rect2 in _water.lakes:
+		var part: Rect2 = lake.intersection(window)
+		if part.has_area():
+			draw_rect(Rect2(offset + part.position * scale_to_map, part.size * scale_to_map), Water.COLOR)
+	var lines := PackedVector2Array()
+	for i: int in range(0, _water.rivers.size(), 2):
+		var a: Vector2 = _water.rivers[i]
+		var b: Vector2 = _water.rivers[i + 1]
+		if window.has_point(a) and window.has_point(b):
+			lines.append(offset + a * scale_to_map)
+			lines.append(offset + b * scale_to_map)
+		else:
+			for point: Vector2 in Water.clip_segment(a, b, window):
+				lines.append(offset + point * scale_to_map)
+	if not lines.is_empty():
+		draw_multiline(lines, Water.COLOR)
 
 
 func _draw_heading() -> void:

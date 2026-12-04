@@ -36,6 +36,7 @@ func _ready() -> void:
 	_title.add_theme_font_size_override("font_size", 21)
 	contents.add_child(_title)
 	_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_map.show_compass = true
 	contents.add_child(_map)
 	_map.custom_minimum_size.y = 128.0
 	_map.tooltip_text = ""
