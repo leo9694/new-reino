@@ -3,7 +3,86 @@ extends RefCounted
 
 const Population = preload("res://procedural/flora/flora_population.gd")
 const Genome = preload("res://procedural/flora/plant_genome.gd")
-enum Kind { EDIBLE, LEAVES, GRASS, FRUIT, SEEDS, NECTAR, WOOD, ROOTS, FLOWERS, ORGANIC }
+const Profile = preload("res://procedural/flora/resource_profile.gd")
+enum Kind { EDIBLE, LEAVES, GRASS, FRUIT, SEEDS, NECTAR, WOOD, ROOTS, FLOWERS, ORGANIC,
+	HERBS, POLLEN, TUBERS, BARK, RESIN, FIBER, SUCCULENT }
+
+
+static func stock(cell: Population.Cell, plot: Population, kind: Kind, species: int = 0) -> float:
+	if cell.soil.bucket == null:
+		return available(cell, plot.catalog, kind) if species == 0 else 0.0
+	if kind == Kind.ORGANIC:
+		return cell.soil.bucket.litter.x + cell.soil.bucket.litter.y if species == 0 else 0.0
+	var total: float = 0.0
+	if species != 0:
+		var cohort: Population.Cohort = cell.residents.get(species)
+		return _tissue_stock(cohort, plot.resource_profile(species), kind) if cohort != null else 0.0
+	for id: int in cell.residents:
+		total += _tissue_stock(cell.residents[id], plot.resource_profile(id), kind)
+	return total
+
+
+static func harvest(cell: Population.Cell, plot: Population, kind: Kind, amount: float, species: int = 0) -> float:
+	if not is_finite(amount) or amount <= 0.0:
+		return 0.0
+	if cell.soil.bucket == null:
+		return consume(cell, plot.catalog, kind, amount) if species == 0 else 0.0
+	if kind == Kind.ORGANIC:
+		if species != 0:
+			return 0.0
+		var pool: Vector2 = cell.soil.bucket.litter
+		var removed: float = minf(amount, pool.x + pool.y)
+		cell.soil.bucket.litter *= 1.0 - removed / maxf(pool.x + pool.y, 0.00001)
+		cell.soil.sync_indices()
+		return removed
+	var remaining: float = amount
+	var ids: Array[int] = cell.residents.keys()
+	ids.sort()
+	for id: int in ids:
+		if species != 0 and id != species:
+			continue
+		var cohort: Population.Cohort = cell.residents[id]
+		if kind == Kind.SEEDS:
+			var seed_count: float = minf(remaining, cohort.seeds)
+			cohort.seeds -= seed_count
+			remaining -= seed_count
+		else:
+			var profile: Profile = plot.resource_profile(id)
+			if cohort.tissues.is_empty():
+				cohort.tissues = profile.initial(cohort.biomass)
+			if kind == Kind.EDIBLE:
+				for tissue: int in Profile.FOOD:
+					remaining -= _take_tissue(cohort, tissue, remaining)
+			else:
+				remaining -= _take_tissue(cohort, kind, remaining)
+		if remaining <= 0.0:
+			break
+	return amount - remaining
+
+
+static func _tissue_stock(cohort: Population.Cohort, profile: Profile, kind: Kind) -> float:
+	if kind == Kind.SEEDS:
+		return cohort.seeds
+	var tissues: PackedFloat32Array = cohort.tissues if not cohort.tissues.is_empty() else profile.initial(cohort.biomass)
+	if kind == Kind.EDIBLE:
+		var total: float = 0.0
+		for tissue: int in Profile.FOOD:
+			total += tissues[tissue]
+		return total
+	return tissues[kind]
+
+
+static func _take_tissue(cohort: Population.Cohort, tissue: int, requested: float) -> float:
+	var initial: float = cohort.tissues[tissue]
+	var removed: float = minf(initial, requested)
+	cohort.tissues[tissue] = initial - removed
+	cohort.biomass = maxf(0.0, cohort.biomass - removed)
+	if tissue in Profile.STRUCTURAL and initial > 0.0:
+		var survives: float = 1.0 - 0.46 * removed / initial
+		cohort.adults *= survives
+		cohort.old *= survives
+		cohort.juveniles *= survives
+	return removed
 
 
 static func available(cell: Population.Cell, book: Population.Catalog, kind: Kind) -> float:
