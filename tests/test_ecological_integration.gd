@@ -1,0 +1,150 @@
+extends SceneTree
+
+const Ecology = preload("res://procedural/flora/world_ecology.gd")
+const Soil = Ecology.Soil
+const Population = Ecology.Population
+const Seeds := [3, 19, 28491, 63827, 930758057]
+const CENTER := Vector2i.ZERO
+const NPK_TOLERANCE: float = 0.04
+const WATER_TOLERANCE: float = 0.002
+var _failures: int
+
+
+func _initialize() -> void:
+	for seed_value: int in Seeds:
+		var catalog := Population.Catalog.new(seed_value)
+		var plant: Population.Genome
+		for candidate: Population.Genome in catalog.species:
+			if candidate.functional_type == Population.Genome.Type.GRASS and candidate.biome == 0:
+				plant = candidate
+				break
+		_seed_transit(seed_value, plant)
+		_harvest_tiny_pool(seed_value, catalog, plant)
+		_connected_basins(seed_value, catalog, plant)
+	print("Ecologia integrada: %d seeds, %d falhas." % [Seeds.size(), _failures])
+	quit(int(_failures > 0))
+
+
+func _seed_transit(seed_value: int, plant: Population.Genome) -> void:
+	var holder: String = "user://stability2_transit_%d_%d" % [OS.get_process_id(), seed_value]
+	var source := Ecology.new(seed_value, holder)
+	source.integrated_resources = true
+	for day: int in range(32, 0, -1):
+		source._queue_seeds(CENTER, day, {plant.id: Vector2(2.0, 6.0)})
+	_check(source._pending_seed[CENTER].size() <= Ecology.MAX_SEED_DAYS, seed_value, "fila por data limitada")
+	source.flush()
+	var target := Ecology.new(seed_value, holder)
+	target.integrated_resources = true
+	_check(not target._load_cell(CENTER), seed_value, "remessa persistida sem fundadores fictícios")
+	var soil: Soil = _soil(seed_value, CENTER, plant, 0.50)
+	target.population.add_cell(CENTER, soil, false)
+	var before: float = soil.bucket.litter.x + soil.bucket.litter.y
+	target._receive_seeds(CENTER, 32)
+	target._receive_seeds(CENTER, 32)
+	var cohort: Population.Cohort = target.population.cells[CENTER].residents.get(plant.id)
+	var seeds: float = cohort.seeds if cohort != null else 0.0
+	var accounted: float = seeds * Population.SEED_MASS + soil.bucket.litter.x + soil.bucket.litter.y - before
+	_check(absf(accounted - 32.0 * 8.0 * Population.SEED_MASS) < 0.00002, seed_value, "conservação da remessa e do excedente")
+	_check(cohort != null and is_equal_approx(cohort.seed_strain, 0.75), seed_value, "identidade da remessa")
+	for file: String in DirAccess.get_files_at(holder):
+		DirAccess.remove_absolute(holder.path_join(file))
+	DirAccess.remove_absolute(holder)
+
+
+func _harvest_tiny_pool(seed_value: int, catalog: Population.Catalog, plant: Population.Genome) -> void:
+	var plot := Population.new(catalog)
+	var soil: Soil = _soil(seed_value, CENTER, plant, 0.5)
+	plot.add_cell(CENTER, soil, false)
+	soil.bucket.litter = Vector2(0.000001, 0.000001)
+	var cell: Population.Cell = plot.cells[CENTER]
+	var first: float = Ecology.Resources.harvest(cell, plot, Ecology.Resources.Kind.ORGANIC, 1.0)
+	var second: float = Ecology.Resources.harvest(cell, plot, Ecology.Resources.Kind.ORGANIC, 1.0)
+	_check(absf(first - 0.000002) < 0.000000001 and second == 0.0, seed_value, "retiradas sucessivas de matéria orgânica")
+
+
+func _connected_basins(seed_value: int, catalog: Population.Catalog, plant: Population.Genome) -> void:
+	var plot := Population.new(catalog)
+	for x: int in range(3):
+		var key := Vector2i(x, 0)
+		var soil: Soil = _soil(seed_value, key, plant, 0.35 + x * 0.20)
+		plot.add_cell(key, soil, false)
+	var founder := Population.Cohort.new()
+	founder.adults = 3.0
+	founder.biomass = 0.70
+	founder.seeds = 1.0
+	plot.cells[CENTER].residents[plant.id] = founder
+	var start: Vector3 = _nutrients(plot)
+	var first: Soil.Bucket = plot.cells[CENTER].soil.bucket
+	var initial_water: float = first.liquid.x + first.liquid.y
+	var weather := Soil.Weather.new()
+	weather.temperature = 25.0
+	weather.evaporation = 0.9
+	weather.rain = 1.1
+	weather.rain_mean = 1.1
+	for cell: Population.Cell in plot.cells.values():
+		cell.soil.current_weather = weather
+	for iteration: int in range(8):
+		plot.step(7)
+	var wet: float = first.hydration()
+	weather.rain = 0.0
+	weather.rain_mean = 0.0
+	weather.evaporation = 2.4
+	for iteration: int in range(16):
+		plot.step(7)
+	var dry: float = first.hydration()
+	weather.rain = 1.1
+	weather.rain_mean = 1.1
+	weather.evaporation = 0.9
+	for iteration: int in range(8):
+		plot.step(7)
+	var recovery: float = first.hydration()
+	_check(wet > dry and recovery > dry, seed_value, "chuva, seca e recuperação em células conectadas")
+	for cell: Population.Cell in plot.cells.values():
+		cell.soil.current_weather = null
+	var immigrant: bool = plot.cells[Vector2i.RIGHT].residents.has(plant.id)
+	var horizons: Array[int] = [1, 10, 100]
+	if OS.get_cmdline_user_args().has("--long-stability"):
+		horizons.append_array([500, 1000])
+	for years: int in horizons:
+		while plot.day < years * 360:
+			var rain: float = 1.45 + 0.60 * cos(plot.day * TAU / 360.0)
+			plot.advance_toward(years * 360, rain, 30)
+		immigrant = immigrant or plot.cells[Vector2i.RIGHT].residents.has(plant.id)
+		var water: float = first.liquid.x + first.liquid.y + first.evaporation + first.transpiration + first.water_export
+		var nutrients: Vector3 = _nutrients(plot)
+		_check(absf(water - initial_water - first.water_input) < WATER_TOLERANCE, seed_value, "água acumulada")
+		_check(nutrients.is_finite() and nutrients.distance_to(start) < NPK_TOLERANCE, seed_value, "NPK entre células e coortes")
+		if years == horizons.back():
+			print("Integração seed %d · %d anos · coortes %d/%d/%d · migração %s · erro NPK %.5f · erro água %.7f" % [
+				seed_value, years, plot.cells[CENTER].residents.size(), plot.cells[Vector2i.RIGHT].residents.size(),
+				plot.cells[Vector2i.RIGHT * 2].residents.size(), immigrant, nutrients.distance_to(start),
+				absf(water - initial_water - first.water_input)])
+
+
+func _soil(seed_value: int, key: Vector2i, plant: Population.Genome, humidity: float) -> Soil:
+	var soil := Soil.new()
+	soil.humidity = humidity
+	soil.temperature = plant.temperature.x
+	soil.altitude = plant.altitude_m.x
+	soil.water = 0.44
+	soil.activate(Soil.center(key), seed_value)
+	return soil
+
+
+func _nutrients(plot: Population) -> Vector3:
+	var result := Vector3.ZERO
+	for cell: Population.Cell in plot.cells.values():
+		var bucket: Soil.Bucket = cell.soil.bucket
+		var organic: float = bucket.litter.x + bucket.litter.y
+		for cohort: Population.Cohort in cell.residents.values():
+			organic += cohort.biomass + cohort.seeds * Population.SEED_MASS
+			if Population.ResourceProfile.sum(cohort.tissues) > cohort.biomass + 0.00001:
+				_failures += 1
+		result += bucket.minerals + bucket.deep_minerals + bucket.parent_material + Soil.Bucket.NPK * organic
+	return result
+
+
+func _check(ok: bool, seed_value: int, description: String) -> void:
+	if not ok:
+		_failures += 1
+		printerr("Integração seed %d · %s" % [seed_value, description])

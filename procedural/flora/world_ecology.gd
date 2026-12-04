@@ -205,24 +205,24 @@ func _queue_seeds(key: Vector2i, day: int, births: Dictionary) -> void:
 		_pending_seed[key] = _cell_record(key).get("pending", {}) if not population.cells.has(key) else {}
 	var pending: Dictionary = _pending_seed[key]
 	if not pending.has(day):
-		if pending.size() >= MAX_SEED_DAYS:
-			var dates: Array = pending.keys()
-			dates.sort()
-			var oldest: Dictionary = pending[dates[0]]
-			var next: Dictionary = pending[dates[1]]
-			for id: int in oldest:
-				next[id] = _merge_seed_payload(key, id, next.get(id, 0.0), oldest[id])
-			pending.erase(dates[0])
 		pending[day] = {}
 	var deposit: Dictionary = pending[day]
 	for id: int in births:
 		deposit[id] = _merge_seed_payload(key, id, deposit.get(id, 0.0), births[id])
+	if pending.size() > MAX_SEED_DAYS:
+		var dates: Array = pending.keys()
+		dates.sort()
+		var oldest: Dictionary = pending[dates[0]]
+		var next: Dictionary = pending[dates[1]]
+		for id: int in oldest:
+			next[id] = _merge_seed_payload(key, id, next.get(id, 0.0), oldest[id])
+		pending.erase(dates[0])
 	_dirty[key] = true
 
 
 func _merge_seed_payload(key: Vector2i, id: int, prior: Variant, incoming: Variant) -> Variant:
 	if not prior is Vector2 and not incoming is Vector2:
-		return minf(6.0, float(prior) + float(incoming))
+		return float(prior) + float(incoming)
 	var mixed: bool = (prior is Vector2) != (incoming is Vector2)
 	var untyped: Variant = incoming if prior is Vector2 else prior
 	var legacy: int = 0
@@ -230,7 +230,7 @@ func _merge_seed_payload(key: Vector2i, id: int, prior: Variant, incoming: Varia
 		var species: Catalog.Genome = population.catalog.by_id.get(id)
 		if species != null:
 			legacy = Catalog.Registry.variety(species, key)
-	return Population.combine_seeds(prior, incoming, legacy, 6.0)
+	return Population.combine_seeds(prior, incoming, legacy)
 
 
 func _receive_seeds(key: Vector2i, day: int) -> void:

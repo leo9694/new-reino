@@ -415,7 +415,7 @@ func _deposit(arrivals: Dictionary[Vector2i, Dictionary], key: Vector2i, species
 		return amount
 	var payload := Vector2(amount, 0.0) if strain == 0 else Vector2(0.0, amount)
 	if entries.has(species):
-		entries[species] = combine_seeds(entries[species], payload, 0, INF)
+		entries[species] = combine_seeds(entries[species], payload, 0)
 	else:
 		entries[species] = payload
 	return amount
@@ -429,12 +429,11 @@ static func seed_channels(payload: Variant, legacy_strain: int) -> Vector2:
 	return Vector2.ZERO
 
 
-static func combine_seeds(a: Variant, b: Variant, legacy_strain: int, limit: float) -> Variant:
+static func combine_seeds(a: Variant, b: Variant, legacy_strain: int) -> Variant:
 	var sum: Vector2 = seed_channels(a, legacy_strain) + seed_channels(b, legacy_strain)
-	var total: float = sum.x + sum.y
 	if a is Vector2 or b is Vector2:
-		return sum * minf(1.0, limit / maxf(total, 0.000001))
-	return minf(total, limit)
+		return sum
+	return sum.x + sum.y
 
 
 func _update_cover(cell: Cell) -> void:

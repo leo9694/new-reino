@@ -33,8 +33,11 @@ static func harvest(cell: Population.Cell, plot: Population, kind: Kind, amount:
 		if species != 0:
 			return 0.0
 		var pool: Vector2 = cell.soil.bucket.litter
-		var removed: float = minf(amount, pool.x + pool.y)
-		cell.soil.bucket.litter *= 1.0 - removed / maxf(pool.x + pool.y, 0.00001)
+		var stocked: float = pool.x + pool.y
+		if stocked <= 0.0:
+			return 0.0
+		var removed: float = minf(amount, stocked)
+		cell.soil.bucket.litter = pool * (1.0 - removed / stocked)
 		cell.soil.sync_indices()
 		return removed
 	var remaining: float = amount
