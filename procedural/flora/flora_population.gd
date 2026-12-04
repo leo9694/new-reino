@@ -7,8 +7,10 @@ const Soil = preload("res://procedural/flora/soil_resources.gd")
 const Habitat = preload("res://procedural/flora/habitat_suitability.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
 const Phenology = preload("res://procedural/flora/plant_phenology.gd")
+const ResourceProfile = preload("res://procedural/flora/resource_profile.gd")
 const DIRECTIONS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 const MIN_POPULATION: float = 0.006
+const SEED_MASS: float = 0.004
 const COVER_POTENTIAL := [1.75, 2.0, 4.0, 2.5, 3.0, 1.5, 2.0, 1.5, 1.75, 1.5]
 const RANGE_FREQUENCY: Array[float] = [0.39, 0.27, 0.14, 0.065, 0.025]
 
@@ -20,6 +22,7 @@ class Cohort:
 	var seeds: float
 	var biomass: float
 	var last_germination: int = -1
+	var tissues := PackedFloat32Array()
 
 	func count() -> float:
 		return juveniles + adults + old
@@ -47,10 +50,17 @@ var _founder_region := Vector2i(2147483647, 2147483647)
 var _regional_founders: Array[Genome] = []
 var last_soil_usec: int
 var last_resources_usec: int
+var _resource_profiles: Dictionary[int, ResourceProfile] = {}
 
 
 func _init(book: Catalog) -> void:
 	catalog = book
+
+
+func resource_profile(id: int) -> ResourceProfile:
+	if not _resource_profiles.has(id):
+		_resource_profiles[id] = ResourceProfile.from_genome(catalog.by_id[id])
+	return _resource_profiles[id]
 
 
 func add_cell(key: Vector2i, soil: Soil, established: bool = true) -> void:
@@ -152,6 +162,7 @@ func _step_with_reservoirs(key: Vector2i, cell: Cell, ids: Array[int], ending: i
 	growth.resize(ids.size())
 	var total: float = 0.0
 	var weighted_roots: float = 0.0
+	var organic_input: float = 0.0
 	for i: int in range(ids.size()):
 		var id: int = ids[i]
 		var plant: Genome = catalog.by_id[id]
@@ -177,6 +188,23 @@ func _step_with_reservoirs(key: Vector2i, cell: Cell, ids: Array[int], ending: i
 	cell.litter = 0.0
 	cell.soil.sync_indices()
 	last_soil_usec += Time.get_ticks_usec() - started
+	started = Time.get_ticks_usec()
+	for id: int in ids:
+		var cohort: Cohort = cell.residents.get(id)
+		if cohort == null:
+			continue
+		var plant: Genome = catalog.by_id[id]
+		var supplies: ResourceProfile = resource_profile(id)
+		if cohort.tissues.is_empty():
+			cohort.tissues = supplies.initial(cohort.biomass)
+		var maturity: float = cohort.adults / maxf(0.001, cohort.count())
+		var cycle: Vector4 = Phenology.response(plant, cell.soil.current_weather, cell.soil.water)
+		var vigor: float = clampf(cell.soil.nutrients * 0.55 + bucket.hydration() * 0.45, 0.0, 1.0)
+		var decay: float = supplies.advance(cohort.tissues, cohort.biomass, cycle, maturity, vigor, days)
+		cohort.biomass = maxf(0.0, cohort.biomass - decay)
+		organic_input += decay
+	bucket.deposit(organic_input, 0.14)
+	last_resources_usec += Time.get_ticks_usec() - started
 
 
 func accept_seeds(key: Vector2i, births: Dictionary) -> void:
