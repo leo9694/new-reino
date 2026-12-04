@@ -5,6 +5,7 @@ const Field = preload("res://procedural/terrain/world_field.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
 const Clock = preload("res://core/time/world_time.gd")
 const Weather = preload("res://procedural/biomes/weather_state.gd")
+const Events = preload("res://procedural/biomes/weather_events.gd")
 const FORMAT: int = 1
 const DEFAULT_CELL: int = 4000
 const STEP_MINUTES: int = 60
@@ -24,6 +25,7 @@ var _wind := PackedVector2Array()
 var _air := PackedVector4Array() # Moisture, rain mm/h, cloud, trailing rain mm/h.
 var _next := PackedVector4Array()
 var _forcing: FastNoiseLite
+var events: Events
 var _cursor: int
 var _next_minute: int
 var _input_sum: float
@@ -37,6 +39,7 @@ func _init(settings: Field.Settings, instant: int = 720, resolution: int = DEFAU
 	cell_m = resolution if resolution in [2000, 4000, 8000] else DEFAULT_CELL
 	var field := Field.new(settings)
 	extent = field.geography.half_extent
+	events = Events.new(settings.world_seed, extent)
 	dimensions = Vector2i((extent * 2.0 / cell_m).ceil())
 	minute = (instant / STEP_MINUTES) * STEP_MINUTES
 	target = minute
@@ -106,6 +109,9 @@ func _integrate(i: int) -> void:
 	var dt: float = (_next_minute - minute) / 60.0
 	var source: float = lerpf(0.012 + 0.023 * _base[i].y + previous.w * 0.006, 0.064, _base[i].w)
 	var front: float = _front(Vector2(key), _next_minute)
+	var point: Vector2 = center(i)
+	var episode: Events.Episode = events.strongest(point, _next_minute)
+	front += episode.rain_bias() * episode.weight(point, _next_minute)
 	var water: float = maxf(0.0, previous.x + moved + source * dt)
 	var lifted: float = clampf((_base[i].z - _base[maxi(0, i - int(key.x > 0))].z) * 0.003, -0.10, 0.14)
 	var threshold: float = 0.55 + (_base[i].x - 20.0) * 0.009 - front * 0.36 - lifted
@@ -133,7 +139,7 @@ func _transport(i: int, cell: Vector2i) -> float:
 
 
 func _front(key: Vector2, instant: int) -> float:
-	var hours: float = instant / 60.0
+	var hours: float = fposmod(instant / 60.0, 16384.0)
 	return _forcing.get_noise_3d(key.x * 0.51 - hours * 0.055, key.y * 0.51 + hours * 0.018, hours * 0.045)
 
 
@@ -151,6 +157,14 @@ func sample(point: Vector2, instant: int, altitude: float = NAN, shade: float = 
 	var front: float = _front(grid, mini(instant, minute + STEP_MINUTES))
 	var hour: float = posmod(instant, Clock.MINUTES_PER_DAY) / 60.0
 	var result := Weather.new()
+	var event_time: int = mini(instant, minute + STEP_MINUTES)
+	var episode: Events.Episode = events.strongest(point, event_time)
+	result.intensity = episode.weight(point, event_time)
+	if result.intensity > 0.04:
+		result.event = episode.kind
+		result.event_start = episode.start
+		result.event_length = episode.length
+		result.event_radius = episode.radius
 	result.moisture = clampf(air.x + bank * 0.13, 0.0, 1.0)
 	result.rain = air.y
 	result.rain_mean = air.w
@@ -159,8 +173,9 @@ func sample(point: Vector2, instant: int, altitude: float = NAN, shade: float = 
 	result.sunlight = maxf(0.0, cos((hour - 12.0) * TAU / 24.0)) * (1.0 - air.z * 0.63) * (1.0 - shade * 0.55)
 	var wave: float = cos((hour - 15.0) * TAU / 24.0)
 	var elevation: float = altitude - land.z if is_finite(altitude) else 0.0
-	result.temperature = land.x + wave * (6.5 - land.w * 3.2) * (1.0 - air.z * 0.62) - elevation * 0.05 - shade * result.sunlight * 2.4 - front * 3.2
-	result.wind = wind.rotated(front * 1.3) * (4.8 + absf(front) * 12.0)
+	result.temperature = land.x + wave * (6.5 - land.w * 3.2) * (1.0 - air.z * 0.62) - elevation * 0.05 - shade * result.sunlight * 2.4 - front * 3.2 + episode.heat_bias() * result.intensity
+	var gust: float = result.intensity * 13.0 if episode.kind in [Weather.Event.GALE, Weather.Event.STORM] else 0.0
+	result.wind = wind.rotated(front * 1.3) * (4.8 + absf(front) * 12.0 + gust)
 	result.pressure = clampf(0.62 - front * 0.45 - land.z * 0.001, 0.0, 1.0)
 	result.evaporation = clampf((0.48 + result.temperature * 0.025 + result.sunlight * 0.60 + result.wind.length() * 0.055)
 			* (1.16 - result.moisture * 0.45), 0.1, 3.5)

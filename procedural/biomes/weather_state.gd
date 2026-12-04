@@ -17,6 +17,9 @@ var wind := Vector2.ZERO
 var rain_mean: float
 var event: Event = Event.CLEAR
 var intensity: float
+var event_start: int
+var event_length: int
+var event_radius: float
 
 
 func rain_factor() -> float:

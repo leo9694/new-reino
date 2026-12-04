@@ -17,7 +17,7 @@ func refresh(hydro: Hydro, bounds: Rect2) -> void:
 			continue
 		for reach: Hydro.Region.Rivers.Reach in region.reaches:
 			if reach.renderable and Hydro.Balance.channel_wet(reach.discharge, reach.aridity,
-					hydro.runoff, hydro.evaporation, reach.baseflow, hydro.groundwater):
+					hydro.runoff, hydro.effective_evaporation(), reach.baseflow, hydro.groundwater):
 				_add_river(reach, bounds)
 		for lake: Hydro.Depressions.Lake in region.lakes:
 			_add_lake(region, lake, origin, bounds)

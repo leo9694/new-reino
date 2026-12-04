@@ -10,6 +10,7 @@ const Riverbed = preload("res://procedural/hydrology/riverbed_carving.gd")
 const CHUNK_SIZE: int = Settings.CHUNK_SIZE
 const Field = preload("res://procedural/terrain/world_field.gd")
 const State = preload("res://procedural/flora/flora_state.gd")
+const AtmosphericWeather = preload("res://procedural/biomes/weather_state.gd")
 
 const SIM_STEP_SECONDS: float = 900.0
 const RUNOFF_RESPONSE_SECONDS: float = 420.0
@@ -42,6 +43,13 @@ var _last_update_minute: int = -1
 var saves: int
 var lake_epoch: int
 var _region_cursor: int
+var regional_weather: Callable
+var local_rain_factor: float = 1.0
+var local_evaporation: float = 1.0
+
+
+func effective_evaporation() -> float:
+	return evaporation * local_evaporation
 
 
 func configure(settings: Settings) -> void:
@@ -100,7 +108,8 @@ func poll() -> void:
 func _apply_elapsed(simulated_delta: float, simulate_all: bool = true) -> void:
 	if paused:
 		return
-	runoff = lerpf(runoff, weather(), 1.0 - exp(-simulated_delta / RUNOFF_RESPONSE_SECONDS))
+	var response: float = 9000.0 if regional_weather.is_valid() else RUNOFF_RESPONSE_SECONDS
+	runoff = lerpf(runoff, weather(), 1.0 - exp(-simulated_delta / response))
 	_elapsed += simulated_delta
 	var interval: float = maxf(1.0, simulation_interval)
 	if _elapsed >= interval:
@@ -186,12 +195,21 @@ func _simulate_region(region: Region, seconds: float) -> void:
 		var diverted := PackedFloat32Array()
 		transferred.resize(region.lakes.size())
 		diverted.resize(region.lakes.size())
+		var regional_runoff: float = runoff
+		var regional_evaporation: float = evaporation
+		if regional_weather.is_valid():
+			var point: Vector2 = (Vector2(region.key) + Vector2.ONE * 0.5) * Watershed.REGION_METERS
+			var atmospheric: AtmosphericWeather = regional_weather.call(point, _logical_minute)
+			var evaporation_factor: float = atmospheric.evaporation
+			region.climate_runoff = lerpf(region.climate_runoff, precipitation * atmospheric.rain_factor(), 1.0 - exp(-seconds / 9000.0))
+			regional_runoff = region.climate_runoff
+			regional_evaporation *= evaporation_factor
 		for id: int in region.lake_order:
 			var lake: Depressions.Lake = region.lakes[id]
 			var spring: float = region.baseflow[lake.spill]
-			var nominal: float = (region.discharge[lake.spill] - spring) * runoff + spring * groundwater
+			var nominal: float = (region.discharge[lake.spill] - spring) * regional_runoff + spring * groundwater
 			var inflow: float = maxf(0.0, nominal - diverted[id]) + transferred[id]
-			var evap: float = lake.area_m2 * lerpf(0.00000010, 0.0000018, lake.aridity) * evaporation
+			var evap: float = lake.area_m2 * lerpf(0.00000010, 0.0000018, lake.aridity) * regional_evaporation
 			var seep: float = lake.area_m2 * lerpf(0.00000012, 0.0000022, lake.aridity)
 			var next: Balance.Balance = Balance.step(lake.volume_m3, lake.capacity_m3, inflow, evap, seep, seconds)
 			lake.volume_m3 = next.volume
@@ -206,6 +224,8 @@ func _simulate_region(region: Region, seconds: float) -> void:
 
 
 func weather() -> float:
+	if regional_weather.is_valid():
+		return precipitation * local_rain_factor
 	var season: float = 0.88 + 0.40 * sin(TAU * simulated_s / 86400.0)
 	return maxf(0.0, precipitation * season)
 
@@ -226,6 +246,7 @@ func _save_region(region: Region) -> void:
 	for lake: Depressions.Lake in region.lakes:
 		volumes.append(lake.volume_m3)
 	var status: Error = State.save(_region_path(region.key), {"format": 1, "side": region.side, "volumes": volumes,
+			"climate_runoff": region.climate_runoff,
 			"seconds": region.updated_s})
 	if status == OK:
 		region.saved_revision = region.lake_revision
@@ -244,6 +265,9 @@ func _restore_region(region: Region) -> void:
 	for id: int in range(volumes.size()):
 		if is_finite(volumes[id]):
 			region.lakes[id].volume_m3 = clampf(volumes[id], 0.0, region.lakes[id].capacity_m3)
+	var forcing: float = float(data.get("climate_runoff", 0.88))
+	if is_finite(forcing):
+		region.climate_runoff = clampf(forcing, 0.0, 16.0)
 	_simulate_region(region, maxf(0.0, simulated_s - float(data.get("seconds", simulated_s))))
 
 

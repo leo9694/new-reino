@@ -28,6 +28,7 @@ const FrameHistory = preload("res://core/time/frame_history.gd")
 const FieldGeography = preload("res://procedural/terrain/world_geography.gd")
 const TravelMap = preload("res://debug/travel_map.gd")
 const MiniMap = preload("res://debug/exploration_minimap.gd")
+const Atmosphere = preload("res://procedural/biomes/climate_grid.gd")
 
 const REBASE_METERS: float = 1024.0
 const FLIGHT_CEILING: float = 1500.0
@@ -37,6 +38,10 @@ const FLIGHT_CEILING: float = 1500.0
 
 var settings := Settings.new()
 var world_time := TimeEngine.new()
+var climate_grid: Atmosphere
+var local_weather: Atmosphere.Weather
+var _weather_minute: int = -1
+var _weather_point := Vector2.INF
 var ecology: Ecology
 var scheduler := Scheduler.new()
 var frame_history := FrameHistory.new()
@@ -98,7 +103,8 @@ func _ready() -> void:
 	laboratory.add_child(_travel_map)
 	_travel_map.travel_requested.connect(_travel_from_map)
 	stream.external_hydro_clock = true
-	scheduler.register(&"água", _hydrology_step, 5, 0, 250)
+	scheduler.register(&"clima", _climate_step, 6, 0, 200)
+	scheduler.register(&"água", _hydrology_step, 5, 0, 250, [&"clima"])
 	scheduler.register(&"flora", _ecology_step, 4, 0, 700, [&"água"])
 	scheduler.register(&"projeção", _project_ecology, 2, 0, 500, [&"flora"])
 	scheduler.register(&"luz", _light_step, 3, 0, 150)
@@ -476,6 +482,11 @@ func _open_clock(next: Settings) -> bool:
 		folder = world_store.path_for(next.world_id).path_join("flora")
 		world_store.select_world(next.world_id)
 	ecology = Ecology.new(next.world_seed, folder)
+	climate_grid = Atmosphere.new(next, world_time.minute)
+	local_weather = null
+	_weather_minute = -1
+	_weather_point = Vector2.INF
+	stream.hydrology.regional_weather = climate_grid.sample
 	laboratory.performance_lab.clock = world_time
 	laboratory.performance_lab.ecology = ecology
 	laboratory.time_lab.configure(world_time, ecology, _living_flora.visible_recruits)
@@ -486,8 +497,21 @@ func _open_clock(next: Settings) -> bool:
 	return true
 
 
+func _climate_step(minute: int, _delta: float, budget: int) -> void:
+	climate_grid.advance(minute, budget)
+	var point: Vector2 = global_flat()
+	var modeled: int = mini(minute, climate_grid.minute + 59)
+	if _weather_minute != modeled or _weather_point.distance_squared_to(point) > 24.0 * 24.0:
+		_weather_minute = modeled
+		_weather_point = point
+		local_weather = climate_grid.sample(point, modeled)
+
+
 func _hydrology_step(minute: int, _delta: float, budget: int) -> void:
-	stream.hydrology.advance_logical(minute)
+	if local_weather != null:
+		stream.hydrology.local_rain_factor = local_weather.rain_factor()
+		stream.hydrology.local_evaporation = local_weather.evaporation
+	stream.hydrology.advance_logical(mini(minute, climate_grid.minute + 59))
 	stream.hydrology.settle_regions(budget)
 
 

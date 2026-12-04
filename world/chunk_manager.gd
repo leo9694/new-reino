@@ -249,7 +249,7 @@ func camera_water_depth(position: Vector3) -> float:
 	var box: AABB = chunk.water.get_aabb().grow(0.10)
 	if local.y > box.end.y or not Rect2(Vector2(box.position.x, box.position.z), Vector2(box.size.x, box.size.z)).has_point(Vector2(local.x, local.z)):
 		return 0.0
-	return chunk.water_volume.depth_at(local, snappedf(hydrology.runoff, 0.001), hydrology.groundwater, hydrology.evaporation)
+	return chunk.water_volume.depth_at(local, snappedf(hydrology.runoff, 0.001), hydrology.groundwater, hydrology.effective_evaporation())
 
 
 func set_camera_submerged(submerged: bool) -> void:
@@ -265,7 +265,7 @@ func _sync_water_material() -> void:
 		_lake_clock = hydrology.lake_epoch
 		for chunk: Chunk in chunks.values():
 			chunk.update_lakes()
-	var weather := Vector3(snappedf(hydrology.runoff, 0.001), hydrology.evaporation, hydrology.groundwater)
+	var weather := Vector3(snappedf(hydrology.runoff, 0.001), hydrology.effective_evaporation(), hydrology.groundwater)
 	if weather != _water_look:
 		_water_look = weather
 		_water_material.set_shader_parameter(&"weather", weather.x)
@@ -374,7 +374,7 @@ func refresh_flora_water(key: Vector2i, soil: FloraSoil) -> void:
 		return
 	var point: Vector2 = center_point - Vector2(chunk_key) * Job.SIZE
 	soil.depth_m = maxf(Field.Geography.SEA_LEVEL - soil.altitude, chunk.water_volume.depth_at(Vector3(point.x, soil.altitude, point.y),
-			hydrology.runoff, hydrology.groundwater, hydrology.evaporation))
+			hydrology.runoff, hydrology.groundwater, hydrology.effective_evaporation()))
 	soil.inundated = soil.depth_m > 0.035
 
 
