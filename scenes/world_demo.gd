@@ -516,6 +516,7 @@ func _open_clock(next: Settings) -> bool:
 	laboratory.climate_lab.configure(climate_grid, world_time, ecology.population.catalog)
 	laboratory.soil_lab.configure(ecology)
 	laboratory.resources_lab.configure(ecology)
+	laboratory.ecology_lab.configure(ecology)
 	local_weather = null
 	_weather_minute = -1
 	_weather_point = Vector2.INF

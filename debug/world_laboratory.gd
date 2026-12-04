@@ -4,6 +4,7 @@ const PerformanceLab = preload("res://debug/performance_laboratory.gd")
 const GeographyLab = preload("res://debug/geography_laboratory.gd")
 const ClimateLab = preload("res://debug/climate_laboratory.gd")
 const ResourceLab = preload("res://debug/resource_laboratory.gd")
+const EcologyLab = preload("res://debug/ecological_integration_laboratory.gd")
 
 signal graphics_requested
 signal painter_requested
@@ -80,6 +81,7 @@ var geography_lab: GeographyLab
 var climate_lab: ClimateLab
 var soil_lab: ResourceLab
 var resources_lab: ResourceLab
+var ecology_lab: EcologyLab
 var _width_km: OptionButton
 var _length_km: OptionButton
 
@@ -161,6 +163,8 @@ func _ready() -> void:
 	_tab(tabs, "Clima").add_child(climate_lab)
 	soil_lab = _resource_lab(tabs, shortcuts, "Solo", false)
 	resources_lab = _resource_lab(tabs, shortcuts, "Recursos", true)
+	ecology_lab = EcologyLab.new()
+	_tab(tabs, "Ecologia").add_child(ecology_lab)
 	time_lab = WorldTimeLaboratory.new()
 	_tab(tabs, "Tempo").add_child(time_lab)
 	_body = base
@@ -539,6 +543,7 @@ func update_world(settings: Settings, absolute: Vector2, altitude: float, versio
 	climate_lab.player = absolute
 	soil_lab.player = absolute
 	resources_lab.player = absolute
+	ecology_lab.player = absolute
 	if Time.get_ticks_msec() < _next_update:
 		return
 	_player = absolute
