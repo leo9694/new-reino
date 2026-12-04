@@ -243,7 +243,9 @@ func _run() -> void:
 				"mapa publica habitat potencial sob demanda")
 		genome_map._mode.select(1)
 		genome_map._mode.item_selected.emit(1)
-		await process_frame
+		map_limit = Time.get_ticks_msec() + 5000
+		while genome_map._picture.texture == null and Time.get_ticks_msec() < map_limit:
+			await process_frame
 		check(genome_map._picture.texture != null and "residentes" in genome_map._legend.text,
 				"mapa distingue população simulada e habitat potencial")
 		genome_map.hide()
@@ -267,6 +269,14 @@ func _run() -> void:
 		gallery._mode.item_selected.emit(4)
 		check(gallery._left.mesh == gallery._right.mesh and gallery._left.scale.y > gallery._right.scale.y,
 				"ecótipos comparam porte e reutilizam a anatomia")
+		if OS.get_cmdline_user_args().has("--capture-genome"):
+			var texture_limit: int = Time.get_ticks_msec() + 5000
+			while gallery._waiting and Time.get_ticks_msec() < texture_limit:
+				await process_frame
+			await RenderingServer.frame_post_draw
+			check(gallery._viewport.get_texture().get_image().save_png(
+					ProjectSettings.globalize_path("res://docs/screenshots/genoma_ecotipos.png")) == OK,
+					"captura comparação genética")
 		gallery._mode.select(2)
 		gallery._mode.item_selected.emit(2)
 		if OS.get_cmdline_user_args().has("--capture-flora"):

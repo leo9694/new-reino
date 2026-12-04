@@ -1,5 +1,6 @@
 param(
     [switch]$Grafico,
+    [switch]$CapturarGenoma,
     [switch]$Rapido,
     [switch]$Hidrologia,
     [switch]$Persistencia,
@@ -30,6 +31,7 @@ function Invoke-GodotTest {
     $timeout = 45000
     if ($Interactive) {
         $arguments += @('--audio-driver', 'Dummy', '--quit-after', [string]($TempoGrafico * 120), '--', '--benchmark')
+        if ($CapturarGenoma) { $arguments += '--capture-genome' }
         $timeout = $TempoGrafico * 1000
     } else {
         $arguments += @('--headless', '--fixed-fps', '60', '--max-fps', '0', '--quit-after', '10000')

@@ -55,6 +55,7 @@ func _restart() -> void:
 	if not is_node_ready():
 		return
 	_cursor = 0
+	_last_refresh = -1000
 	_image = Image.create(SIDE, SIDE, false, Image.FORMAT_RGB8)
 	_image.fill(UNKNOWN)
 	_picture.texture = null
