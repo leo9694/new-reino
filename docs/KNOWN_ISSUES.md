@@ -16,3 +16,5 @@ As prioridades foram atribuídas pelo efeito observado e pela cobertura disponí
 O solo integrado fecha o balanço local. A ligação volumétrica com os rios e lagos permanece aberta. Consultas regionais mostram a cobertura real de células conhecidas. Os agregados não simulam toda a área descarregada em tempo real. [Solo e recursos](SOIL_RESOURCES.md)
 
 O mapa genético mundial mostra ocorrências simuladas somente nas células residentes e estima o habitat em 32 × 32. A camada de potencial usa relevo e clima sem a resolução hidrológica dos chunks. A diversidade de longo prazo em populações conectadas e o custo de abrir uma região com milhares de candidatas seguem pendentes. [Catálogo global](GLOBAL_FLORA.md)
+
+Os registros ecológicos ilegíveis ficam preservados para recuperação. Uma célula afetada permanece fora da simulação enquanto seu registro estiver incompatível. A rede de parcelas conectadas passou no ensaio controlado; a diversidade do mundo inteiro e o balanço volumétrico entre solo e bacias permanecem em aberto. [Estabilização 2.0](WORLD_STABILITY_2.md)

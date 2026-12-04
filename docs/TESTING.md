@@ -25,3 +25,18 @@ Em **F1 → Desempenho**, valide o balanço de uma amostra de água e verifique 
 ## Testes da flora genética global
 
 `Testar.ps1 -Rapido -Grafico -CapturarGenoma -TempoGrafico 300` cobre o catálogo, os registros legados, o banco de sementes, a galeria e a diferença entre habitat potencial e população residente. `test_global_genome.gd` roda os cenários de 1, 10 e 100 anos em cinco seeds nos modos padrão, rápido e prolongado. O ensaio sintético usa até 10.000 definições em memória e mantém 4 e 24 coortes fixas para estimar o custo ecológico de cada cenário. [Escopo e resultados](GLOBAL_FLORA.md)
+
+## Perfis da estabilização 2.0
+
+Use `Testar.ps1 -PerfilSuite <perfil>`. Os atalhos anteriores continuam disponíveis.
+
+| Perfil | Cobertura |
+| --- | --- |
+| QUICK | Terreno, relógio, agenda e fundação |
+| INTEGRATION | Trânsito de sementes, chuva, seca, NPK, persistência, clima e auditoria hídrica |
+| ECOLOGY | Parcelas, rede de células e testes de solo com pontos até 1.000 anos |
+| PERFORMANCE | Roteiro gráfico comparável a 720p com travessia, costa, clima e saltos |
+| SCALE | Seis tamanhos sintéticos de catálogo e doze condições de habitat |
+| FULL | Todos os scripts headless e a cena Compatibility |
+
+O roteiro `Medir.ps1 -Perfil Leve -EscalaGenetica` isola riqueza local e densidade no renderizador. Use `-ExploracaoMinutos 10`, `30` ou `60` para registrar métricas a cada minuto.

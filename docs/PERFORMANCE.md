@@ -64,3 +64,5 @@ Os valores de CPU e GPU do viewport têm escopo diferente da agenda ambiental. O
 O roteiro `-Solo` acrescenta um salto de 14 dias à medição de travessia. Os tempos de solo e tecidos são subconjuntos do trabalho da flora medido na mesma thread. Valores e limites estão no [relatório de solo e recursos](SOIL_RESOURCES.md).
 
 A etapa 14 usa o mesmo roteiro `Medir.ps1 -Perfil Leve -Ceu -Solo`. O laboratório relata taxa de acerto para malhas e texturas. Os testes de escala medem criação, memória estática e consultas ao índice separadamente das quatro ou 24 coortes residentes. [Medições da etapa](GLOBAL_FLORA.md)
+
+A estabilização 2.0 mantém o roteiro `Medir.ps1 -Perfil Leve -Ceu -Solo -Clima -Fundacao`. Exploração contínua fornece uma série por minuto de FPS, p95/p99, colisão disponível, retenção, atraso e memória estática. A escala gráfica usa câmera fixa e varia riqueza ou número de instâncias em ensaios separados. [Relatório comparativo](WORLD_STABILITY_2.md)

@@ -132,3 +132,7 @@ A revisão de solo e tecidos mantém estes resultados como referência históric
 ## Validação da etapa 14
 
 As novas verificações do catálogo cobrem identificação legada, compatibilidade, transmissão de variedade, serialização e reconhecimento visual. O gate ambiental de 2 ms e a estabilidade demográfica por 100 anos em ecossistemas conectados exigem validação independente. [Relatório da flora genética global](GLOBAL_FLORA.md)
+
+## Estabilização 2.0
+
+A auditoria das catorze etapas está em [WORLD_STABILITY_2.md](WORLD_STABILITY_2.md). Os contratos de [propriedade](DATA_OWNERSHIP.md), [simulação](SIMULATION_PIPELINE.md), [balanço](RESOURCE_BALANCE.md) e [escala](SCALABILITY_REPORT.md) detalham a evidência e os limites.
