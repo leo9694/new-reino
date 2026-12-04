@@ -15,6 +15,8 @@ var _cloud_material: ShaderMaterial
 var _elapsed: float
 var _world_seed: int
 var _has_world: bool
+var _climate_wind := Vector2.ZERO
+var _climate_drift := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -56,6 +58,7 @@ func configure(world_seed: int) -> void:
 	_world_seed = world_seed
 	_has_world = true
 	_elapsed = 0.0
+	_climate_drift = Vector2.ZERO
 	cloud_layer.mesh = _build_cloud_mesh(world_seed)
 
 
@@ -68,16 +71,27 @@ func shade_at(sun_direction: Vector3, daylight: float, twilight: float) -> void:
 		material.set_shader_parameter(&"twilight", twilight)
 
 
+func apply_weather(cloud: float, wind: Vector2) -> void:
+	_climate_wind = wind
+	if cloud_layer == null:
+		return
+	for material: ShaderMaterial in [material_override, _cloud_material]:
+		material.set_shader_parameter(&"weather_cover", cloud)
+
+
 func follow(camera: Camera3D, delta: float, anchor: Vector2i) -> void:
 	if cloud_layer == null:
 		return
 	global_position = camera.global_position
 	_elapsed += delta
+	_climate_drift += _climate_wind * delta * 0.35
+	_climate_drift = Vector2(fposmod(_climate_drift.x, Weather.PERIOD * 2.0),
+			fposmod(_climate_drift.y, Weather.PERIOD * 2.0))
 	var phase := Vector2(posmod(anchor.x * Settings.CHUNK_SIZE, Weather.PERIOD),
 			posmod(anchor.y * Settings.CHUNK_SIZE, Weather.PERIOD))
 	_cloud_material.set_shader_parameter(&"world_origin", phase)
-	_cloud_material.set_shader_parameter(&"low_wind", Weather.wind_phase(_elapsed, 0))
-	_cloud_material.set_shader_parameter(&"high_wind", Weather.wind_phase(_elapsed, 1))
+	_cloud_material.set_shader_parameter(&"low_wind", Weather.wind_phase(_elapsed, 0) + _climate_drift)
+	_cloud_material.set_shader_parameter(&"high_wind", Weather.wind_phase(_elapsed, 1) + _climate_drift * 0.5)
 	_cloud_material.set_shader_parameter(&"flex_phase", fposmod(_elapsed * 0.18, TAU))
 
 

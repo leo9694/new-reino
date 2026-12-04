@@ -29,6 +29,7 @@ const FieldGeography = preload("res://procedural/terrain/world_geography.gd")
 const TravelMap = preload("res://debug/travel_map.gd")
 const MiniMap = preload("res://debug/exploration_minimap.gd")
 const Atmosphere = preload("res://procedural/biomes/climate_grid.gd")
+const Rain = preload("res://rendering/painterly_rain.gd")
 
 const REBASE_METERS: float = 1024.0
 const FLIGHT_CEILING: float = 1500.0
@@ -42,6 +43,10 @@ var climate_grid: Atmosphere
 var local_weather: Atmosphere.Weather
 var _weather_minute: int = -1
 var _weather_point := Vector2.INF
+var _rain := Rain.new()
+var _cloud_cover: float = 0.36
+var _weather_wind := Vector2.ZERO
+var _wetness: float
 var ecology: Ecology
 var scheduler := Scheduler.new()
 var frame_history := FrameHistory.new()
@@ -81,6 +86,7 @@ func _ready() -> void:
 	add_child(_distant_landscape)
 	add_child(_ocean)
 	add_child(painted_sky)
+	add_child(_rain)
 	add_child(_living_flora)
 	laboratory = Laboratory.new()
 	laboratory.stream = stream
@@ -266,6 +272,7 @@ func _process(delta: float) -> void:
 	_distant_landscape.update_region(stream.field, stream.center, stream.anchor, stream.radius, stream.hydrology)
 	_ocean.follow(stream.center, stream.anchor, stream.field.geography)
 	painted_sky.follow(explorer.camera, delta, stream.anchor)
+	_rain.follow(explorer.camera)
 	if DisplayServer.get_name() != "headless":
 		_update_camera_water()
 	if waiting and stream.ready_to_walk(explorer.position):
@@ -473,6 +480,9 @@ func _open_clock(next: Settings) -> bool:
 	_save_clock()
 	_clock_key = key
 	world_time = TimeEngine.new()
+	_cloud_cover = 0.36
+	_weather_wind = Vector2.ZERO
+	_wetness = 0.0
 	_runtime = {}
 	var folder: String = ""
 	if world_store != null and not next.world_id.is_empty():
@@ -563,7 +573,22 @@ func _light_step(_minute: int, delta: float, _budget: int) -> void:
 	_sun_refresh -= delta
 	if _sun_refresh <= 0.0:
 		_sun_refresh = 0.20
+		_project_weather()
 		_update_atmosphere()
+
+
+func _project_weather() -> void:
+	if local_weather == null:
+		return
+	var rain: float = local_weather.rain
+	_cloud_cover = lerpf(_cloud_cover, local_weather.cloud, 0.13)
+	_weather_wind = _weather_wind.lerp(local_weather.wind, 0.16)
+	_wetness = lerpf(_wetness, smoothstep(0.04, 1.8, rain), 0.16 if rain > 0.065 else 0.035)
+	painted_sky.apply_weather(_cloud_cover, _weather_wind)
+	_rain.update_weather(rain, _weather_wind, 0.48 if stream.options.profile == Graphics.Profile.ULTRA else 1.0)
+	stream.painter.ground.set_shader_parameter(&"weather_wetness", _wetness)
+	stream.painter.grass.set_shader_parameter(&"weather_wind", _weather_wind.limit_length(18.0) * 0.06)
+	stream.weather_ripples(smoothstep(0.09, 2.0, rain))
 
 
 func _persist_step(_minute: int, delta: float, _budget: int) -> void:
@@ -626,6 +651,14 @@ func _update_atmosphere() -> void:
 	environment.ambient_light_color = Color("#5975b8").lerp(environment.ambient_light_color, daylight)
 	environment.ambient_light_energy *= lerpf(0.36, 1.0, daylight)
 	environment.fog_light_color = Color("#25365b").lerp(environment.fog_light_color, daylight)
+	if local_weather != null:
+		var mist: float = smoothstep(0.60, 0.94, local_weather.moisture) * smoothstep(0.0, 0.74, _cloud_cover) * 0.42
+		if local_weather.event == Atmosphere.Weather.Event.MIST:
+			mist = maxf(mist, local_weather.intensity * 0.81)
+		sun.light_energy *= 1.0 - smoothstep(0.22, 0.95, _cloud_cover) * 0.69
+		environment.fog_density = lerpf(environment.fog_density, 0.99, mist)
+		environment.fog_depth_begin *= 1.0 - mist * 0.78
+		environment.fog_depth_end *= 1.0 - mist * 0.50
 	Shadows.calibrate_exposure(sun, stream.options)
 	sun.shadow_enabled = stream.options.dynamic_shadows() and direction.y > 0.04
 	painted_sky.shade_at(direction, daylight, twilight)

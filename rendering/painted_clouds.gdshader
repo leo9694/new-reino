@@ -34,7 +34,7 @@ void vertex() {
 	float angle = (COLOR.r - 0.5) * 1.38 + 0.22;
 	vec2 along = vec2(cos(angle), sin(angle));
 	vec2 across = vec2(-along.y, along.x);
-	float width = mix(235.0, 431.0, COLOR.g) * mix(1.0, 1.33, high_layer);
+	float width = mix(235.0, 431.0, COLOR.g) * mix(1.0, 1.33, high_layer) * mix(0.71, 1.25, weather_cover);
 	vec3 dimensions = width * vec3(1.0, mix(0.60, 0.82, COLOR.b) * mix(1.0, 0.56, high_layer),
 			mix(0.67, 0.87, COLOR.b));
 	float flex = sin(flex_phase + CUSTOM0.a * 6.283185) * mix(9.0, 6.0, high_layer);
@@ -64,6 +64,7 @@ void fragment() {
 	pigment = mix(pigment, light_ink, smoothstep(0.35, 0.96, light));
 	float rim = (1.0 - smoothstep(0.0, 0.42, facing)) * smoothstep(-0.35, 0.70, sunny_side);
 	pigment = mix(pigment, light_ink, rim * 0.39);
+	pigment *= mix(1.0, 0.68, smoothstep(0.48, 1.0, weather_cover));
 	float altitude = max(ray.y, 0.0);
 	float haze = (1.0 - smoothstep(0.02, 0.26, altitude)) * smoothstep(900.0, 2900.0, length(world_ray));
 	vec3 air = mix(horizon, middle, smoothstep(0.0, 0.53, altitude));

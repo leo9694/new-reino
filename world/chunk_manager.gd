@@ -260,6 +260,10 @@ func shade_water(daylight: float) -> void:
 	_water_material.set_shader_parameter(&"sunlight", daylight)
 
 
+func weather_ripples(amount: float) -> void:
+	_water_material.set_shader_parameter(&"rain_ripples", amount)
+
+
 func _sync_water_material() -> void:
 	if _lake_clock != hydrology.lake_epoch:
 		_lake_clock = hydrology.lake_epoch

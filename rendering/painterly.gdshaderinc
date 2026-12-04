@@ -3,6 +3,8 @@ uniform bool detailed_brush = false;
 uniform bool micro_normals = false;
 uniform bool slope_projection = false;
 uniform bool grass_motion = false;
+uniform vec2 weather_wind = vec2(0.24, 0.13);
+uniform float weather_wetness = 0.0;
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap;
 uniform sampler2DArray material_colors : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2DArray material_surfaces : repeat_enable, filter_linear_mipmap;
@@ -154,7 +156,7 @@ void vertex() {
 		}
 		float height = max(VERTEX.y, 0.0);
 		float bend = sin(TIME * 1.65 + dot(center.xz, vec2(0.19634954, 0.29452431)));
-		VERTEX.xz += vec2(0.24, 0.13) * bend * height * height;
+		VERTEX.xz += weather_wind * bend * height * height;
 		VERTEX *= fade;
 		NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.47));
 	}
@@ -254,7 +256,7 @@ void fragment() {
 		vec3 face_normal = dot(NORMAL, up) < 0.0 ? -NORMAL : NORMAL;
 		NORMAL = normalize(mix(face_normal, up, 0.35));
 	}
-	ALBEDO = clamp(paint, 0.0, 1.0);
+	ALBEDO = clamp(paint * (1.0 - weather_wetness * 0.21), 0.0, 1.0);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

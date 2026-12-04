@@ -14,6 +14,7 @@ uniform bool camera_submerged = false;
 uniform bool show_falls = true;
 uniform bool painted = true;
 uniform float sunlight = 1.0;
+uniform float rain_ripples = 0.0;
 uniform vec3 shallow_water : source_color = vec3(0.26, 0.62, 0.55);
 uniform vec3 river_water : source_color = vec3(0.16, 0.47, 0.58);
 uniform vec3 lake_water : source_color = vec3(0.20, 0.49, 0.64);
@@ -55,7 +56,7 @@ void vertex() {
 	float speed = length(UV);
 	float angle_a = dot(world_point.xz, vec2(0.93, 0.52)) - TIME * (1.06 + speed * 0.13);
 	float angle_b = dot(world_point.xz, vec2(-0.42, 1.14)) + TIME * 0.84;
-	float motion = smoothstep(0.015, 0.28, depth) * (0.018 + min(speed, 4.0) * 0.003) * CUSTOM0.y;
+	float motion = smoothstep(0.015, 0.28, depth) * (0.018 + min(speed, 4.0) * 0.003 + rain_ripples * 0.009) * CUSTOM0.y;
 	float wave = (sin(angle_a) + 0.52 * sin(angle_b)) * motion;
 	wet_depth = UV2.y - drop + wave;
 	VERTEX.y += wave - drop;
