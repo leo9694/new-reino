@@ -78,16 +78,18 @@ try {
     Write-Host ('Pico de RAM residente do processo (MiB): {0:F1}' -f ($peakWorkingSet / 1MB))
     $passed = $process.ExitCode -eq 0 -and -not ($output -match '(^|\s)(ERROR|SCRIPT ERROR):')
 } finally {
-    $scenarios = foreach ($line in $output) {
-        if ($line -notmatch '^(\S+) fps=') { continue }
-        $scenario = [ordered]@{ name = $Matches[1] }
+    $scenarios = [ordered]@{}
+    foreach ($line in $output) {
+        if ($line -notmatch '^(\S+) (?:fps|amostras|viewport_cpu_ms)=') { continue }
+        $label = $Matches[1]
+        if (-not $scenarios.Contains($label)) { $scenarios[$label] = [ordered]@{ name = $label } }
+        $scenario = $scenarios[$label]
         foreach ($match in [regex]::Matches($line, '([\w]+)=(-?\d+(?:\.\d+)?)(?=\s|$)')) {
             $scenario[$match.Groups[1].Value] = [double]::Parse($match.Groups[2].Value, [Globalization.CultureInfo]::InvariantCulture)
         }
-        $scenario
     }
     $report = @{ name = $script; exitCode = $process.ExitCode; seconds = $watch.Elapsed.TotalSeconds
-        peakWorkingSetMiB = [math]::Round($peakWorkingSet / 1MB, 1); scenarios = @($scenarios); output = $output }
+        peakWorkingSetMiB = [math]::Round($peakWorkingSet / 1MB, 1); scenarios = @($scenarios.Values); output = $output }
     Write-StabilityReport -Directory $Relatorio -Kind 'benchmark' -Options $options -Results @($report) -Passed $passed
     if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue }
     $process.Dispose()

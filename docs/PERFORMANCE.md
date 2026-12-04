@@ -54,3 +54,9 @@ A revisão de 01/12/2026 tem uma comparação própria, incluindo o custo por ca
 Medição de 04/12/2026 com Godot 4.7.2 Compatibility, Intel Core i5-1235U, Intel UHD 32.0.101.7088, Windows 11 e 16 GB de RAM. Roteiro `Medir.ps1 -Perfil Leve -Ceu`, 1280 × 720, seed 28491, raio três e sombras ativas. A travessia de 128 m registrou 118,15 FPS médios, p95 de 9,39 ms e p99 de 13,94 ms, com colisão disponível nas 76 amostras e pico de 451,9 MiB de RAM. Foram publicados 98 chunks, com média de 63,37 ms de geração e publicação. O minimapa amostra o relevo a cada 4 m em segundo plano e guarda até 36 blocos de textura. A medição descreve o jogo com o minimapa visível.
 
 Com rios e lagos, uma repetição do mesmo roteiro registrou 104,04 FPS, p95 de 15,08 ms, p99 de 20,93 ms e pico de 459,9 MiB. Foram gerados 98 chunks, com média de 173,14 ms. Outra janela do jogo estava aberta durante a medição, portanto os números não isolam o custo da camada de água. Em duas passagens com essa janela aberta, trocar o traçado espesso pelo traçado fino reduziu os objetos médios reportados na travessia de 11.576 para 506.
+
+## Protocolo de estabilização
+
+`./Medir.ps1 -Perfil Leve -Ceu -Clima -Fundacao` executa a travessia de 128 m, o percurso costeiro de 384 m, cenas fixas, estados atmosféricos e saltos temporais. Use a mesma máquina, a mesma resolução e uma única instância gráfica em primeiro plano por passagem. O script grava dados de frame time, p95, p99, picos, tamanho da amostra e pico de RAM residente. O 1% low usa a média dos quadros mais lentos. O valor 0 para 0,1% low indica amostra com menos de mil quadros.
+
+Os valores de CPU e GPU do viewport têm escopo diferente da agenda ambiental. O orçamento da agenda é avaliado por p95, p99, pico, fila e atraso lógico, e o streaming mantém seus próprios tempos. Os resultados desta revisão estão no [relatório de estabilidade](WORLD_STABILITY_REPORT.md).

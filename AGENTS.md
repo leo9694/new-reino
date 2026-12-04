@@ -8,6 +8,7 @@
 - Versione mudanças incompatíveis em `core/seeds/world_seed.gd`. Preserve a v1 para a cena finita. Use a versão de paisagem para mudanças na forma do relevo. Use a versão de vegetação para mudanças de composição e aparência que preservam geografia e rochas. Perfis e LOD mudam somente a representação e a distância.
 - Use nomes descritivos, snake_case, tipos explícitos para valores variantes e blocos curtos.
 - Execute `Testar.ps1` antes da entrega e `Medir.ps1` para mudanças de desempenho. Registre build, hardware, resolução, perfil, trajeto e condições da medição.
+- Consulte `docs/TESTING.md` para os roteiros de regressão, persistência, longo prazo e relatórios. Use `docs/WORLD_STABILITY_REPORT.md` para registrar a aprovação da fundação antes de expandir a simulação.
 
 ## Referência Painterly Fantasy
 

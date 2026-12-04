@@ -23,6 +23,8 @@
 
 ## Próximas etapas
 
+A etapa 12 permanece sujeita ao [gate da fundação](WORLD_STABILITY_REPORT.md). Os [testes](TESTING.md) e as [limitações](KNOWN_ISSUES.md) registram o que falta verificar.
+
 1. Soil & Nutrient Engine.
 2. Biological Resource Engine.
 3. Global Flora Genome System.

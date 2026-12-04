@@ -1,0 +1,18 @@
+# Testes do mundo procedural
+
+Execute os comandos da raiz do projeto, no PowerShell. Os testes usam o executável local do Godot.
+
+| Comando | Cobertura |
+| --- | --- |
+| `./Testar.ps1 -Rapido` | Regressões headless com amostragem reduzida nos testes que oferecem modo rápido |
+| `./Testar.ps1 -Grafico` | Suíte headless completa e execução da cena com Compatibility |
+| `./Testar.ps1 -Persistencia` | Relógio, streaming, recarga, mundos independentes e depósitos de sementes |
+| `./Testar.ps1 -Memoria` | Varredura completa de streaming, limites de retenção e crescimento da memória estática da Godot |
+| `./Testar.ps1 -Prolongado` | Cinco seeds, nove condições até 100 anos e os cenários normal e deserto com rio até 1.000 anos em parcelas agregadas |
+| `./Testar.ps1 -Hidrologia -Seed 28491` | Malhas, margens, profundidade, escorrimento e posicionamento de vegetação. Aceita também `-Chunk 'X,Z'` |
+| `./Medir.ps1 -Perfil Leve -Ceu -Clima -Fundacao` | Cenas, travessia, cache, litoral, clima e saltos temporais |
+| `./Medir.ps1 -Perfil Leve -Hidrologia` | Medição gráfica das regiões de rio, margem, lago e cachoeira encontradas pelo roteiro |
+
+Os executores geram JSON e Markdown em `.godot/stability/reports`. Use `-Relatorio <diretório>` para guardar os resultados em outro local. Um erro da Godot, falha de uma asserção ou timeout retorna código diferente de zero e é registrado quando o processo de teste chegou a iniciar. O JSON guarda build, ambiente, versões, argumentos e saída de cada roteiro.
+
+Em **F1 → Desempenho**, valide o balanço de uma amostra de água e verifique a integração da sessão atual. Os botões de diagnóstico leem a sessão e executam cálculos isolados. Medições e verificações podem ser exportadas juntas. A comparação regional e os ensaios ficam em **Clima**, **Flora**, **Hidrologia** e **Geografia**.

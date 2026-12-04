@@ -1,0 +1,14 @@
+# Limitações da fundação
+
+| Prioridade | Limitação |
+| --- | --- |
+| P1 | O balanço atmosférico conserva transporte entre células, com fontes e condensação em unidades internas. A evapotranspiração por cobertura e a contabilidade volumétrica de ponta a ponta exigem investigação antes do fechamento ambiental. |
+| P1 | Saltos grandes usam aproximação climática e ecológica e podem deixar vários dias pendentes durante a recuperação. O orçamento de 2 ms é compartilhado, mas trabalho indivisível ainda pode ultrapassá-lo. |
+| P1 | A água visual dos rios próximos mantém a resposta hídrica suavizada local. Os lagos já usam forçantes regionais independentes. |
+| P1 | A riqueza caiu no microcosmo florestal sem imigração externa. Ainda falta separar sucessão esperada, limitação da parcela e perda indevida de diversidade em regiões conectadas. |
+| P2 | Regiões descarregadas retomam com amostras agregadas, de modo que percursos e históricos de visibilidade diferentes podem produzir pequenas divergências ecológicas. |
+| P2 | A projeção atmosférica representa o entorno do explorador. A chuva em uma célula distante não é desenhada como uma cortina separada no horizonte. |
+| P2 | A geografia e os dois biomas são fixados pela receita inicial. Um evento climático pode abranger boa parte do mapa. |
+| P2 | Nutrientes, matéria orgânica e água do solo são índices provisórios limitados. O suporte em parcelas de solo pobre pode desaparecer em simulações prolongadas. |
+
+As prioridades foram atribuídas pelo efeito observado e pela cobertura disponível. O [relatório de estabilidade](WORLD_STABILITY_REPORT.md) registra os gates e a decisão sobre a etapa 12.

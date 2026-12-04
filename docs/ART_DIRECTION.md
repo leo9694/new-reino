@@ -81,3 +81,5 @@ No mundo finito, a areia acompanha o relevo do litoral e a água usa azuis frios
 ## Clima e estações
 
 As nuvens ganham corpo e tons mais frios quando a cobertura aumenta. A chuva usa traços translúcidos próximos à câmera, a água ondula e o solo escurece progressivamente. A estação modifica a luz e o sub-bosque, enquanto a fenologia de cada genoma controla a aparência das plantas acompanhadas.
+
+Na estabilização, a chuva passou a usar bordas mais suaves e pigmento mais frio à noite. O comparativo usa a mesma seed, câmera, horário e intensidade, com o acabamento inicial acima e a revisão abaixo. [Chuva noturna](screenshots/estabilidade_chuva_noturna.png)

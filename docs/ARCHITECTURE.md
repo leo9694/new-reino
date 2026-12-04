@@ -15,6 +15,8 @@ O mundo principal combina uma envoltória costeira contínua e o relevo regional
 
 A tarefa climática publica o estado de uma hora após processar a grade em lotes. Água e flora usam essa hora publicada e o calendário global. A renderização usa uma amostra local interpolada. Os ensaios do laboratório criam amostras próprias. [Clima e estações](CLIMATE.md)
 
+Cada bacia lagunar recebe chuva, evaporação e recarga de base da amostra atmosférica na sua região. O relógio limita o avanço ao instante climático publicado. Depósitos de sementes de células descarregadas entram no mesmo registro versionado da população, que pode conter apenas sementes até a primeira visita. A carga entrega cada data de dispersão uma só vez em memória e a próxima gravação publica população e depósitos remanescentes em conjunto.
+
 ## Streaming e memória
 
 O mundo usa chaves `Vector2i` para chunks de 64 m. O gerenciador calcula a janela desejada por distância de Chebyshev. O raio de descarregamento tem um chunk a mais que o de geração. Chunks nessa faixa ficam ocultos e podem voltar ao campo de visão sem regeneração. A fila prioriza proximidade e direção. Uma tarefa perde prioridade quando sai da janela ou quando um chunk vizinho muito mais urgente surge na fila.

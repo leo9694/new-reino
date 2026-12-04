@@ -4,6 +4,7 @@ param(
     [switch]$Hidrologia,
     [switch]$Persistencia,
     [switch]$Prolongado,
+    [switch]$Memoria,
     [string]$Relatorio,
     [long]$Seed,
     [ValidatePattern('^-?\d+,-?\d+$')]
@@ -30,7 +31,7 @@ function Invoke-GodotTest {
         $timeout = 180000
     } else {
         $arguments += @('--headless', '--fixed-fps', '60', '--max-fps', '0', '--quit-after', '10000')
-        if ($Rapido) { $UserArguments += '--quick-tests' }
+        if ($Rapido -and -not $Memoria) { $UserArguments += '--quick-tests' }
         if ($Prolongado) {
             $UserArguments += '--long-stability'
             $timeout = 240000
@@ -74,26 +75,28 @@ function Invoke-GodotTest {
 }
 
 function Invoke-Validation {
-if ($Hidrologia) {
-    $filter = @()
-    if ($options.ContainsKey('Seed')) { $filter += "--seed=$Seed" }
-    if ($options.ContainsKey('Chunk')) { $filter += "--chunk=$Chunk" }
-    Invoke-GodotTest -Name 'test_hydrology_audit.gd' -UserArguments $filter
-    if ($Grafico) { Invoke-GodotTest -Name 'graphics_smoke.gd' -Interactive }
-    return
-}
-if ($options.ContainsKey('Seed') -or $options.ContainsKey('Chunk')) {
-    throw 'Use -Hidrologia para escolher seed e chunk.'
-}
+    $suite = [Diagnostics.Stopwatch]::StartNew()
+    $modes = @($Hidrologia, $Persistencia, $Prolongado, $Memoria).Where({ $_ })
+    if ($modes.Count -gt 1) { throw 'Escolha um modo específico de teste por execução.' }
+    if (-not $Hidrologia -and ($options.ContainsKey('Seed') -or $options.ContainsKey('Chunk'))) {
+        throw 'Use -Hidrologia para escolher seed e chunk.'
+    }
 
-$suite = [Diagnostics.Stopwatch]::StartNew()
-$tests = @(Get-ChildItem -LiteralPath (Join-Path $ProjectPath 'tests') -Filter 'test_*.gd' -File | Sort-Object Name)
-if ($Persistencia) { $tests = @($tests | Where-Object Name -In @('test_finite_streaming.gd', 'test_world_ecology.gd', 'test_world_geography.gd', 'test_world_time.gd')) }
-if ($Prolongado) { $tests = @($tests | Where-Object Name -In @('test_flora.gd', 'test_world_ecology.gd', 'test_climate_grid.gd')) }
-if ($tests.Count -eq 0) { throw 'Nenhum teste encontrado.' }
-foreach ($test in $tests) { Invoke-GodotTest -Name $test.Name }
-if ($Grafico) { Invoke-GodotTest -Name 'graphics_smoke.gd' -Interactive }
-Write-Host ('Suite concluida em {0:F2} s.' -f $suite.Elapsed.TotalSeconds)
+    if ($Hidrologia) {
+        $filter = @()
+        if ($options.ContainsKey('Seed')) { $filter += "--seed=$Seed" }
+        if ($options.ContainsKey('Chunk')) { $filter += "--chunk=$Chunk" }
+        Invoke-GodotTest -Name 'test_hydrology_audit.gd' -UserArguments $filter
+    } else {
+        $tests = @(Get-ChildItem -LiteralPath (Join-Path $ProjectPath 'tests') -Filter 'test_*.gd' -File | Sort-Object Name)
+        if ($Persistencia) { $tests = @($tests | Where-Object Name -In @('test_finite_streaming.gd', 'test_world_ecology.gd', 'test_world_geography.gd', 'test_world_time.gd')) }
+        if ($Prolongado) { $tests = @($tests | Where-Object Name -In @('test_flora.gd', 'test_world_ecology.gd', 'test_climate_grid.gd')) }
+        if ($Memoria) { $tests = @($tests | Where-Object Name -EQ 'test_streaming.gd') }
+        if ($tests.Count -eq 0) { throw 'Nenhum teste encontrado.' }
+        foreach ($test in $tests) { Invoke-GodotTest -Name $test.Name }
+    }
+    if ($Grafico) { Invoke-GodotTest -Name 'graphics_smoke.gd' -Interactive }
+    Write-Host ('Suite concluida em {0:F2} s.' -f $suite.Elapsed.TotalSeconds)
 }
 
 $suitePassed = $false

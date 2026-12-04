@@ -1,5 +1,7 @@
 # Procedural Flora Engine
 
+Na estabilização, a dispersão ganhou persistência em células descarregadas. Os registros anteriores continuam legíveis. O ensaio prolongado conserva cinco seeds e 45 cenários até 100 anos. Os cenários Normal e Deserto com rio seguem até 1.000 anos com coortes agregadas. [Resultados](WORLD_STABILITY_REPORT.md)
+
 ## Flora contínua no mundo
 
 O mundo finito preserva as 200 espécies e identifica a flora salva por WorldID. Novos representantes exigem um evento de germinação da própria espécie. A idade do representante começa nesse dia. As cópias salvas antes desse campo continuam legíveis e voltam a registrar novas germinações ao avançar. [Fundação ambiental](WORLD_FOUNDATION.md)
