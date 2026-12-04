@@ -211,13 +211,19 @@ func _queue_seeds(key: Vector2i, day: int, births: Dictionary) -> void:
 			var oldest: Dictionary = pending[dates[0]]
 			var next: Dictionary = pending[dates[1]]
 			for id: int in oldest:
-				next[id] = minf(6.0, float(next.get(id, 0.0)) + float(oldest[id]))
+				next[id] = _merge_seed_payload(key, id, next.get(id, 0.0), oldest[id])
 			pending.erase(dates[0])
 		pending[day] = {}
 	var deposit: Dictionary = pending[day]
 	for id: int in births:
-		deposit[id] = minf(6.0, float(deposit.get(id, 0.0)) + float(births[id]))
+		deposit[id] = _merge_seed_payload(key, id, deposit.get(id, 0.0), births[id])
 	_dirty[key] = true
+
+
+func _merge_seed_payload(key: Vector2i, id: int, prior: Variant, incoming: Variant) -> Variant:
+	var species: Catalog.Genome = population.catalog.by_id.get(id)
+	var legacy: int = Catalog.Registry.variety(species, key) if species != null and (prior is Vector2 or incoming is Vector2) else 0
+	return Population.combine_seeds(prior, incoming, legacy, 6.0)
 
 
 func _receive_seeds(key: Vector2i, day: int) -> void:

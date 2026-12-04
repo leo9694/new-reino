@@ -25,6 +25,8 @@ class Cohort:
 	var tissues := PackedFloat32Array()
 	var seed_proposal: float
 	var germinated_mass: float
+	var strain: int = -1
+	var seed_strain: float = -1.0
 
 	func count() -> float:
 		return juveniles + adults + old
@@ -55,6 +57,7 @@ var _indexed_regions: Dictionary[Vector2i, Dictionary] = {}
 const MAX_INDEXED_REGIONS: int = 32
 var last_soil_usec: int
 var last_resources_usec: int
+var last_founder_usec: int
 var _resource_profiles: Dictionary[int, ResourceProfile] = {}
 
 
@@ -77,13 +80,17 @@ func add_cell(key: Vector2i, soil: Soil, established: bool = true) -> void:
 	if not established:
 		return
 	var region := Vector2i((Vector2(key) / 8.0).floor())
+	var started: int = Time.get_ticks_usec()
 	var candidates: Array = _founders(region, soil)
+	last_founder_usec = Time.get_ticks_usec() - started
 	for species: Genome in candidates:
 		var fit: float = Habitat.score(species, soil, true)
 		var sample: float = _founder_at(species, key, fit)
 		if sample < 0.0:
 			continue
 		var cohort := Cohort.new()
+		if soil.bucket != null:
+			cohort.strain = Catalog.Registry.variety(species, key)
 		cohort.adults = fit * (0.75 + sample * 2.5)
 		cohort.juveniles = cohort.adults * species.pioneer * 0.63
 		cohort.old = cohort.adults * (1.0 - species.pioneer) * 0.18
@@ -119,12 +126,14 @@ func _founders(region: Vector2i, soil: Soil) -> Array:
 
 
 static func founder_roll(species: Genome, key: Vector2i, fit: float) -> float:
-	if fit < 0.25:
-		return -1.0
-	var region := Vector2i((Vector2(key) / 8.0).floor())
-	if _roll(species.id, region, 0, "flora_range") > RANGE_FREQUENCY[species.rarity]:
+	if fit < 0.25 or not regional_presence(species, key):
 		return -1.0
 	return _founder_at(species, key, fit)
+
+
+static func regional_presence(species: Genome, key: Vector2i) -> bool:
+	var region := Vector2i((Vector2(key) / 8.0).floor())
+	return _roll(species.id, region, 0, "flora_range") <= RANGE_FREQUENCY[species.rarity]
 
 
 static func _founder_at(species: Genome, key: Vector2i, fit: float) -> float:
@@ -245,15 +254,25 @@ func _step_with_reservoirs(key: Vector2i, cell: Cell, ids: Array[int], ending: i
 func accept_seeds(key: Vector2i, births: Dictionary) -> void:
 	var cell: Cell = cells[key]
 	for id: int in births:
+		if not catalog.by_id.has(id):
+			continue
+		var delivery: Variant = births[id]
+		var inherited: Vector2 = seed_channels(delivery, Catalog.Registry.variety(catalog.by_id[id], key))
+		var incoming: float = inherited.x + inherited.y
 		if not cell.residents.has(id):
 			var species: Genome = catalog.by_id[id]
 			if Habitat.score(species, cell.soil, true) < 0.15:
 				if cell.soil.bucket != null:
-					cell.soil.bucket.deposit(float(births[id]) * SEED_MASS, 0.12)
+					cell.soil.bucket.deposit(incoming * SEED_MASS, 0.12)
 				continue
 			cell.residents[id] = Cohort.new()
 		var cohort: Cohort = cell.residents[id]
-		var bank: float = cohort.seeds + float(births[id])
+		var bank: float = cohort.seeds + incoming
+		if cell.soil.bucket != null and bank > 0.0:
+			var old_strain: float = cohort.seed_strain
+			if old_strain < 0.0:
+				old_strain = float(cohort.strain if cohort.strain >= 0 else Catalog.Registry.variety(catalog.by_id[id], key))
+			cohort.seed_strain = clampf((cohort.seeds * old_strain + inherited.y) / bank, 0.0, 1.0)
 		cohort.seeds = minf(bank, 2.0 + cell.soil.space * 4.0)
 		if cell.soil.bucket != null:
 			cell.soil.bucket.deposit((bank - cohort.seeds) * SEED_MASS, 0.12)
@@ -272,6 +291,11 @@ func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, 
 		germinate = cohort.seeds * establish * (1.0 - exp(-0.025 * days * activity))
 	if germinate >= 0.001:
 		cohort.last_germination = end_day
+		if cell.soil.bucket != null and (cohort.strain < 0 or cohort.count() < germinate):
+			var likelihood: float = cohort.seed_strain
+			if likelihood < 0.0:
+				likelihood = float(Catalog.Registry.variety(species, key))
+			cohort.strain = int(_roll(species.id, key, end_day, "flora_inherit") < likelihood)
 	var remaining: float = cohort.seeds - germinate
 	cohort.seeds = remaining * exp(-0.003 * days)
 	cohort.seed_proposal = 0.0
@@ -318,6 +342,7 @@ func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, 
 		production *= lerpf(0.70, 1.55, cycle.z) * lerpf(0.78, 1.0, activity)
 	if cell.soil.bucket != null:
 		cohort.seed_proposal = production * lerpf(0.95, 1.05, species.ancestry.w)
+		cohort.seed_proposal *= 0.97 if cohort.strain == 0 else 1.03
 	else:
 		_disperse(key, cell, species, end_day, production, arrivals)
 
@@ -326,18 +351,23 @@ func _disperse(key: Vector2i, cell: Cell, species: Genome, end_day: int, product
 		arrivals: Dictionary[Vector2i, Dictionary]) -> void:
 	cell.seeds_produced += production
 	var share: float = [0.39, 0.71, 0.075, 0.14, 0.12][species.dispersal]
-	var deposited: float = _deposit(arrivals, key, species.id, production * (1.0 - share))
+	var strain: int = -1
+	if cell.soil.bucket != null:
+		strain = cell.residents[species.id].strain
+		if strain < 0:
+			strain = Catalog.Registry.variety(species, key)
+	var deposited: float = _deposit(arrivals, key, species.id, production * (1.0 - share), strain)
 	var direction: int = floori(_roll(species.id, key, end_day, "flora_direction") * DIRECTIONS.size())
 	if species.dispersal == Genome.Dispersal.WIND and cell.soil.current_weather != null:
 		var wind: Vector2 = cell.soil.current_weather.wind
 		if _roll(species.id, key, end_day, "flora_wind") < clampf(wind.length() * 0.08, 0.0, 0.88):
 			direction = (0 if wind.x >= 0.0 else 2) if absf(wind.x) >= absf(wind.y) else (1 if wind.y >= 0.0 else 3)
-	deposited += _deposit(arrivals, key + DIRECTIONS[direction], species.id, production * share)
+	deposited += _deposit(arrivals, key + DIRECTIONS[direction], species.id, production * share, strain)
 	if cell.soil.bucket != null:
 		cell.soil.bucket.deposit(maxf(0.0, production - deposited) * SEED_MASS, 0.12)
 
 
-func _deposit(arrivals: Dictionary[Vector2i, Dictionary], key: Vector2i, species: int, amount: float) -> float:
+func _deposit(arrivals: Dictionary[Vector2i, Dictionary], key: Vector2i, species: int, amount: float, strain: int) -> float:
 	if amount < 0.00001:
 		return 0.0
 	if not cells.has(key) and (not allow_external_seed.is_valid() or not allow_external_seed.call(key)):
@@ -345,8 +375,25 @@ func _deposit(arrivals: Dictionary[Vector2i, Dictionary], key: Vector2i, species
 	if not arrivals.has(key):
 		arrivals[key] = {}
 	var entries: Dictionary = arrivals[key]
-	entries[species] = float(entries.get(species, 0.0)) + amount
+	var payload: Variant = amount if strain < 0 else Vector2(amount, 0.0) if strain == 0 else Vector2(0.0, amount)
+	entries[species] = combine_seeds(entries.get(species, 0.0), payload, 0, INF)
 	return amount
+
+
+static func seed_channels(payload: Variant, legacy_strain: int) -> Vector2:
+	if payload is Vector2:
+		return payload if payload.is_finite() and payload.x >= 0.0 and payload.y >= 0.0 else Vector2.ZERO
+	if (payload is float or payload is int) and is_finite(float(payload)) and payload >= 0.0:
+		return Vector2(float(payload), 0.0) if legacy_strain == 0 else Vector2(0.0, float(payload))
+	return Vector2.ZERO
+
+
+static func combine_seeds(a: Variant, b: Variant, legacy_strain: int, limit: float) -> Variant:
+	var sum: Vector2 = seed_channels(a, legacy_strain) + seed_channels(b, legacy_strain)
+	var total: float = sum.x + sum.y
+	if a is Vector2 or b is Vector2:
+		return sum * minf(1.0, limit / maxf(total, 0.000001))
+	return minf(total, limit)
 
 
 func _update_cover(cell: Cell) -> void:
