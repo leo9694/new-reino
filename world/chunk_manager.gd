@@ -227,6 +227,8 @@ func _build_slice() -> void:
 		chunk.set_collision(distance(_job_key, center) <= COLLISION_RADIUS)
 		chunks[_job_key] = chunk
 		add_child(chunk)
+		if _flora_preview_regions.has(_job_key):
+			_flora_preview_targets[_job_key] = true
 	var took: int = Time.get_ticks_usec() - started
 	_job.work_usec += took
 	max_slice_ms = maxf(max_slice_ms, took / 1000.0)
@@ -324,6 +326,7 @@ func graphics_changed() -> void:
 		_flora_preview_revision += 1
 		for key: Vector2i in _flora_preview_regions:
 			_flora_chunk_revisions[key] = _flora_preview_revision
+			_flora_preview_targets[key] = true
 
 
 func set_flora_preview(cells: Dictionary[Vector2i, PackedVector4Array], day: int) -> void:
@@ -357,7 +360,12 @@ func _queue_flora_view() -> void:
 			_flora_preview_targets[key] = true
 	for key: Vector2i in _flora_preview_regions:
 		if not regions.has(key):
-			_flora_chunk_revisions[key] = _flora_preview_revision
+			if chunks.has(key):
+				_flora_chunk_revisions[key] = _flora_preview_revision
+				_flora_preview_targets[key] = true
+			else:
+				_flora_chunk_revisions.erase(key)
+				_flora_preview_targets.erase(key)
 	_flora_preview_regions = regions
 
 
@@ -414,6 +422,8 @@ func recruit_height(point: Vector2) -> float:
 func _process_flora_preview(deadline: int) -> void:
 	var ratio: int = roundi(Job.SIZE / FloraSoil.CELL_METERS)
 	for key: Vector2i in _flora_preview_targets.keys():
+		if Time.get_ticks_usec() >= deadline:
+			break
 		var chunk: Chunk = chunks.get(key)
 		var active: bool = _flora_preview_regions.has(key)
 		if chunk == null:
@@ -421,7 +431,7 @@ func _process_flora_preview(deadline: int) -> void:
 				_flora_preview_targets.erase(key)
 				_flora_chunk_revisions.erase(key)
 			continue
-		if not chunk.pending.is_empty() or Time.get_ticks_usec() >= deadline:
+		if not chunk.pending.is_empty():
 			continue
 		var cells: Dictionary[Vector2i, PackedVector4Array] = {}
 		if active:
@@ -430,9 +440,10 @@ func _process_flora_preview(deadline: int) -> void:
 		if chunk.contacts != null and chunk.nature._preview_revision != revision:
 			chunk.contacts.set_instance_shader_parameter(&"flora_preview_bounds", _flora_contact_bounds(cells, key * ratio))
 		if chunk.nature.preview_step(cells, key * ratio, options, _nature, _chunk_gap(chunk),
-				revision, deadline) and not active:
+				revision, deadline):
 			_flora_preview_targets.erase(key)
-			_flora_chunk_revisions.erase(key)
+			if not active:
+				_flora_chunk_revisions.erase(key)
 
 
 static func _flora_contact_bounds(cells: Dictionary[Vector2i, PackedVector4Array], origin: Vector2i) -> Vector4:

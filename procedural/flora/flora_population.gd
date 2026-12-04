@@ -253,6 +253,8 @@ func _step_with_reservoirs(key: Vector2i, cell: Cell, ids: Array[int], ending: i
 	cell.soil.sync_indices()
 	last_soil_usec += Time.get_ticks_usec() - started
 	started = Time.get_ticks_usec()
+	var hydration: float = bucket.hydration()
+	var vigor: float = clampf(cell.soil.nutrients * 0.55 + hydration * 0.45, 0.0, 1.0)
 	for id: int in ids:
 		var cohort: Cohort = cell.residents.get(id)
 		if cohort == null:
@@ -263,7 +265,6 @@ func _step_with_reservoirs(key: Vector2i, cell: Cell, ids: Array[int], ending: i
 			cohort.tissues = supplies.initial(cohort.biomass)
 		var maturity: float = cohort.adults / maxf(0.001, cohort.count())
 		var cycle: Vector4 = Phenology.response(plant, cell.soil.current_weather, cell.soil.water)
-		var vigor: float = clampf(cell.soil.nutrients * 0.55 + bucket.hydration() * 0.45, 0.0, 1.0)
 		var production: float = minf(cohort.seed_proposal * lerpf(0.30, 1.0, vigor),
 				maxf(0.0, cohort.biomass - ResourceProfile.sum(cohort.tissues)) / SEED_MASS)
 		if production > 0.0:
@@ -274,7 +275,7 @@ func _step_with_reservoirs(key: Vector2i, cell: Cell, ids: Array[int], ending: i
 		organic_input += decay
 	bucket.deposit(organic_input, 0.14)
 	cell.soil.sync_indices()
-	cell.harvest_pressure *= exp(-days * (0.003 + 0.034 * bucket.hydration() * cell.soil.fertility))
+	cell.harvest_pressure *= exp(-days * (0.003 + 0.034 * hydration * cell.soil.fertility))
 	last_resources_usec += Time.get_ticks_usec() - started
 
 
@@ -316,7 +317,7 @@ func accept_seeds(key: Vector2i, births: Dictionary) -> void:
 func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, days: int,
 		end_day: int, arrivals: Dictionary[Vector2i, Dictionary], water_limit: float = 1.0) -> void:
 	var stay: float = Habitat.score(species, cell.soil)
-	var establish: float = Habitat.score(species, cell.soil, true)
+	var establish: float = Habitat.establishment_score(stay, species, cell.soil)
 	var cycle: Vector4 = Phenology.response(species, cell.soil.current_weather, cell.soil.water)
 	var activity: float = lerpf(0.45, 1.0, cycle.x) * water_limit
 	var mature: float = cohort.juveniles * (1.0 - exp(-species.growth * days * activity / species.maturity_days))

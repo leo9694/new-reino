@@ -571,17 +571,18 @@ func _plant_weather(point: Vector2, soil: FloraSoil, day: int, days: int) -> Atm
 	return climate_grid.sample(point, midpoint * TimeEngine.MINUTES_PER_DAY + 900, soil.altitude, soil.shade, soil.bank_influence)
 
 
-func _project_ecology(_minute: int, delta: float, _budget: int) -> void:
+func _project_ecology(_minute: int, delta: float, budget: int) -> void:
 	_ecology_refresh -= delta
 	if _ecology_refresh <= 0.0:
 		_ecology_refresh = 0.50
 		_soil_tint_target = ecology.soil_tint()
-		if ecology.changed:
-			stream.set_world_flora(ecology.visual_state())
-			_living_flora.select(ecology.recruits())
+		ecology.begin_visual_projection()
 		if not _soil_tint.is_equal_approx(_soil_tint_target):
 			_soil_tint = _soil_tint.lerp(_soil_tint_target, 0.46)
 			stream.painter.ground.set_shader_parameter(&"soil_state", _soil_tint)
+	if ecology.advance_visual_projection(maxi(0, budget - 140)):
+		stream.set_world_flora(ecology.projected_rows)
+		_living_flora.select(ecology.recruits())
 	if DisplayServer.get_name() != "headless":
 		_living_flora.update(delta, stream, botanical)
 

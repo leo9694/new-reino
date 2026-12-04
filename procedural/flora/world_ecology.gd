@@ -42,6 +42,9 @@ var _pending_seed: Dictionary[Vector2i, Dictionary] = {}
 var _save_at: int
 var _cursor: int
 var _extent: int
+var projection_active: bool
+var projected_rows: Dictionary[Vector2i, PackedVector4Array] = {}
+var _projection_cursor: int
 
 
 func _init(world_seed: int, folder: String = "") -> void:
@@ -62,6 +65,7 @@ func move(point: Vector2, available: Callable = Callable()) -> void:
 		return
 	center = next
 	_extent = extent
+	projection_active = false
 	_window.clear()
 	_wanted.clear()
 	for width: int in range(extent + 1):
@@ -402,15 +406,40 @@ func soil_tint() -> Vector4:
 func visual_state() -> Dictionary[Vector2i, PackedVector4Array]:
 	var result: Dictionary[Vector2i, PackedVector4Array] = {}
 	for key: Vector2i in _window:
-		var cell: Population.Cell = population.cells.get(key)
-		if cell != null and cell.last_day > 0:
-			var values: PackedVector4Array = Preview.cell_state(population.catalog, cell, true)
-			var blend: float = smoothstep(0.0, 60.0, float(cell.last_day))
-			for i: int in range(values.size()):
-				values[i] = Vector4.ONE.lerp(values[i], blend)
-			result[key] = values
+		_project_cell(key, result)
 	changed = false
 	return result
+
+
+func begin_visual_projection() -> void:
+	if projection_active or not changed:
+		return
+	projected_rows = {}
+	_projection_cursor = 0
+	projection_active = true
+	changed = false
+
+
+func advance_visual_projection(budget_usec: int) -> bool:
+	if not projection_active or budget_usec <= 0:
+		return false
+	var deadline: int = Time.get_ticks_usec() + budget_usec
+	while _projection_cursor < _window.size() and Time.get_ticks_usec() < deadline:
+		_project_cell(_window[_projection_cursor], projected_rows)
+		_projection_cursor += 1
+	projection_active = _projection_cursor < _window.size()
+	return not projection_active
+
+
+func _project_cell(key: Vector2i, result: Dictionary[Vector2i, PackedVector4Array]) -> void:
+	var cell: Population.Cell = population.cells.get(key)
+	if cell == null or cell.last_day <= 0:
+		return
+	var rows: PackedVector4Array = Preview.cell_state(population.catalog, cell, true)
+	var blend: float = smoothstep(0.0, 60.0, float(cell.last_day))
+	for i: int in range(rows.size()):
+		rows[i] = Vector4.ONE.lerp(rows[i], blend)
+	result[key] = rows
 
 
 func recruits() -> Array[Recruits.Recruit]:

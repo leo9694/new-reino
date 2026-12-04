@@ -32,5 +32,10 @@ static func score(species: Genome, soil: Soil, establishment: bool = false, glob
 	var room: float = lerpf(0.37 + species.competition * 0.17, 1.0, soil.space)
 	var result: float = biome_fit * heat * altitude * wet * sun * food * room
 	if establishment:
-		result *= soil.space * lerpf(0.52 + species.pioneer * 0.48, 1.0, soil.organic)
+		return establishment_score(result, species, soil)
 	return clampf(result, 0.0, 1.0)
+
+
+static func establishment_score(suitability: float, species: Genome, soil: Soil) -> float:
+	var initial_space: float = soil.space * lerpf(0.52 + species.pioneer * 0.48, 1.0, soil.organic)
+	return clampf(suitability * initial_space, 0.0, 1.0)

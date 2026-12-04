@@ -10,6 +10,11 @@ const Scatter = preload("res://procedural/biomes/scatter.gd")
 const RATES := [0.80, 0.82, 0.85, 0.68, 0.52, 0.86, 0.0, 0.0, 0.70, 0.0, 0.65, 0.65]
 # Minimum share of native scatter retained by the live view. The isolated plot uses its raw counts.
 const NATIVE_COVER := [0.86, 0.82, 0.88, 0.77, 0.83, 0.84, 0.0, 0.0, 0.82, 0.0, 0.85, 0.85]
+const CATEGORIES := [
+	[Scatter.Kind.TREE], [Scatter.Kind.SHRUB, Scatter.Kind.DRY], [Scatter.Kind.GRASS, Scatter.Kind.DRY],
+	[Scatter.Kind.FLOWER], [Scatter.Kind.FERN], [Scatter.Kind.FERN], [Scatter.Kind.FERN], [],
+	[Scatter.Kind.CACTUS, Scatter.Kind.AGAVE, Scatter.Kind.PADDLE_CACTUS], [Scatter.Kind.SHRUB, Scatter.Kind.DRY],
+]
 
 
 static func snapshot(plot: Population) -> Dictionary[Vector2i, PackedVector4Array]:
@@ -30,7 +35,7 @@ static func cell_state(book: Catalog, cell: Population.Cell, keep_native_cover: 
 		if living <= 0.0:
 			continue
 		var stages := Vector3(living, cohort.juveniles, cohort.old)
-		for kind: int in _categories(plant):
+		for kind: int in CATEGORIES[plant.functional_type]:
 			totals[kind] += stages
 	var rows := PackedVector4Array()
 	rows.resize(RATES.size())
@@ -50,13 +55,3 @@ static func cell_state(book: Catalog, cell: Population.Cell, keep_native_cover: 
 			width = lerpf(1.0, width, 0.6)
 		rows[kind] = Vector4(chance, height, width, wetness)
 	return rows
-
-static func _categories(plant: Genome) -> Array[int]:
-	match plant.functional_type:
-		Genome.Type.TREE: return [Scatter.Kind.TREE]
-		Genome.Type.SHRUB, Genome.Type.EXOTIC: return [Scatter.Kind.SHRUB, Scatter.Kind.DRY]
-		Genome.Type.GRASS: return [Scatter.Kind.GRASS, Scatter.Kind.DRY]
-		Genome.Type.FLOWER: return [Scatter.Kind.FLOWER]
-		Genome.Type.HERB, Genome.Type.VINE, Genome.Type.MOSS: return [Scatter.Kind.FERN]
-		Genome.Type.SUCCULENT: return [Scatter.Kind.CACTUS, Scatter.Kind.AGAVE, Scatter.Kind.PADDLE_CACTUS]
-		_: return []

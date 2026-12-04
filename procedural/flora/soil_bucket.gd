@@ -84,11 +84,12 @@ func drink(demand: Vector2) -> Vector2:
 
 
 func uptake(mass: float, deep: float) -> float:
-	var present: Vector3 = minerals + deep_minerals
+	var reachable: Vector3 = deep_minerals * clampf(deep, 0.0, 1.0)
+	var present: Vector3 = minerals + reachable
 	var limit: Vector3 = present / NPK
 	var supplied: float = clampf(mass, 0.0, minf(limit.x, minf(limit.y, limit.z)))
 	var request: Vector3 = NPK * supplied
-	var from_deep: Vector3 = (request * deep).max(request - minerals).min(deep_minerals)
+	var from_deep: Vector3 = (request * deep).max(request - minerals).min(reachable)
 	deep_minerals = (deep_minerals - from_deep).max(Vector3.ZERO)
 	minerals = (minerals - (request - from_deep)).max(Vector3.ZERO)
 	return supplied
