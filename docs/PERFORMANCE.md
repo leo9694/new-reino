@@ -62,3 +62,5 @@ Com rios e lagos, uma repetição do mesmo roteiro registrou 104,04 FPS, p95 de 
 Os valores de CPU e GPU do viewport têm escopo diferente da agenda ambiental. O orçamento da agenda é avaliado por p95, p99, pico, fila e atraso lógico, e o streaming mantém seus próprios tempos. Os resultados desta revisão estão no [relatório de estabilidade](WORLD_STABILITY_REPORT.md).
 
 O roteiro `-Solo` acrescenta um salto de 14 dias à medição de travessia. Os tempos de solo e tecidos são subconjuntos do trabalho da flora medido na mesma thread. Valores e limites estão no [relatório de solo e recursos](SOIL_RESOURCES.md).
+
+A etapa 14 usa o mesmo roteiro `Medir.ps1 -Perfil Leve -Ceu -Solo`. O laboratório relata taxa de acerto para malhas e texturas. Os testes de escala medem criação, memória estática e consultas ao índice separadamente das quatro ou 24 coortes residentes. [Medições da etapa](GLOBAL_FLORA.md)

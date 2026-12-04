@@ -85,3 +85,7 @@ As nuvens ganham corpo e tons mais frios quando a cobertura aumenta. A chuva usa
 Na estabilização, a chuva passou a usar bordas mais suaves e pigmento mais frio à noite. O comparativo usa a mesma seed, câmera, horário e intensidade, com o acabamento inicial acima e a revisão abaixo. [Chuva noturna](screenshots/estabilidade_chuva_noturna.png)
 
 O solo próximo recebe um toque de pigmento mais quente em misturas argilosas. Água armazenada e matéria orgânica escurecem a superfície de forma gradual. A folhagem distante usa os materiais compartilhados. Os exemplares próximos usam os estoques de flores e frutos para representar a estação.
+
+## Variação genética da flora
+
+Famílias agrupam anatomias relacionadas sem uniformizar a silhueta. Porte, pigmento e vigor variam dentro da espécie. Compare a anatomia, os tecidos e as paletas em F1 → Flora. Ecótipos e variedades usam o mesmo desenho de base, com ajustes pequenos de porte e cor. [Catálogo global](GLOBAL_FLORA.md)

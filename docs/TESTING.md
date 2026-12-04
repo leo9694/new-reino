@@ -21,3 +21,7 @@ Os executores geram JSON e Markdown em `.godot/stability/reports`. Use `-Relator
 Em **F1 → Desempenho**, valide o balanço de uma amostra de água e verifique a integração da sessão atual. Os botões de diagnóstico leem a sessão e executam cálculos isolados. Medições e verificações podem ser exportadas juntas. A comparação regional e os ensaios ficam em **Clima**, **Flora**, **Hidrologia** e **Geografia**.
 
 `test_soil_resources.gd` verifica conservação local, recarga, decomposição, os 200 perfis por seed, consumo, recarga e estabilidade em cinco seeds. Com `-Prolongado`, os microcosmos de solo passam por 500 e 1.000 anos.
+
+## Testes da flora genética global
+
+`Testar.ps1 -Rapido -Grafico -CapturarGenoma -TempoGrafico 300` cobre o catálogo, os registros legados, o banco de sementes, a galeria e a diferença entre habitat potencial e população residente. `test_global_genome.gd` roda os cenários de 1, 10 e 100 anos em cinco seeds nos modos padrão, rápido e prolongado. O ensaio sintético usa até 10.000 definições em memória e mantém 4 e 24 coortes fixas para estimar o custo ecológico de cada cenário. [Escopo e resultados](GLOBAL_FLORA.md)

@@ -48,3 +48,7 @@ A aba **Flora** amostra nove células ao redor do jogador e cria um experimento 
 O catálogo deriva o DNA visual em um fluxo independente do sorteio ecológico. O gerador morfológico monta geometrias e UVs de tecidos, e o gerador genético calcula máscaras em CPU. O cache em `rendering/botanical_cache.gd` compartilha as máscaras entre estados de vida e mantém até oito bancos de textura, 18 malhas e quatro pedidos pendentes. A cena publica os recursos gráficos prontos na thread principal.
 
 O laboratório isola cenários de abundância e armazena coortes esparsas por célula e seed. Passos diários, semanais e mensais usam dias inteiros. A retomada com a mesma sequência de passos reproduz o estado. Os exemplares de inspeção usam morfologia nova. A distribuição contínua em MultiMesh ainda usa seu gerador anterior.
+
+### Flora genética global
+
+`Catalog` gera as definições históricas e `Registry` indexa os mesmos objetos por espécie, gênero, bioma e faixas ambientais. A simulação e o laboratório principais compartilham o catálogo. A identidade da espécie segue nas coortes, no banco de sementes e nos recursos. As células ativas guardam as duas variedades em proporção no banco, com leitura dos registros anteriores. [Decisões e limites](GLOBAL_FLORA.md)

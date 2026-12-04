@@ -128,3 +128,7 @@ A revisão de solo e tecidos mantém estes resultados como referência históric
 - Projeção e ferramentas de jogo em `world/chunk_manager.gd`, `scenes/world_demo.gd`, `debug/performance_laboratory.gd`, `rendering/painterly_rain.gd` e `rendering/painterly_rain.gdshader`.
 - Infraestrutura em `Testar.ps1`, `Medir.ps1`, `tools/Relatorio.ps1` e `benchmarks/measure_world.gd`. Regressões em `tests/test_climate_grid.gd`, `tests/test_world_ecology.gd`, `tests/test_flora.gd` e `tests/graphics_smoke.gd`.
 - Os comandos e modos de teste estão em [TESTING.md](TESTING.md). O protocolo está em [PERFORMANCE.md](PERFORMANCE.md). Para comparar o código, use `git diff --name-status world-foundation-stabilization-base..HEAD`.
+
+## Validação da etapa 14
+
+As novas verificações do catálogo cobrem identificação legada, compatibilidade, transmissão de variedade, serialização e reconhecimento visual. O gate ambiental de 2 ms e a estabilidade demográfica por 100 anos em ecossistemas conectados exigem validação independente. [Relatório da flora genética global](GLOBAL_FLORA.md)

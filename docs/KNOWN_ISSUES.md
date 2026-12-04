@@ -14,3 +14,5 @@
 As prioridades foram atribuídas pelo efeito observado e pela cobertura disponível. O [relatório de estabilidade](WORLD_STABILITY_REPORT.md) registra os gates e a decisão sobre a etapa 12.
 
 O solo integrado fecha o balanço local. A ligação volumétrica com os rios e lagos permanece aberta. Consultas regionais mostram a cobertura real de células conhecidas. Os agregados não simulam toda a área descarregada em tempo real. [Solo e recursos](SOIL_RESOURCES.md)
+
+O mapa genético mundial mostra ocorrências simuladas somente nas células residentes e estima o habitat em 32 × 32. A camada de potencial usa relevo e clima sem a resolução hidrológica dos chunks. A diversidade de longo prazo em populações conectadas e o custo de abrir uma região com milhares de candidatas seguem pendentes. [Catálogo global](GLOBAL_FLORA.md)
