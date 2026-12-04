@@ -17,6 +17,8 @@ const Manager = preload("res://world/chunk_manager.gd")
 const Settings = preload("res://core/configuration/terrain_settings.gd")
 const Field = preload("res://procedural/terrain/world_field.gd")
 const Riverbed = preload("res://procedural/hydrology/riverbed_carving.gd")
+const GeographyMap = preload("res://debug/genome_distribution_map.gd")
+const Ecology = preload("res://procedural/flora/world_ecology.gd")
 
 var stream: Manager
 var botanical: Botanical
@@ -26,6 +28,9 @@ var world_seed: int
 var world_signature: int
 var _field: Field
 var _catalog: Catalog
+var ecology: Ecology
+var _geography_map: GeographyMap
+var _genera: OptionButton
 var _plot: Population
 var _center: Vector2i
 var _target_day: int
@@ -62,9 +67,11 @@ func _ready() -> void:
 	_biomes = _select(self, ["Todos os biomas", "Floresta baixa", "Deserto"])
 	var filters := HBoxContainer.new()
 	add_child(filters)
-	_families = _select(filters, ["Todas as famílias"] + Catalog.FAMILIES)
+	_families = _select(filters, ["Todas as famílias"] + Catalog.Registry.FAMILIES)
 	_rarities = _select(filters, ["Todas as raridades"] + Genome.RARITIES)
-	for filter: OptionButton in [_biomes, _families, _rarities]:
+	_genera = _select(self, ["Todos os gêneros"])
+	_families.item_selected.connect(_filter_genera)
+	for filter: OptionButton in [_biomes, _genera, _rarities]:
 		filter.item_selected.connect(_filter)
 	_species = _select(self, [])
 	_species.item_selected.connect(func(_index: int) -> void: _selection_changed())
@@ -85,6 +92,14 @@ func _ready() -> void:
 	_gallery.hide()
 	add_child(_gallery)
 	open.toggled.connect(func(enabled: bool) -> void: _gallery.visible = enabled)
+	_button(self, "Comparar com espécie do mesmo gênero", _compare_relative)
+	var map_toggle := CheckButton.new()
+	map_toggle.text = "Distribuição genética mundial"
+	add_child(map_toggle)
+	_geography_map = GeographyMap.new()
+	_geography_map.hide()
+	add_child(_geography_map)
+	map_toggle.toggled.connect(func(enabled: bool) -> void: _geography_map.visible = enabled)
 	add_child(HSeparator.new())
 	var scope := Label.new()
 	scope.text = "O tempo atualiza a vegetação da área amostrada (96 × 96 m). A idade do exemplar 3D tem um controle próprio."
@@ -177,10 +192,10 @@ func _process(delta: float) -> void:
 		return
 	if _field != stream.field:
 		_field = stream.field
-		_catalog = Catalog.new(world_seed)
+		_catalog = ecology.population.catalog if ecology != null else Catalog.new(world_seed)
 		_gallery.reset_selection()
 		_plot = null
-		_filter(0)
+		_filter_genera(0)
 		_reset()
 	if _capture_requested:
 		_capture_area()
@@ -362,12 +377,37 @@ func _filter(_index: int) -> void:
 		return
 	for i: int in range(_catalog.species.size()):
 		var plant: Genome = _catalog.species[i]
-		if (_biomes.selected > 0 and _biomes.selected - 1 != plant.biome
-				or _families.selected > 0 and _families.selected - 1 != plant.functional_type
+		if (_biomes.selected > 0 and plant.biome_affinities[_biomes.selected - 1] <= 0.0
+				or _families.selected > 0 and _families.selected - 1 != plant.family_id
+				or _genera.get_selected_id() > 0 and _genera.get_selected_id() - 1 != plant.genus_id
 				or _rarities.selected > 0 and _rarities.selected - 1 != plant.rarity):
 			continue
 		_species.add_item(plant.name, i)
 	_selection_changed()
+
+
+func _filter_genera(_index: int) -> void:
+	_genera.clear()
+	_genera.add_item("Todos os gêneros", 0)
+	var ids: Array[int] = _catalog.registry.by_genus.keys()
+	ids.sort()
+	for id: int in ids:
+		if _families.selected == 0 or floori(float(id) / Catalog.Registry.GENERA.size()) == _families.selected - 1:
+			_genera.add_item(Catalog.Registry.genus_name(id), id + 1)
+	_filter(0)
+
+
+func _compare_relative() -> void:
+	if _species.selected < 0:
+		return
+	var plant: Genome = _catalog.species[_species.get_selected_id()]
+	for relative: Genome in _catalog.registry.by_genus[plant.genus_id]:
+		if relative != plant:
+			_gallery.show()
+			_gallery.compare_relative(relative)
+			return
+	_travel_status.text = "Este gênero tem uma espécie no catálogo atual."
+	_travel_status.show()
 
 
 func _population_target() -> Vector2:
@@ -450,10 +490,12 @@ func _inspect() -> void:
 	if _species.selected < 0:
 		_info.text = "Nenhuma espécie corresponde aos filtros."
 		_gallery.select_plant(null, stream.art)
+		_geography_map.configure(_field, ecology, null)
 		_update_map(null)
 		return
 	var genome: Genome = _catalog.species[_species.get_selected_id()]
 	_gallery.select_plant(genome, stream.art)
+	_geography_map.configure(_field, ecology, genome)
 	_update_map(genome)
 	var fit: String = ""
 	if _plot != null:
@@ -464,3 +506,16 @@ func _inspect() -> void:
 			genome.family, Genome.RARITIES[genome.rarity], Genome.TYPES[genome.functional_type],
 			genome.height_m.x, genome.height_m.y, genome.maturity_days, genome.water * 100.0,
 			genome.light * 100.0, genome.nutrients * 100.0, fit]
+	var traits: Vector4 = _catalog.registry.genus_traits[genome.genus_id]
+	var family: Vector4 = _catalog.registry.family_traits[genome.family_id]
+	_info.text += "\n%s · espécie %d\nLinhagem (térmica, hídrica, porte, dispersão)\nFamília %s\nGênero %s\nEspécie %s\nAfinidade florestal %.0f%% · deserto %.0f%%\nEcótipos típico, xérico e ribeirinho · variedades A/B" % [
+			Catalog.Registry.genus_name(genome.genus_id), genome.id, str(family.snapped(Vector4.ONE * 0.01)),
+			str(traits.snapped(Vector4.ONE * 0.01)), str(genome.ancestry.snapped(Vector4.ONE * 0.01)),
+			genome.biome_affinities[0] * 100.0, genome.biome_affinities[1] * 100.0]
+	var supply: Population.ResourceProfile = ecology.population.resource_profile(genome.id) if ecology != null \
+			else Population.ResourceProfile.from_genome(genome)
+	var resources: PackedStringArray = []
+	for kind: int in range(supply.shares.size()):
+		if supply.shares[kind] > 0.0:
+			resources.append("%s %.0f%%" % [Population.ResourceProfile.LABELS[kind], supply.shares[kind] * 100.0])
+	_info.text += "\nPotencial por tecido · %s" % " · ".join(resources)

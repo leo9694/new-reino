@@ -6,6 +6,7 @@ const Cache = preload("res://rendering/botanical_cache.gd")
 const Art = preload("res://core/configuration/art_settings.gd")
 const Builder = preload("res://procedural/geometry/natural_mesh.gd")
 const Old = preload("res://procedural/geometry/vegetation_models.gd")
+const Registry = preload("res://procedural/flora/genome_registry.gd")
 
 var cache: Cache
 var art: Art
@@ -36,7 +37,7 @@ func _ready() -> void:
 	add_child(_titles)
 	var controls := HBoxContainer.new()
 	add_child(controls)
-	for text: String in ["Comparar espécies", "Silhuetas", "Anterior e atual"]:
+	for text: String in ["Comparar espécies", "Silhuetas", "Anterior e atual", "Variedades", "Ecótipos"]:
 		_mode.add_item(text)
 	controls.add_child(_mode)
 	_mode.item_selected.connect(func(_index: int) -> void: _refresh())
@@ -110,6 +111,12 @@ func select_plant(plant: Genome, look: Art) -> void:
 		_refresh()
 
 
+func compare_relative(plant: Genome) -> void:
+	_pinned = plant
+	_mode.select(0)
+	_refresh()
+
+
 func reset_selection() -> void:
 	_pinned = null
 	_selected = null
@@ -145,9 +152,18 @@ func _refresh() -> void:
 	var other: Genome = _pinned if _pinned != null else _selected
 	var silhouette: bool = _mode.selected == 1
 	var legacy: bool = _mode.selected == 2
-	var left_plant: Genome = _selected if legacy else other
+	var adaptation: bool = _mode.selected >= 3
+	var left_plant: Genome = _selected if legacy or adaptation else other
 	var left_height: float = _place(_left, left_plant, silhouette, legacy)
 	var right_height: float = _place(_right, _selected, silhouette, false)
+	if adaptation:
+		var colors: PackedColorArray = _right.material_override.get_shader_parameter(&"tissue_tint")
+		var dry: bool = _mode.selected == 4
+		var tint := Color(1.05, 1.0, 0.91) if dry else Color(0.94, 1.02, 1.05)
+		for organ: int in [Genome.Visual.Organ.LEAF, Genome.Visual.Organ.SUCCULENT, Genome.Visual.Organ.PETAL]:
+			colors[organ] *= tint
+		_right.material_override.set_shader_parameter(&"tissue_tint", colors)
+		_right.scale *= 0.94 if dry else 1.04
 	var height: float = maxf(left_height, right_height)
 	var width: float = maxf(_left.mesh.get_aabb().size.x * _left.scale.x, _right.mesh.get_aabb().size.x * _right.scale.x)
 	var separation: float = maxf(width * 0.65, height * 0.30)
@@ -173,6 +189,8 @@ func _refresh() -> void:
 		if selected_tissue == organ:
 			_tissue.select(_tissue.item_count - 1)
 	_titles.text = "%s  |  %s" % ["Receita anterior" if legacy else left_plant.name, _selected.name]
+	if adaptation:
+		_titles.text = "%s · Típico / Xérico" % _selected.name if _mode.selected == 4 else "%s · Variedade A / B" % _selected.name
 	_waiting = not silhouette
 	set_process(_waiting)
 	_refresh_tissue()
@@ -202,7 +220,8 @@ func _process(_delta: float) -> void:
 		return
 	var ready: bool = cache.bind_texture(_right.material_override, _selected, _lod.selected)
 	if _mode.selected != 2:
-		ready = cache.bind_texture(_left.material_override, _pinned if _pinned != null else _selected, _lod.selected) and ready
+		var left_plant: Genome = _pinned if _pinned != null and _mode.selected < 3 else _selected
+		ready = cache.bind_texture(_left.material_override, left_plant, _lod.selected) and ready
 	if ready:
 		_waiting = false
 		set_process(false)

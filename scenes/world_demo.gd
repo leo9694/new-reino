@@ -506,6 +506,7 @@ func _open_clock(next: Settings) -> bool:
 		world_store.select_world(next.world_id)
 	ecology = Ecology.new(next.world_seed, folder)
 	ecology.integrated_resources = true
+	laboratory._flora_lab.ecology = ecology
 	_soil_tint = Vector4.ZERO
 	_soil_tint_target = Vector4.ZERO
 	stream.painter.ground.set_shader_parameter(&"soil_state", _soil_tint)

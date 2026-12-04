@@ -98,6 +98,14 @@ func _process(_delta: float) -> void:
 			botanical.last_geometry_bake_usec / 1000.0, botanical.last_bake_usec / 1000.0]
 	_stats.text += "\nDentro da flora · solo %d µs · recursos %d µs" % [
 			ecology.population.last_soil_usec, ecology.population.last_resources_usec]
+	var registry: Ecology.Catalog.Registry = ecology.population.catalog.registry
+	var associations: int = 0
+	for members: Array in registry.by_biome.values():
+		associations += members.size()
+	_stats.text += "\nGenética · %d espécies · %d famílias · %d gêneros · %d associações\nEcótipos %d · variedades %d · consultas de fundadores %d µs\nReutilizações da botânica · %d malhas · %d texturas" % [
+			registry.by_id.size(), registry.family_traits.size(), registry.by_genus.size(), associations,
+			registry.ECOTYPES.size(), registry.by_id.size() * 2, ecology.population.last_founder_usec,
+			botanical.mesh_hits, botanical.texture_hits]
 	_stats.text += "\n%s · %s · clima %d/%d min · água %.1f h simuladas" % [
 			clock.label(), Atmosphere.Seasons.label(Atmosphere.Seasons.progress(clock.minute, climate.year_days)),
 			climate.minute, clock.minute, stream.hydrology.simulated_s / 3600.0]
