@@ -41,6 +41,7 @@ var cells: Dictionary[Vector2i, Cell] = {}
 var catalog: Catalog
 var day: int
 var abundance: float
+var allow_external_seed: Callable
 
 
 func _init(book: Catalog) -> void:
@@ -179,7 +180,9 @@ func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, 
 
 
 func _deposit(arrivals: Dictionary[Vector2i, Dictionary], key: Vector2i, species: int, amount: float) -> void:
-	if amount < 0.00001 or not cells.has(key):
+	if amount < 0.00001:
+		return
+	if not cells.has(key) and (not allow_external_seed.is_valid() or not allow_external_seed.call(key)):
 		return
 	if not arrivals.has(key):
 		arrivals[key] = {}

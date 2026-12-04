@@ -15,7 +15,7 @@ const NEAR_RADIUS: int = 1
 const MAX_RADIUS: int = 3
 const MAX_CACHED: int = 81
 const MAX_SEED_DAYS: int = 24
-const CELL_FORMAT: int = 1
+const CELL_FORMAT: int = Seed.FLORA_CELL_STATE_VERSION
 const WINDOW_HYSTERESIS_M: float = 2.0
 
 var population: Population
@@ -48,6 +48,8 @@ func _init(world_seed: int, folder: String = "") -> void:
 
 
 func move(point: Vector2, available: Callable = Callable()) -> void:
+	if not storage.is_empty():
+		population.allow_external_seed = available
 	var next := Vector2i((point / Soil.CELL_METERS).floor())
 	var extent: int = mini(MAX_RADIUS, maxi(radius, NEAR_RADIUS))
 	var window := Rect2(Vector2(center) * Soil.CELL_METERS, Vector2.ONE * Soil.CELL_METERS)
@@ -177,7 +179,7 @@ func _step_cell(key: Vector2i, target_day: int, rain: float, stride: int, refres
 
 func _queue_seeds(key: Vector2i, day: int, births: Dictionary) -> void:
 	if not _pending_seed.has(key):
-		_pending_seed[key] = {}
+		_pending_seed[key] = _cell_record(key).get("pending", {}) if not population.cells.has(key) else {}
 	var pending: Dictionary = _pending_seed[key]
 	if not pending.has(day):
 		if pending.size() >= MAX_SEED_DAYS:
@@ -232,11 +234,11 @@ func _cell_path(key: Vector2i) -> String:
 
 
 func _load_cell(key: Vector2i) -> bool:
-	if storage.is_empty():
+	var record: Dictionary = _cell_record(key)
+	if record.is_empty():
 		return false
-	var record: Dictionary = State.load_snapshot(_cell_path(key))
-	if record.get("cell_format") != CELL_FORMAT or record.get("center") != key:
-		return false
+	if not _pending_seed.has(key) and record.get("pending") is Dictionary and not record.pending.is_empty():
+		_pending_seed[key] = record.pending
 	var restored: Population = State.restore(population.catalog, record)
 	if restored == null:
 		return false
@@ -253,23 +255,41 @@ func _load_cell(key: Vector2i) -> bool:
 		cell.representative_species = representative[0]
 		cell.representative_birth = representative[1]
 	population.cells[key] = cell
-	if record.get("pending") is Dictionary and not record.pending.is_empty():
-		_pending_seed[key] = record.pending
 	last_update_day = maxi(last_update_day, cell.last_day)
 	return true
 
 
+func _cell_record(key: Vector2i) -> Dictionary:
+	if storage.is_empty():
+		return {}
+	var record: Dictionary = State.load_snapshot(_cell_path(key))
+	if record.get("cell_format") not in [1, CELL_FORMAT] or record.get("center") != key \
+			or record.get("format") != State.FORMAT or record.get("flora") != Seed.FLORA_VERSION \
+			or record.get("seed") != population.catalog.world_seed:
+		return {}
+	if not record.get("pending") is Dictionary:
+		record["pending"] = {}
+	return record
+
+
 func _save_cell(key: Vector2i) -> bool:
 	if not storage.is_empty():
-		var cell: Population.Cell = population.cells[key]
-		var record := {"format": State.FORMAT, "cell_format": CELL_FORMAT, "flora": Seed.FLORA_VERSION,
-				"seed": population.catalog.world_seed, "day": cell.last_day, "center": key,
-				"cells": [State.cell_row(key, cell)], "pending": _pending_seed.get(key, {}),
-				"events": Vector3(cell.germinated, cell.deaths, cell.seeds_produced),
-				"representative": [cell.representative_species, cell.representative_birth]}
+		var cell: Population.Cell = population.cells.get(key)
+		var record: Dictionary = _cell_record(key) if cell == null else {}
+		record.merge({"format": State.FORMAT, "flora": Seed.FLORA_VERSION,
+				"seed": population.catalog.world_seed, "day": 0, "center": key, "cells": []})
+		record["cell_format"] = CELL_FORMAT
+		record["pending"] = _pending_seed.get(key, {})
+		if cell != null:
+			record["day"] = cell.last_day
+			record["cells"] = [State.cell_row(key, cell)]
+			record["events"] = Vector3(cell.germinated, cell.deaths, cell.seeds_produced)
+			record["representative"] = [cell.representative_species, cell.representative_birth]
 		if State.save(_cell_path(key), record) != OK:
 			return false
 		saves += 1
+		if cell == null:
+			_pending_seed.erase(key)
 	_dirty.erase(key)
 	return true
 

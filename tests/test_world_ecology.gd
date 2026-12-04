@@ -59,6 +59,10 @@ func _initialize() -> void:
 	var consumed: float = ecology.consume_resource(first, Ecology.Resources.Kind.ORGANIC, stock + 1.0)
 	good = good and is_equal_approx(consumed, stock) and ecology.query_resource(first, Ecology.Resources.Kind.ORGANIC) == 0.0
 	good = good and _check_new_position(ecology, first)
+	var dispersed: bool = _check_unloaded_seed_delivery(folder)
+	if not dispersed:
+		printerr("A dispersão perdeu ou duplicou sementes em célula descarregada.")
+	good = good and dispersed
 	for file: String in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)
@@ -69,6 +73,48 @@ func _initialize() -> void:
 
 func _soil(key: Vector2i) -> Soil:
 	return Soil.sample(_field, key)
+
+
+func _check_unloaded_seed_delivery(folder: String) -> bool:
+	var key := Vector2i(49, 51)
+	var ecology := Ecology.new(28491, folder)
+	var species: int = ecology.population.catalog.species[0].id
+	ecology.move(Soil.center(Vector2i.ZERO), func(destination: Vector2i) -> bool: return destination == key)
+	var arrivals: Dictionary[Vector2i, Dictionary] = {}
+	ecology.population._deposit(arrivals, key, species, 1.0)
+	ecology.population._deposit(arrivals, key + Vector2i.ONE, species, 1.0)
+	if arrivals.size() != 1 or not arrivals.has(key):
+		return false
+	ecology._queue_seeds(key, 4, arrivals[key])
+	ecology.flush()
+	var good: bool = not ecology.population.cells.has(key) and not ecology._pending_seed.has(key)
+	ecology = Ecology.new(28491, folder)
+	ecology._queue_seeds(key, 4, {species: 2.0})
+	ecology.flush()
+	ecology = Ecology.new(28491, folder)
+	if ecology._load_cell(key):
+		return false
+	good = good and is_equal_approx(float(ecology._pending_seed.get(key, {}).get(4, {}).get(species, -1)), 3.0)
+	var soil := Soil.new()
+	soil.space = 1.0
+	ecology.population.add_cell(key, soil, false)
+	var cell: Ecology.Population.Cell = ecology.population.cells[key]
+	cell.residents[species] = Ecology.Population.Cohort.new()
+	ecology._receive_seeds(key, 4)
+	ecology._receive_seeds(key, 4)
+	cell.last_day = 4
+	var cohort: Ecology.Population.Cohort = cell.residents.get(species)
+	good = good and cohort != null and is_equal_approx(cohort.seeds, 3.0)
+	ecology.flush()
+	ecology = Ecology.new(28491, folder)
+	ecology._queue_seeds(key, 5, {species: 0.5})
+	ecology.flush()
+	ecology = Ecology.new(28491, folder)
+	if not ecology._load_cell(key):
+		return false
+	ecology._receive_seeds(key, 5)
+	ecology._receive_seeds(key, 5)
+	return good and is_equal_approx(ecology.population.cells[key].residents[species].seeds, 3.5)
 
 
 func _check_long_evolution() -> int:
