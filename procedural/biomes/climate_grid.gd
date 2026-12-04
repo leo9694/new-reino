@@ -6,6 +6,7 @@ const Seed = preload("res://core/seeds/world_seed.gd")
 const Clock = preload("res://core/time/world_time.gd")
 const Weather = preload("res://procedural/biomes/weather_state.gd")
 const Events = preload("res://procedural/biomes/weather_events.gd")
+const Seasons = preload("res://procedural/biomes/seasons.gd")
 const FORMAT: int = 1
 const DEFAULT_CELL: int = 4000
 const STEP_MINUTES: int = 60
@@ -28,6 +29,7 @@ var _forcing: FastNoiseLite
 var events: Events
 var _cursor: int
 var _next_minute: int
+var _step_annual: float
 var _input_sum: float
 var _rain_sum: float
 var _transport_sum: float
@@ -82,6 +84,7 @@ func advance(instant: int, allowance_usec: int) -> void:
 		@warning_ignore("integer_division")
 		var gap: int = (target - minute) / STEP_MINUTES
 		_next_minute = minute + (24 if gap > 720 else (6 if gap > 168 else 1)) * STEP_MINUTES
+		_step_annual = Seasons.progress(_next_minute, year_days)
 		_input_sum = 0.0
 		_rain_sum = 0.0
 		_transport_sum = 0.0
@@ -107,14 +110,15 @@ func _integrate(i: int) -> void:
 	var previous: Vector4 = _air[i]
 	var moved: float = _transport(i, key)
 	var dt: float = (_next_minute - minute) / 60.0
-	var source: float = lerpf(0.012 + 0.023 * _base[i].y + previous.w * 0.006, 0.064, _base[i].w)
+	var wet_season: float = Seasons.wet(_step_annual, _base[i].w, _base[i].y)
+	var source: float = lerpf(0.012 + 0.023 * _base[i].y + previous.w * 0.006, 0.064, _base[i].w) * (1.0 + wet_season * 0.27)
 	var front: float = _front(Vector2(key), _next_minute)
 	var point: Vector2 = center(i)
 	var episode: Events.Episode = events.strongest(point, _next_minute)
 	front += episode.rain_bias() * episode.weight(point, _next_minute)
 	var water: float = maxf(0.0, previous.x + moved + source * dt)
 	var lifted: float = clampf((_base[i].z - _base[maxi(0, i - int(key.x > 0))].z) * 0.003, -0.10, 0.14)
-	var threshold: float = 0.55 + (_base[i].x - 20.0) * 0.009 - front * 0.36 - lifted
+	var threshold: float = 0.55 + (_base[i].x - 20.0) * 0.009 - front * 0.36 - lifted - wet_season * 0.11
 	var condensation: float = maxf(0.0, water - threshold) * (1.0 - exp(-dt * maxf(0.10, 0.20 + front * 0.62)))
 	var removed: float = clampf(condensation, 0.0, water)
 	var rainfall: float = removed * 15.0 / dt
@@ -157,6 +161,10 @@ func sample(point: Vector2, instant: int, altitude: float = NAN, shade: float = 
 	var front: float = _front(grid, mini(instant, minute + STEP_MINUTES))
 	var hour: float = posmod(instant, Clock.MINUTES_PER_DAY) / 60.0
 	var result := Weather.new()
+	result.annual = Seasons.progress(instant, year_days)
+	var latitude: float = clampf(point.y / extent.y, -1.0, 1.0)
+	var season_heat: float = Seasons.heat(result.annual)
+	result.daylight_hours = Seasons.day_length(result.annual, latitude)
 	var event_time: int = mini(instant, minute + STEP_MINUTES)
 	var episode: Events.Episode = events.strongest(point, event_time)
 	result.intensity = episode.weight(point, event_time)
@@ -170,12 +178,14 @@ func sample(point: Vector2, instant: int, altitude: float = NAN, shade: float = 
 	result.rain_mean = air.w
 	result.cloud = air.z
 	result.coast = land.w
-	result.sunlight = maxf(0.0, cos((hour - 12.0) * TAU / 24.0)) * (1.0 - air.z * 0.63) * (1.0 - shade * 0.55)
+	result.sunlight = maxf(0.0, cos((hour - 12.0) * TAU / 24.0) * 0.59 + Seasons.solar_lift(result.annual, latitude)) / 0.78
+	result.sunlight *= (1.0 - air.z * 0.63) * (1.0 - shade * 0.55)
 	var wave: float = cos((hour - 15.0) * TAU / 24.0)
 	var elevation: float = altitude - land.z if is_finite(altitude) else 0.0
 	result.temperature = land.x + wave * (6.5 - land.w * 3.2) * (1.0 - air.z * 0.62) - elevation * 0.05 - shade * result.sunlight * 2.4 - front * 3.2 + episode.heat_bias() * result.intensity
+	result.temperature += season_heat * lerpf(6.3, 2.8, land.w) * (0.8 + absf(latitude) * 0.28)
 	var gust: float = result.intensity * 13.0 if episode.kind in [Weather.Event.GALE, Weather.Event.STORM] else 0.0
-	result.wind = wind.rotated(front * 1.3) * (4.8 + absf(front) * 12.0 + gust)
+	result.wind = wind.rotated(front * 1.3 + season_heat * 0.24) * (4.8 + absf(front) * 12.0 + gust)
 	result.pressure = clampf(0.62 - front * 0.45 - land.z * 0.001, 0.0, 1.0)
 	result.evaporation = clampf((0.48 + result.temperature * 0.025 + result.sunlight * 0.60 + result.wind.length() * 0.055)
 			* (1.16 - result.moisture * 0.45), 0.1, 3.5)

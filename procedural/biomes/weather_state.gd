@@ -20,6 +20,8 @@ var intensity: float
 var event_start: int
 var event_length: int
 var event_radius: float
+var annual: float
+var daylight_hours: float
 
 
 func rain_factor() -> float:

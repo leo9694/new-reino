@@ -498,6 +498,7 @@ func _open_clock(next: Settings) -> bool:
 
 
 func _climate_step(minute: int, _delta: float, budget: int) -> void:
+	climate_grid.year_days = world_time.days_per_month * world_time.months_per_year
 	climate_grid.advance(minute, budget)
 	var point: Vector2 = global_flat()
 	var modeled: int = mini(minute, climate_grid.minute + 59)
@@ -604,6 +605,9 @@ func _update_atmosphere() -> void:
 	var angle: float = (world_time.hour() - 12.0) * TAU / 24.0
 	var direction := Vector3(-0.54 * cos(angle) - sin(angle) * 0.74, 0.59 * cos(angle),
 			0.60 * cos(angle) - sin(angle) * 0.67)
+	if climate_grid != null:
+		var annual: float = Atmosphere.Seasons.progress(world_time.minute, world_time.days_per_month * world_time.months_per_year)
+		direction.y += Atmosphere.Seasons.solar_lift(annual, clampf(global_flat().y / climate_grid.extent.y, -1.0, 1.0))
 	direction = direction.normalized()
 	sun.look_at(sun.global_position - direction)
 	var daylight: float = smoothstep(-0.17, 0.26, direction.y)
