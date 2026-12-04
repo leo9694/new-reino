@@ -37,3 +37,9 @@
 - Use o instante lógico existente e uma grade atmosférica compacta. Preserve a conservação do transporte entre células e teste a integração com diferentes orçamentos.
 - Versione o estado climático dentro da sessão do WorldID. Mantenha a classificação geográfica e os identificadores das espécies independentes do clima dinâmico.
 - Compare chuva, vento e neblina na mesma câmera. Mantenha ensaios climáticos isolados e peça confirmação para saltos no tempo do mundo.
+
+## Solo e recursos biológicos
+
+- Preserve um estoque por recurso. O solo mantém água por camada em mm e NPK em g/m². A hidrologia mantém o volume dos corpos d’água. Trate intercâmbios ainda aproximados como fronteiras explícitas de balanço.
+- Aloque tecidos dentro da biomassa da coorte. Use o banco existente para sementes e mantenha os experimentos de consumo isolados.
+- Valide conservação, migração dos registros da flora e consulta regional antes de ampliar a simulação. Use `Testar.ps1 -Prolongado` e `Medir.ps1 -Perfil Leve -Ceu -Solo`.

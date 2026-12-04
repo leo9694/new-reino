@@ -11,6 +11,8 @@ const Recruits = preload("res://procedural/flora/flora_recruits.gd")
 const Resources = preload("res://procedural/flora/flora_resources.gd")
 
 const BUDGET_USEC: int = 1000
+const SOIL_SLICE_USEC: int = 200
+const RESOURCE_SLICE_USEC: int = 100
 const NEAR_RADIUS: int = 1
 const MAX_RADIUS: int = 3
 const MAX_CACHED: int = 81
@@ -33,6 +35,7 @@ var integrated_resources: bool
 var _window: Array[Vector2i] = []
 var _distant: Array[Vector2i] = []
 var _distant_cursor: int
+var _distant_turn: int
 var _wanted: Dictionary[Vector2i, bool] = {}
 var _dirty: Dictionary[Vector2i, bool] = {}
 var _pending_seed: Dictionary[Vector2i, Dictionary] = {}
@@ -87,8 +90,11 @@ func update(target_day: int, rain: float, soil_at: Callable, refresh_water: Call
 	if _window.is_empty():
 		return
 	var started: int = Time.get_ticks_usec()
+	_distant_turn = (_distant_turn + 1) % 12
+	if _distant_turn == 0 and budget_usec > 0:
+		_step_distant(target_day, rain)
 	var count: int = 0
-	while count < mini(8, _window.size()) and Time.get_ticks_usec() - started < budget_usec:
+	while count < mini(8, _window.size()) and _has_time(started, budget_usec):
 		var key: Vector2i = _window[_cursor]
 		_cursor = (_cursor + 1) % _window.size()
 		count += 1
@@ -105,12 +111,23 @@ func update(target_day: int, rain: float, soil_at: Callable, refresh_water: Call
 				_founder_seed_bank(key)
 			changed = true
 		_step_cell(key, target_day, rain, 1 if _distance(key) <= NEAR_RADIUS else 7, refresh_water)
-	if not _distant.is_empty() and Time.get_ticks_usec() - started < budget_usec:
-		var key: Vector2i = _distant[_distant_cursor]
-		_distant_cursor = (_distant_cursor + 1) % _distant.size()
-		if population.cells.has(key):
-			_step_cell(key, target_day, rain, 30, Callable())
+	if _distant_turn != 0 and _has_time(started, budget_usec):
+		_step_distant(target_day, rain)
 	last_usec = Time.get_ticks_usec() - started
+
+
+func _has_time(started: int, budget_usec: int) -> bool:
+	return (Time.get_ticks_usec() - started < budget_usec and population.last_soil_usec < SOIL_SLICE_USEC
+			and population.last_resources_usec < RESOURCE_SLICE_USEC)
+
+
+func _step_distant(target_day: int, rain: float) -> void:
+	if _distant.is_empty():
+		return
+	var key: Vector2i = _distant[_distant_cursor]
+	_distant_cursor = (_distant_cursor + 1) % _distant.size()
+	if population.cells.has(key):
+		_step_cell(key, target_day, rain, 30, Callable())
 
 
 func save_one() -> void:
@@ -350,17 +367,23 @@ func region_resources(region: Vector2i, kind: Resources.Kind, species: int = 0) 
 			"available": stocked if kind == Resources.Kind.SEEDS else stocked * area, "water_liters": water_mm * area}
 
 
-func soil_tints() -> Dictionary[Vector2i, Vector4]:
-	var result: Dictionary[Vector2i, Vector4] = {}
-	for key: Vector2i in _window:
-		var cell: Population.Cell = population.cells.get(key)
-		if cell == null or cell.soil.bucket == null:
-			continue
-		var soil: Soil = cell.soil
-		var chunk := Vector2i((Vector2(key) * 0.5).floor())
-		result[chunk] = result.get(chunk, Vector4.ZERO) + Vector4(soil.bucket.hydration(),
-				clampf(soil.bucket.litter.x + soil.bucket.litter.y, 0.0, 1.0), soil.bucket.profile.texture.y, 1.0)
-	return result
+func individual_resource(key: Vector2i, species: int, birth: int, kind: Resources.Kind) -> float:
+	var cell: Population.Cell = population.cells.get(key)
+	if cell == null or birth < 0 or cell.representative_birth != birth or cell.representative_species != species:
+		return 0.0
+	var cohort: Population.Cohort = cell.residents.get(species)
+	if cohort == null:
+		return 0.0
+	return query_resource(key, kind, species) / maxf(1.0, cohort.count())
+
+
+func soil_tint() -> Vector4:
+	var cell: Population.Cell = population.cells.get(center)
+	if cell == null or cell.soil.bucket == null:
+		return Vector4.ZERO
+	var bucket: Soil.Bucket = cell.soil.bucket
+	return Vector4(bucket.hydration(), clampf(bucket.litter.x + bucket.litter.y, 0.0, 1.0),
+			bucket.profile.texture.y, 1.0)
 
 
 func visual_state() -> Dictionary[Vector2i, PackedVector4Array]:

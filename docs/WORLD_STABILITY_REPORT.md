@@ -122,6 +122,8 @@ A projeção e a flora geraram os maiores picos ambientais. A medição de grava
 
 ## Arquivos e reprodução
 
+A revisão de solo e tecidos mantém estes resultados como referência histórica. [Validação das etapas 12 e 13](SOIL_RESOURCES.md)
+
 - Integração e estado em `core/seeds/world_seed.gd`, `procedural/biomes/climate_grid.gd`, `procedural/hydrology/hydro_region.gd`, `procedural/hydrology/hydrology_manager.gd`, `procedural/flora/flora_population.gd` e `procedural/flora/world_ecology.gd`.
 - Projeção e ferramentas de jogo em `world/chunk_manager.gd`, `scenes/world_demo.gd`, `debug/performance_laboratory.gd`, `rendering/painterly_rain.gd` e `rendering/painterly_rain.gdshader`.
 - Infraestrutura em `Testar.ps1`, `Medir.ps1`, `tools/Relatorio.ps1` e `benchmarks/measure_world.gd`. Regressões em `tests/test_climate_grid.gd`, `tests/test_world_ecology.gd`, `tests/test_flora.gd` e `tests/graphics_smoke.gd`.

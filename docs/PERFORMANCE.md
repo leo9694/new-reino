@@ -60,3 +60,5 @@ Com rios e lagos, uma repetição do mesmo roteiro registrou 104,04 FPS, p95 de 
 `./Medir.ps1 -Perfil Leve -Ceu -Clima -Fundacao` executa a travessia de 128 m, o percurso costeiro de 384 m, cenas fixas, estados atmosféricos e saltos temporais. Use a mesma máquina, a mesma resolução e uma única instância gráfica em primeiro plano por passagem. O script grava dados de frame time, p95, p99, picos, tamanho da amostra e pico de RAM residente. O 1% low usa a média dos quadros mais lentos. O valor 0 para 0,1% low indica amostra com menos de mil quadros.
 
 Os valores de CPU e GPU do viewport têm escopo diferente da agenda ambiental. O orçamento da agenda é avaliado por p95, p99, pico, fila e atraso lógico, e o streaming mantém seus próprios tempos. Os resultados desta revisão estão no [relatório de estabilidade](WORLD_STABILITY_REPORT.md).
+
+O roteiro `-Solo` acrescenta um salto de 14 dias à medição de travessia. Os tempos de solo e tecidos são subconjuntos do trabalho da flora medido na mesma thread. Valores e limites estão no [relatório de solo e recursos](SOIL_RESOURCES.md).

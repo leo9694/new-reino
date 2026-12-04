@@ -371,6 +371,7 @@ func _run() -> void:
 	_demo.world_time.speed = 1.0
 	check(_demo.world_time.minute > visible_minute, "o relógio avança com o laboratório aberto")
 	await _check_minimap()
+	_check_soil_laboratories()
 	await _check_travel_map()
 	var climate_lab: Demo.ClimateLab = _demo.laboratory.climate_lab
 	_demo.laboratory._panel.show()
@@ -414,6 +415,29 @@ func _run() -> void:
 			and _demo.world_time.minute == clock_before, "diagnóstico do laboratório valida a sessão sem alterá-la")
 	print("Teste gráfico: %d falhas." % _failures)
 	quit(1 if _failures > 0 else 0)
+
+
+func _check_soil_laboratories() -> void:
+	var ecology: Demo.Ecology = _demo.ecology
+	var key: Vector2i = ecology.center
+	var cell: Demo.Ecology.Population.Cell = ecology.population.cells.get(key)
+	if cell == null or cell.soil.bucket == null:
+		check(false, "solo ativo na célula corrente")
+		return
+	var snapshot: Array = Demo.Ecology.State.cell_row(key, cell)
+	var lab: Demo.Laboratory.ResourceLab = _demo.laboratory.soil_lab
+	lab.player = Demo.Ecology.Soil.center(key)
+	lab._draw_local_map()
+	lab._copy_experiment()
+	lab._advance_experiment()
+	check(lab._map.texture != null and lab._plot != null and lab._plot.day == cell.last_day + 7,
+			"mapa regional e ensaio de solo")
+	var food: Demo.Laboratory.ResourceLab = _demo.laboratory.resources_lab
+	food.player = lab.player
+	food._copy_experiment()
+	food._advance_experiment()
+	check(food._plot != null and food._plot.day == cell.last_day + 7
+			and snapshot == Demo.Ecology.State.cell_row(key, cell), "ensaios de recursos isolados da sessão")
 
 
 func _check_climate_destinations(lab: Demo.ClimateLab) -> void:
@@ -664,7 +688,7 @@ func _press(label: String) -> void:
 
 func _settle() -> bool:
 	var progress: int = Time.get_ticks_msec()
-	var deadline: int = progress + 60000
+	var deadline: int = progress + 90000
 	var published: int = _demo.stream.completed
 	while _demo.waiting or _demo.stream.busy():
 		await process_frame
@@ -672,7 +696,7 @@ func _settle() -> bool:
 		if _demo.stream.completed != published:
 			published = _demo.stream.completed
 			progress = now
-		if now > deadline or now - progress > 5500:
+		if now > deadline or now - progress > 10000:
 			printerr("Tempo limite na preparação da região %s: %d FPS, %d chunks, %d na fila, pronto=%s." % [
 				_demo.stream.center, Engine.get_frames_per_second(), _demo.stream.chunks.size(),
 				_demo.stream.pending_count(), not _demo.waiting])

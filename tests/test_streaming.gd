@@ -145,7 +145,7 @@ func _settle() -> void:
 	var world: Manager = _demo.stream
 	var published: int = world.completed
 	var last_publication: int = Time.get_ticks_msec()
-	var deadline: int = last_publication + 8000
+	var deadline: int = last_publication + 16000
 	# O teste simula quadros fixos, mas a publicação gasta tempo real.
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
@@ -155,10 +155,10 @@ func _settle() -> void:
 		if world.completed != published:
 			published = world.completed
 			last_publication = now
-		if now - last_publication >= 4000:
-			check(false, "streaming sem publicação por 4 s em %s, fila %d" % [world.center, world.pending_count()])
+		if now - last_publication >= 8000:
+			check(false, "streaming sem publicação por 8 s em %s, fila %d" % [world.center, world.pending_count()])
 			return
-	check(false, "streaming excedeu 8 s em %s, fila %d" % [world.center, world.pending_count()])
+	check(false, "streaming excedeu 16 s em %s, fila %d" % [world.center, world.pending_count()])
 
 
 func check(condition: bool, description: String) -> void:

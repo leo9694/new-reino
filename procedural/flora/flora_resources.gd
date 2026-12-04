@@ -9,6 +9,8 @@ enum Kind { EDIBLE, LEAVES, GRASS, FRUIT, SEEDS, NECTAR, WOOD, ROOTS, FLOWERS, O
 
 
 static func stock(cell: Population.Cell, plot: Population, kind: Kind, species: int = 0) -> float:
+	if int(kind) < 0 or int(kind) >= Profile.LABELS.size():
+		return 0.0
 	if cell.soil.bucket == null:
 		return available(cell, plot.catalog, kind) if species == 0 else 0.0
 	if kind == Kind.ORGANIC:
@@ -23,7 +25,7 @@ static func stock(cell: Population.Cell, plot: Population, kind: Kind, species: 
 
 
 static func harvest(cell: Population.Cell, plot: Population, kind: Kind, amount: float, species: int = 0) -> float:
-	if not is_finite(amount) or amount <= 0.0:
+	if not is_finite(amount) or amount <= 0.0 or int(kind) < 0 or int(kind) >= Profile.LABELS.size():
 		return 0.0
 	if cell.soil.bucket == null:
 		return consume(cell, plot.catalog, kind, amount) if species == 0 else 0.0
@@ -63,13 +65,13 @@ static func harvest(cell: Population.Cell, plot: Population, kind: Kind, amount:
 static func _tissue_stock(cohort: Population.Cohort, profile: Profile, kind: Kind) -> float:
 	if kind == Kind.SEEDS:
 		return cohort.seeds
-	var tissues: PackedFloat32Array = cohort.tissues if not cohort.tissues.is_empty() else profile.initial(cohort.biomass)
+	var existing: bool = not cohort.tissues.is_empty()
 	if kind == Kind.EDIBLE:
 		var total: float = 0.0
 		for tissue: int in Profile.FOOD:
-			total += tissues[tissue]
+			total += cohort.tissues[tissue] if existing else profile.initial_stock(cohort.biomass, tissue)
 		return total
-	return tissues[kind]
+	return cohort.tissues[kind] if existing else profile.initial_stock(cohort.biomass, int(kind))
 
 
 static func _take_tissue(cohort: Population.Cohort, tissue: int, requested: float) -> float:

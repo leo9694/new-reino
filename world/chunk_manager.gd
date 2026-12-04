@@ -68,7 +68,6 @@ var _world_flora: Dictionary[Vector2i, PackedVector4Array] = {}
 var _flora_preview_regions: Dictionary[Vector2i, Dictionary] = {}
 var _flora_preview_targets: Dictionary[Vector2i, bool] = {}
 var _flora_chunk_revisions: Dictionary[Vector2i, int] = {}
-var _soil_tints: Dictionary[Vector2i, Vector4] = {}
 var _flora_preview_revision: int
 var _flora_preview_density: Vector4
 
@@ -91,7 +90,6 @@ func configure(settings: Settings, retain_hydrology: bool = false) -> void:
 	_flora_preview_regions.clear()
 	_flora_preview_targets.clear()
 	_flora_chunk_revisions.clear()
-	_soil_tints.clear()
 	for chunk: Chunk in chunks.values():
 		remove_child(chunk)
 		chunk.queue_free()
@@ -222,8 +220,6 @@ func _build_slice() -> void:
 		var chunk := Chunk.new()
 		_place(chunk, _job_key)
 		chunk.publish(_job, painter.ground if look.enabled else _material, shadow_renderer.contacts, _water_material)
-		if _soil_tints.has(_job_key):
-			chunk.terrain.set_instance_shader_parameter(&"soil_state", _soil_tints[_job_key])
 		if chunk.water != null:
 			chunk.water.visible = hydrology.visible
 		chunk.show_edge(edges, _line_material)
@@ -341,19 +337,6 @@ func set_world_flora(cells: Dictionary[Vector2i, PackedVector4Array]) -> void:
 		return
 	_world_flora = cells
 	_queue_flora_view()
-
-
-func set_soil_tints(tints: Dictionary[Vector2i, Vector4]) -> void:
-	for key: Vector2i in _soil_tints:
-		if not tints.has(key) and chunks.has(key):
-			chunks[key].terrain.set_instance_shader_parameter(&"soil_state", Vector4.ZERO)
-	for key: Vector2i in tints:
-		var raw: Vector4 = tints[key]
-		var value := Vector4(raw.x / raw.w, raw.y / raw.w, raw.z / raw.w, 1.0)
-		tints[key] = value
-		if chunks.has(key):
-			chunks[key].terrain.set_instance_shader_parameter(&"soil_state", value)
-	_soil_tints = tints
 
 
 func _queue_flora_view() -> void:

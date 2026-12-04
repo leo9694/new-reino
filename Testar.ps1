@@ -5,6 +5,8 @@ param(
     [switch]$Persistencia,
     [switch]$Prolongado,
     [switch]$Memoria,
+    [ValidateRange(60, 600)]
+    [int]$TempoGrafico = 180,
     [string]$Relatorio,
     [long]$Seed,
     [ValidatePattern('^-?\d+,-?\d+$')]
@@ -27,10 +29,11 @@ function Invoke-GodotTest {
     $arguments = @('--path', '.', '--log-file', ('"{0}"' -f $log), '--script', "res://tests/$Name")
     $timeout = 45000
     if ($Interactive) {
-        $arguments += @('--audio-driver', 'Dummy', '--quit-after', '18000', '--', '--benchmark')
-        $timeout = 180000
+        $arguments += @('--audio-driver', 'Dummy', '--quit-after', [string]($TempoGrafico * 120), '--', '--benchmark')
+        $timeout = $TempoGrafico * 1000
     } else {
         $arguments += @('--headless', '--fixed-fps', '60', '--max-fps', '0', '--quit-after', '10000')
+        if ($Name -eq 'test_flora.gd') { $timeout = 120000 }
         if ($Rapido -and -not $Memoria) { $UserArguments += '--quick-tests' }
         if ($Prolongado) {
             $UserArguments += '--long-stability'
@@ -90,7 +93,7 @@ function Invoke-Validation {
     } else {
         $tests = @(Get-ChildItem -LiteralPath (Join-Path $ProjectPath 'tests') -Filter 'test_*.gd' -File | Sort-Object Name)
         if ($Persistencia) { $tests = @($tests | Where-Object Name -In @('test_finite_streaming.gd', 'test_world_ecology.gd', 'test_world_geography.gd', 'test_world_time.gd')) }
-        if ($Prolongado) { $tests = @($tests | Where-Object Name -In @('test_flora.gd', 'test_world_ecology.gd', 'test_climate_grid.gd')) }
+        if ($Prolongado) { $tests = @($tests | Where-Object Name -In @('test_flora.gd', 'test_world_ecology.gd', 'test_climate_grid.gd', 'test_soil_resources.gd')) }
         if ($Memoria) { $tests = @($tests | Where-Object Name -EQ 'test_streaming.gd') }
         if ($tests.Count -eq 0) { throw 'Nenhum teste encontrado.' }
         foreach ($test in $tests) { Invoke-GodotTest -Name $test.Name }

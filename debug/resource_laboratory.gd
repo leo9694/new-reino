@@ -55,6 +55,7 @@ func _ready() -> void:
 		toggle.toggled.connect(func(active: bool) -> void:
 			_global_view = active
 			_atlas = null
+			_map.texture = null
 			_map.selection = Vector2.INF
 			_map.zoom = 1.0
 			_refresh_at = 0)
@@ -79,6 +80,7 @@ func configure(value: Ecology) -> void:
 	_plot = null
 	_comparison = null
 	_atlas = null
+	_map.texture = null
 	_map.selection = Vector2.INF
 	_status.text = "Dados do mundo · os ensaios usam uma cópia da célula."
 	if biological:
@@ -119,6 +121,11 @@ func _process(_delta: float) -> void:
 			var food: Dictionary = ecology.population.resource_profile(species).food_profile(int(kind) as Resources.Profile.Kind)
 			_output.text += "\nEnergia %.1f MJ/kg · digestibilidade %.0f%% · altura %.2f m · fibras %.0f%%" % [
 					food.digestible_mj_kg, food.digestibility * 100.0, food.height, food.fiber * 100.0]
+		if cell.representative_birth >= 0 and ecology.population.catalog.by_id.has(cell.representative_species):
+			var representative: int = cell.representative_species
+			_output.text += "\nExemplar %s (dia %d) · parcela estimada %.4f" % [
+					ecology.population.catalog.by_id[representative].name, cell.representative_birth,
+					ecology.individual_resource(key, representative, cell.representative_birth, kind)]
 	else:
 		var bucket: Soil.Bucket = cell.soil.bucket
 		var profile: Soil.Profile = bucket.profile
@@ -214,6 +221,10 @@ func _advance_experiment() -> void:
 		cell.soil.bucket.deposit(0.25, 0.22)
 	for day: int in range(7):
 		if biological:
+			if ecology.weather_for_cell.is_valid():
+				var point: Vector2 = Soil.center(_experiment_key)
+				cell.soil.current_weather = ecology.weather_for_cell.call(point, cell.soil, _plot.day + 1, 1)
+				reference.soil.current_weather = ecology.weather_for_cell.call(point, reference.soil, _comparison.day + 1, 1)
 			removed += Resources.harvest(cell, _plot, _kind.selected as Resources.Kind, _amount.value, _species_id())
 		_plot.step(1, rain)
 		_comparison.step(1, 1.0)

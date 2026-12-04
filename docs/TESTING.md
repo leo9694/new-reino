@@ -12,7 +12,12 @@ Execute os comandos da raiz do projeto, no PowerShell. Os testes usam o executá
 | `./Testar.ps1 -Hidrologia -Seed 28491` | Malhas, margens, profundidade, escorrimento e posicionamento de vegetação. Aceita também `-Chunk 'X,Z'` |
 | `./Medir.ps1 -Perfil Leve -Ceu -Clima -Fundacao` | Cenas, travessia, cache, litoral, clima e saltos temporais |
 | `./Medir.ps1 -Perfil Leve -Hidrologia` | Medição gráfica das regiões de rio, margem, lago e cachoeira encontradas pelo roteiro |
+| `./Medir.ps1 -Perfil Leve -Ceu -Solo` | Travessia e avanço de 14 dias, com custo separado de solo e tecidos |
 
 Os executores geram JSON e Markdown em `.godot/stability/reports`. Use `-Relatorio <diretório>` para guardar os resultados em outro local. Um erro da Godot, falha de uma asserção ou timeout retorna código diferente de zero e é registrado quando o processo de teste chegou a iniciar. O JSON guarda build, ambiente, versões, argumentos e saída de cada roteiro.
 
+`-TempoGrafico 300` amplia apenas o limite externo do processo gráfico para 300 segundos. Os limites de progresso interno e as asserções continuam ativos.
+
 Em **F1 → Desempenho**, valide o balanço de uma amostra de água e verifique a integração da sessão atual. Os botões de diagnóstico leem a sessão e executam cálculos isolados. Medições e verificações podem ser exportadas juntas. A comparação regional e os ensaios ficam em **Clima**, **Flora**, **Hidrologia** e **Geografia**.
+
+`test_soil_resources.gd` verifica conservação local, recarga, decomposição, os 200 perfis por seed, consumo, recarga e estabilidade em cinco seeds. Com `-Prolongado`, os microcosmos de solo passam por 500 e 1.000 anos.

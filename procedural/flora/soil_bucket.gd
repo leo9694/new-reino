@@ -109,7 +109,9 @@ func fertility() -> float:
 
 func snapshot() -> Dictionary:
 	return {"format": FORMAT, "water": liquid, "surface": minerals, "deep": deep_minerals,
-		"parent": parent_material, "litter": litter}
+		"parent": parent_material, "litter": litter, "temperature": temperature,
+		"water_fluxes": Vector4(water_input, water_export, evaporation, transpiration),
+		"recycled": mineralized, "weathered": weathered, "carbon_loss": carbon_loss}
 
 
 func restore(data: Dictionary) -> bool:
@@ -128,4 +130,22 @@ func restore(data: Dictionary) -> bool:
 	deep_minerals = data.deep
 	parent_material = data.parent
 	litter = data.litter
+	var measured: Variant = data.get("water_fluxes")
+	if measured is Vector4 and measured.is_finite():
+		water_input = maxf(0.0, measured.x)
+		water_export = maxf(0.0, measured.y)
+		evaporation = maxf(0.0, measured.z)
+		transpiration = maxf(0.0, measured.w)
+	var recycled: Variant = data.get("recycled")
+	if recycled is Vector3 and recycled.is_finite():
+		mineralized = recycled.max(Vector3.ZERO)
+	var rock_release: Variant = data.get("weathered")
+	if rock_release is Vector3 and rock_release.is_finite():
+		weathered = rock_release.max(Vector3.ZERO)
+	var heat: Variant = data.get("temperature")
+	if heat is float and is_finite(heat):
+		temperature = heat
+	var loss: Variant = data.get("carbon_loss")
+	if loss is float and is_finite(loss):
+		carbon_loss = maxf(0.0, loss)
 	return true

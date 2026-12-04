@@ -12,3 +12,5 @@
 | P2 | Nutrientes, matéria orgânica e água do solo são índices provisórios limitados. O suporte em parcelas de solo pobre pode desaparecer em simulações prolongadas. |
 
 As prioridades foram atribuídas pelo efeito observado e pela cobertura disponível. O [relatório de estabilidade](WORLD_STABILITY_REPORT.md) registra os gates e a decisão sobre a etapa 12.
+
+O solo integrado fecha o balanço local. A ligação volumétrica com os rios e lagos permanece aberta. Consultas regionais mostram a cobertura real de células conhecidas. Os agregados não simulam toda a área descarregada em tempo real. [Solo e recursos](SOIL_RESOURCES.md)

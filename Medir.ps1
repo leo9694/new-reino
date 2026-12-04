@@ -16,6 +16,7 @@ param(
     [switch]$Hidrologia,
     [switch]$Fundacao,
     [switch]$Clima,
+    [switch]$Solo,
     [string]$Relatorio
 )
 
@@ -47,13 +48,14 @@ if ($Biomas -and -not $Referencia) { $arguments += '--biome-detail' }
 if ($Hidrologia -and -not $Referencia) { $arguments += '--hydrology' }
 if ($Fundacao -and -not $Referencia) { $arguments += '--foundation' }
 if ($Clima -and -not $Referencia) { $arguments += '--climate' }
+if ($Solo -and -not $Referencia) { $arguments += '--soil' }
 $process = Start-Process -FilePath $GodotGui -WorkingDirectory $ProjectPath -ArgumentList $arguments -PassThru
 $peakWorkingSet = 0L
 $watch = [Diagnostics.Stopwatch]::StartNew()
 $passed = $false
 $output = @()
 try {
-    $timeout = if ($Referencia) { 110 } elseif ($Fundacao -or $Clima) { 420 } else { 225 }
+    $timeout = if ($Referencia) { 110 } elseif ($Fundacao -or $Clima -or $Solo) { 420 } else { 225 }
     $deadline = [DateTime]::UtcNow.AddSeconds($timeout)
     while (-not $process.HasExited -and [DateTime]::UtcNow -lt $deadline) {
         $process.Refresh()
@@ -80,7 +82,7 @@ try {
 } finally {
     $scenarios = [ordered]@{}
     foreach ($line in $output) {
-        if ($line -notmatch '^(\S+) (?:fps|amostras|viewport_cpu_ms)=') { continue }
+        if ($line -notmatch '^(\S+) (?:fps|amostras|viewport_cpu_ms|solo_p95_us|consulta_us)=') { continue }
         $label = $Matches[1]
         if (-not $scenarios.Contains($label)) { $scenarios[$label] = [ordered]@{ name = $label } }
         $scenario = $scenarios[$label]

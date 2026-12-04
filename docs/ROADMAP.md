@@ -25,6 +25,8 @@
 
 A etapa 12 permanece sujeita ao [gate da fundação](WORLD_STABILITY_REPORT.md). Os [testes](TESTING.md) e as [limitações](KNOWN_ISSUES.md) registram o que falta verificar.
 
+A implementação incremental das etapas 12 e 13 está no [relatório de solo e recursos](SOIL_RESOURCES.md). O gate de desempenho e integração continua aplicável às expansões seguintes.
+
 1. Soil & Nutrient Engine.
 2. Biological Resource Engine.
 3. Global Flora Genome System.

@@ -57,6 +57,8 @@ var frame_history := FrameHistory.new()
 var clock_usec: int
 var _living_flora := LivingView.new()
 var _ecology_refresh: float
+var _soil_tint := Vector4.ZERO
+var _soil_tint_target := Vector4.ZERO
 var world_store: Store
 var _runtime: Dictionary = {}
 var _clock_key: String
@@ -504,6 +506,9 @@ func _open_clock(next: Settings) -> bool:
 		world_store.select_world(next.world_id)
 	ecology = Ecology.new(next.world_seed, folder)
 	ecology.integrated_resources = true
+	_soil_tint = Vector4.ZERO
+	_soil_tint_target = Vector4.ZERO
+	stream.painter.ground.set_shader_parameter(&"soil_state", _soil_tint)
 	climate_grid = Atmosphere.new(next, world_time.minute)
 	if _runtime.get("climate") is Dictionary:
 		climate_grid.restore(_runtime.climate)
@@ -569,10 +574,13 @@ func _project_ecology(_minute: int, delta: float, _budget: int) -> void:
 	_ecology_refresh -= delta
 	if _ecology_refresh <= 0.0:
 		_ecology_refresh = 0.50
+		_soil_tint_target = ecology.soil_tint()
 		if ecology.changed:
 			stream.set_world_flora(ecology.visual_state())
-			stream.set_soil_tints(ecology.soil_tints())
 			_living_flora.select(ecology.recruits())
+		if not _soil_tint.is_equal_approx(_soil_tint_target):
+			_soil_tint = _soil_tint.lerp(_soil_tint_target, 0.46)
+			stream.painter.ground.set_shader_parameter(&"soil_state", _soil_tint)
 	if DisplayServer.get_name() != "headless":
 		_living_flora.update(delta, stream, botanical)
 

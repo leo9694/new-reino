@@ -10,8 +10,12 @@ const LABELS: Array[String] = ["Comestível", "Folhas", "Grama", "Frutos", "Seme
 const FOOD: Array[int] = [Kind.LEAVES, Kind.GRASS, Kind.FRUIT, Kind.HERBS, Kind.SUCCULENT]
 const PERISHABLE: Array[int] = [Kind.FRUIT, Kind.FLOWERS, Kind.NECTAR, Kind.POLLEN]
 const STRUCTURAL: Array[int] = [Kind.WOOD, Kind.ROOTS, Kind.BARK, Kind.TUBERS]
+const FOLIAGE: Array[int] = [Kind.LEAVES, Kind.GRASS, Kind.HERBS]
 
 var shares: PackedFloat32Array
+var _active := PackedInt32Array()
+var _seasonal := PackedByteArray()
+var _structural := PackedByteArray()
 var water: float
 var access_height: float
 var fiber: float
@@ -48,6 +52,12 @@ static func from_genome(plant: Genome) -> RefCounted:
 	if total > 0.93:
 		for i: int in range(result.shares.size()):
 			result.shares[i] *= 0.93 / total
+	for i: int in range(result.shares.size()):
+		if result.shares[i] <= 0.0:
+			continue
+		result._active.append(i)
+		result._seasonal.append(3 if i == Kind.FRUIT else (2 if i in PERISHABLE else (1 if i in FOLIAGE else 0)))
+		result._structural.append(int(i in STRUCTURAL))
 	result.water = 0.88 if type == Genome.Type.SUCCULENT else lerpf(0.38, 0.71, plant.water)
 	result.access_height = plant.height_m.x * (0.48 if type == Genome.Type.TREE else 0.22)
 	result.fiber = clampf(0.18 + result.shares[Kind.WOOD] + result.shares[Kind.FIBER], 0.0, 1.0)
@@ -65,44 +75,71 @@ static func sum(stocks: PackedFloat32Array) -> float:
 func food_profile(kind: Kind) -> Dictionary:
 	var ready: bool = kind in FOOD or kind in [Kind.SEEDS, Kind.FLOWERS, Kind.NECTAR, Kind.POLLEN, Kind.ROOTS, Kind.TUBERS]
 	var sugar: bool = kind in [Kind.FRUIT, Kind.NECTAR, Kind.TUBERS]
+	var tag: String = ""
+	match kind:
+		Kind.GRASS: tag = "pastagem"
+		Kind.FRUIT: tag = "frugivoria"
+		Kind.SEEDS: tag = "granivoria"
+		Kind.NECTAR: tag = "nectarivoria"
+		Kind.ROOTS, Kind.TUBERS: tag = "raízes"
+		Kind.SUCCULENT: tag = "suculência"
+		Kind.LEAVES, Kind.HERBS: tag = "folivoria"
 	return {"digestible_mj_kg": (13.0 if sugar else 8.2) * (1.0 - fiber * 0.45) if ready else 0.0,
 			"protein": 0.17 if kind in [Kind.LEAVES, Kind.POLLEN, Kind.SEEDS] else 0.04,
-			"water": water, "fiber": fiber, "height": access_height, "defenses": defenses,
+			"water": water, "fiber": fiber, "height": access_height, "defenses": defenses, "food_tag": tag,
 			"digestibility": 1.0 - fiber * 0.78 if ready else 0.0}
 
 
 func initial(biomass: float) -> PackedFloat32Array:
-	var stocks: PackedFloat32Array = shares.duplicate()
-	for i: int in range(stocks.size()):
-		stocks[i] *= biomass * (0.0 if i in PERISHABLE else 0.87)
+	var stocks := PackedFloat32Array()
+	stocks.resize(shares.size())
+	for slot: int in range(_active.size()):
+		if _seasonal[slot] < 2:
+			var kind: int = _active[slot]
+			stocks[kind] = shares[kind] * biomass * 0.87
 	return stocks
+
+
+func initial_stock(biomass: float, kind: int) -> float:
+	return 0.0 if kind in PERISHABLE else shares[kind] * biomass * 0.87
 
 
 func advance(stocks: PackedFloat32Array, biomass: float, cycle: Vector4, maturity: float, vigor: float,
 		days: int) -> float:
-	var total: float = sum(stocks)
+	var total: float = 0.0
+	for tissue: int in _active:
+		total += stocks[tissue]
 	if total > biomass and total > 0.0:
 		var ratio: float = biomass / total
-		for i: int in range(stocks.size()):
-			stocks[i] *= ratio
+		for tissue: int in _active:
+			stocks[tissue] *= ratio
+		total = biomass
 	var decayed: float = 0.0
-	var free: float = maxf(0.0, biomass - sum(stocks))
-	for i: int in range(stocks.size()):
-		if shares[i] <= 0.0:
-			continue
-		var seasonal: float = 1.0
-		if i in PERISHABLE:
-			seasonal = (cycle.z if i == Kind.FRUIT else cycle.y) * maturity
-		elif i in [Kind.LEAVES, Kind.GRASS, Kind.HERBS]:
-			seasonal = lerpf(0.72, 1.0, cycle.w)
-		var target: float = biomass * shares[i] * seasonal
-		if stocks[i] > target and (i in PERISHABLE or i in [Kind.LEAVES, Kind.GRASS, Kind.HERBS]):
-			var loss: float = (stocks[i] - target) * (1.0 - exp(-days * (0.14 if i in PERISHABLE else 0.022)))
-			stocks[i] -= loss
+	var free: float = maxf(0.0, biomass - total)
+	var foliage: float = lerpf(0.72, 1.0, cycle.w)
+	var flowers: float = cycle.y * maturity
+	var fruit: float = cycle.z * maturity
+	var fast_loss: float = 1.0 - exp(-days * 0.14)
+	var leaf_loss: float = 1.0 - exp(-days * 0.022)
+	var fast_growth: float = 1.0 - exp(-days * 0.18 * vigor)
+	var slow_growth: float = 1.0 - exp(-days * 0.050 * vigor)
+	for slot: int in range(_active.size()):
+		var tissue: int = _active[slot]
+		var form: int = _seasonal[slot]
+		var factor: float = 1.0
+		match form:
+			1: factor = foliage
+			2: factor = flowers
+			3: factor = fruit
+		var target: float = biomass * shares[tissue] * factor
+		var stock: float = stocks[tissue]
+		if stock > target and form > 0:
+			var loss: float = (stock - target) * (fast_loss if form >= 2 else leaf_loss)
+			stocks[tissue] = stock - loss
 			decayed += loss
 		else:
-			var regrowth: float = (1.0 - exp(-days * (0.050 if i in STRUCTURAL else 0.18) * vigor))
-			var built: float = minf(free, maxf(0.0, target - stocks[i]) * regrowth)
-			stocks[i] += built
+			var regrowth: float = slow_growth if _structural[slot] else fast_growth
+			var built: float = minf(free, maxf(0.0, target - stock) * regrowth)
+			stocks[tissue] = stock + built
 			free -= built
 	return decayed

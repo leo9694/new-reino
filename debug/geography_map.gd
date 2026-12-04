@@ -30,6 +30,8 @@ func _draw() -> void:
 	if texture == null:
 		return
 	var map: Rect2 = _map_rect()
+	if not map.has_area():
+		return
 	draw_texture_rect(texture, map, false)
 	if show_cells:
 		var cell_size: Vector2 = map.size * Soil.CELL_METERS / (half_extent * 2.0)
@@ -83,6 +85,8 @@ func _gui_input(event: InputEvent) -> void:
 func _map_rect() -> Rect2:
 	var aspect: Vector2 = half_extent / maxf(half_extent.x, half_extent.y)
 	var available: Vector2 = size - Vector2.ONE * 54.0 if show_compass else size
+	if minf(available.x, available.y) <= 0.0:
+		return Rect2()
 	var fit: float = minf(available.x / aspect.x, available.y / aspect.y) * zoom
 	var scaled: Vector2 = aspect * fit
 	var focus: Vector2 = Vector2(0.5, 0.5) if zoom == 1.0 else _focus

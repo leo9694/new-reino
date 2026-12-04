@@ -32,6 +32,7 @@ var _biome_detail: bool
 var _hydrology: bool
 var _foundation: bool
 var _climate: bool
+var _soil: bool
 
 
 func _initialize() -> void:
@@ -54,6 +55,7 @@ func _run() -> void:
 	_hydrology = args.has("--hydrology")
 	_foundation = args.has("--foundation")
 	_climate = args.has("--climate")
+	_soil = args.has("--soil")
 	if _paint or _fields or _materials or _hydrology:
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	_shadows = args.has("--shadow-benchmark")
@@ -150,7 +152,29 @@ func _run() -> void:
 		return
 	if _climate and not await _measure_climate(keys[0]):
 		return
+	if _soil and not await _measure_soil(keys[0]):
+		return
 	quit()
+
+
+func _measure_soil(forest: Vector2i) -> bool:
+	_demo.travel_to(forest, Vector2(32, 32), 4.0)
+	if not await _settle():
+		return false
+	_orient(forest, 0)
+	_demo.world_time.advance(14 * 1440)
+	await _measure("solo_vivo", 10.0)
+	var region := Vector2i((Vector2(_demo.ecology.center) / Demo.Ecology.REGION_CELLS).floor())
+	var begin: int = Time.get_ticks_usec()
+	var summary: Dictionary = _demo.ecology.region_resources(region, Demo.Ecology.Resources.Kind.EDIBLE)
+	var duration: int = Time.get_ticks_usec() - begin
+	var records: int = 0
+	for cell: Demo.Ecology.Population.Cell in _demo.ecology.population.cells.values():
+		records += cell.residents.size()
+	print("solo_regiao consulta_us=%d residentes=%d amostradas=%d coortes=%d kg=%.3f litros=%.1f atraso_dias=%d" % [
+		duration, _demo.ecology.population.cells.size(), summary.cells, records,
+		summary.available, summary.water_liters, _demo.ecology.backlog(_demo.world_time.day()).y])
+	return true
 
 
 func _measure_climate(forest: Vector2i) -> bool:
@@ -529,6 +553,8 @@ func _settle() -> bool:
 	# The presets now stream the full 7 × 7 area.
 	if _demo.stream.radius >= 3:
 		limit_ms = maxi(limit_ms, 60000)
+	if _soil:
+		limit_ms = maxi(limit_ms, 90000)
 	var deadline: int = Time.get_ticks_msec() + limit_ms
 	while _demo.waiting or _demo.stream.busy():
 		await process_frame
@@ -851,6 +877,8 @@ func _snapshot(name: String) -> bool:
 func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, finish: Vector2 = Vector2.ZERO) -> void:
 	var samples := PackedFloat64Array()
 	var environment := PackedInt32Array()
+	var soil_cost := PackedInt32Array()
+	var resources_cost := PackedInt32Array()
 	var moving: bool = start != finish
 	var direction: Vector2 = (finish - start).normalized()
 	var climates: Dictionary[String, bool] = {}
@@ -877,6 +905,10 @@ func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, fini
 		elapsed = (now - begun) / 1000000.0
 		samples.append((now - previous) / 1000.0)
 		environment.append(_demo.scheduler.last_usec)
+		if _soil:
+			var ran: bool = _demo.scheduler.jobs[&"flora"].last_usec > 0
+			soil_cost.append(_demo.ecology.population.last_soil_usec if ran else 0)
+			resources_cost.append(_demo.ecology.population.last_resources_usec if ran else 0)
 		previous = now
 		if moving:
 			var point: Vector2 = start.lerp(finish, minf(elapsed / seconds, 1.0))
@@ -908,6 +940,12 @@ func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, fini
 	print("%s amostras=%d 1pc_low_fps=%.2f 01pc_low_fps=%.2f ambiente_p95_us=%d ambiente_p99_us=%d ambiente_pico_us=%d" % [
 			label, samples.size(), _slow_frame_fps(samples, 0.01), _slow_frame_fps(samples, 0.001) if samples.size() >= 1000 else 0.0,
 			environment[ceili(environment.size() * 0.95) - 1], environment[ceili(environment.size() * 0.99) - 1], environment[-1]])
+	if _soil:
+		soil_cost.sort()
+		resources_cost.sort()
+		print("%s solo_p95_us=%d solo_pico_us=%d recursos_p95_us=%d recursos_pico_us=%d" % [
+				label, soil_cost[ceili(soil_cost.size() * 0.95) - 1], soil_cost[-1],
+				resources_cost[ceili(resources_cost.size() * 0.95) - 1], resources_cost[-1]])
 	if _paint or _fields or _materials or _hydrology or (_climate and label.begins_with("clima_")):
 		print("%s viewport_cpu_ms=%.3f viewport_gpu_ms=%.3f" % [label, render_cpu / ticks, render_gpu / ticks])
 	if _vegetation:
