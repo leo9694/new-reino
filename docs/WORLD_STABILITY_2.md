@@ -86,6 +86,8 @@ Na amostra de 30 minutos, a RAM residente chegou a 748,2 MiB, a memória estáti
 
 O roteiro revisado usa tempo real, registra pausas com quadros lógicos, passos físicos, foco e posição e encerra uma medição gráfica se a janela for minimizada ou deixar de publicar quadros por mais de cinco segundos.
 
+A repetição controlada de 10 minutos completou 600,02 s com a janela visível. Registrou 103,19 FPS médios, pior p99 por janela de 21,68 ms, pico de quadro de 43,94 ms e pico ambiental de 6,952 ms. As 3.008 verificações de colisão passaram. A RAM residente de pico foi 539,4 MiB. A sessão reteve até 81 células de flora e quatro regiões de hidrologia, com fila ambiental zerada nas dez amostras por minuto. A validação gráfica contínua de 30 e 60 minutos permanece pendente.
+
 ## Gate da etapa 15
 
 **Bloqueado.** A conservação local e a continuidade da sessão passaram nos roteiros exercitados. Permanecem a integração volumétrica atmosfera–solo–bacias, o alvo de 2 ms nos saltos, o 1% low abaixo de 60 FPS na travessia e a estabilidade da diversidade em escala global. O custo de ativar uma região fria também cresce quando há milhares de candidatas. [Escala genética](SCALABILITY_REPORT.md)
