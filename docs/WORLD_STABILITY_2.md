@@ -78,6 +78,14 @@ Godot 4.7.2, seed 28491, 1280 × 720, perfil Leve, raio 3, sombras ativas, Intel
 
 As 76 amostras de travessia e as 161 costeiras tinham colisão disponível nas duas passagens. Na neblina da revisão, o viewport registrou 2,563 ms de CPU e 5,347 ms de GPU; o tempo do viewport tem escopo diferente do tempo de quadro. O custo isolado da interface, toda a memória da GPU, a taxa dos caches gráficos por cena e uma segunda repetição pareada permanecem sem medição. A projeção e o atraso ambiental melhoraram, mas o tempo gráfico do salto de fundação ficou pior nessa passagem.
 
+## Exploração contínua
+
+O piloto de 60 minutos foi interrompido aos 34 min 35 s depois de o Windows minimizar a janela do benchmark pela segunda vez observada. Os checkpoints brutos de 10 min 09 s e 30 min 02 s incluem interrupções na entrega de quadros. A maior foi de 554,48 s. A janela estava minimizada, o processo respondia e o relógio avançava. Restaurar a janela sem tomar o foco retomou a publicação de frames. As primeiras duas interrupções de mais de 130 s ficaram sem verificação de estado da janela naquele instante.
+
+Na amostra de 30 minutos, a RAM residente chegou a 748,2 MiB, a memória estática amostrada ficou entre 97,30 e 115,97 MiB, com máximo de quatro regiões hídricas e 81 células de flora. Houve seis amostras sem colisão em 4.908 verificações durante o percurso em voo. A fila ambiental estava zerada nos checkpoints; a maior defasagem ecológica medida foi de cinco dias. Os tempos de renderização dessa sessão incluem a interrupção do desktop e ficam fora da aceitação de estabilidade gráfica.
+
+O roteiro revisado usa tempo real, registra pausas com quadros lógicos, passos físicos, foco e posição e encerra uma medição gráfica se a janela for minimizada ou deixar de publicar quadros por mais de cinco segundos.
+
 ## Gate da etapa 15
 
 **Bloqueado.** A conservação local e a continuidade da sessão passaram nos roteiros exercitados. Permanecem a integração volumétrica atmosfera–solo–bacias, o alvo de 2 ms nos saltos, o 1% low abaixo de 60 FPS na travessia e a estabilidade da diversidade em escala global. O custo de ativar uma região fria também cresce quando há milhares de candidatas. [Escala genética](SCALABILITY_REPORT.md)
