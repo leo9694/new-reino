@@ -15,6 +15,8 @@ var last_bake_usec: int
 var last_geometry_bake_usec: int
 var mesh_hits: int
 var texture_hits: int
+var mesh_requests: int
+var texture_requests: int
 var _textures: Dictionary[String, Texture2DArray] = {}
 var _meshes: Dictionary[String, ArrayMesh] = {}
 var _recent_textures: Array[String] = []
@@ -44,6 +46,7 @@ func material(plant: Genome, silhouette: bool = false) -> ShaderMaterial:
 
 func mesh(plant: Genome, art: Art, tier: int, stage: int, bloom: bool, fruit: bool,
 		individual: int = 0) -> ArrayMesh:
+	mesh_requests += 1
 	var key: String = _mesh_key(plant, art, tier, stage, bloom, fruit, individual)
 	if not _meshes.has(key):
 		var start: int = Time.get_ticks_usec()
@@ -56,6 +59,7 @@ func mesh(plant: Genome, art: Art, tier: int, stage: int, bloom: bool, fruit: bo
 
 
 func request_mesh(plant: Genome, art: Art, tier: int, stage: int, bloom: bool, fruit: bool) -> ArrayMesh:
+	mesh_requests += 1
 	var key: String = _mesh_key(plant, art, tier, stage, bloom, fruit, 0)
 	if _meshes.has(key):
 		mesh_hits += 1
@@ -82,6 +86,7 @@ func _touch_mesh(key: String) -> void:
 
 
 func bind_texture(surface: ShaderMaterial, plant: Genome, tier: int) -> bool:
+	texture_requests += 1
 	var side: int = resolution(tier)
 	var key: String = "%d/%d/%d" % [plant.id, Seed.FLORA_TISSUE_VERSION, side]
 	if _textures.has(key):

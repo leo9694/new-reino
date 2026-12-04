@@ -102,10 +102,16 @@ func _process(_delta: float) -> void:
 	var associations: int = 0
 	for members: Array in registry.by_biome.values():
 		associations += members.size()
-	_stats.text += "\nGenética · %d espécies · %d famílias · %d gêneros · %d associações\nEcótipos %d · variedades %d · consultas de fundadores %d µs\nReutilizações da botânica · %d malhas · %d texturas" % [
+	var active: Dictionary[int, bool] = {}
+	for cell: Ecology.Population.Cell in ecology.population.cells.values():
+		for id: int in cell.residents:
+			active[id] = true
+	_stats.text += "\nGenética · %d espécies · %d famílias · %d gêneros · %d associações\nEcótipos %d · variedades %d · consulta de fundadores %d µs\n%d espécies residentes · %d coortes na última célula processada\nAcertos em consultas · malhas %.0f%% · texturas %.0f%%" % [
 			registry.by_id.size(), registry.family_traits.size(), registry.by_genus.size(), associations,
 			registry.ECOTYPES.size(), registry.by_id.size() * 2, ecology.population.last_founder_usec,
-			botanical.mesh_hits, botanical.texture_hits]
+			active.size(), ecology.population.last_processed_cohorts,
+			100.0 * botanical.mesh_hits / maxi(1, botanical.mesh_requests),
+			100.0 * botanical.texture_hits / maxi(1, botanical.texture_requests)]
 	_stats.text += "\n%s · %s · clima %d/%d min · água %.1f h simuladas" % [
 			clock.label(), Atmosphere.Seasons.label(Atmosphere.Seasons.progress(clock.minute, climate.year_days)),
 			climate.minute, clock.minute, stream.hydrology.simulated_s / 3600.0]

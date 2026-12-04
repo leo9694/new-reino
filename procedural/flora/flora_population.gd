@@ -58,6 +58,7 @@ const MAX_INDEXED_REGIONS: int = 32
 var last_soil_usec: int
 var last_resources_usec: int
 var last_founder_usec: int
+var last_processed_cohorts: int
 var _resource_profiles: Dictionary[int, ResourceProfile] = {}
 
 
@@ -183,6 +184,7 @@ func step(days: int, rain: float = 1.0) -> void:
 func step_cell(key: Vector2i, from_day: int, days: int, rain: float, arrivals: Dictionary[Vector2i, Dictionary]) -> void:
 	var cell: Cell = cells[key]
 	var ids: Array[int] = cell.residents.keys()
+	last_processed_cohorts = ids.size()
 	ids.sort()
 	if cell.soil.bucket == null:
 		cell.soil.refill(days, maxf(rain, 0.0), cell.pressure, cell.litter)
