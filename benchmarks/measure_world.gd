@@ -33,6 +33,7 @@ var _hydrology: bool
 var _foundation: bool
 var _climate: bool
 var _soil: bool
+var _profiling_endurance: bool
 
 
 func _initialize() -> void:
@@ -165,6 +166,7 @@ func _run() -> void:
 func _endurance(keys: Array[Vector2i], minutes: int) -> bool:
 	if minutes not in [10, 30, 60]:
 		return false
+	_profiling_endurance = true
 	_demo.travel_to(keys[0], Vector2(32, 32), 4.0)
 	if not await _settle():
 		return false
@@ -933,12 +935,23 @@ func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, fini
 	await RenderingServer.frame_post_draw
 	var begun: int = Time.get_ticks_usec()
 	var previous: int = begun
+	var prior_logic_frame: int = Engine.get_process_frames()
+	var prior_physics_frame: int = Engine.get_physics_frames()
 	var elapsed: float = 0.0
 	while elapsed < seconds:
 		await RenderingServer.frame_post_draw
 		var now: int = Time.get_ticks_usec()
 		elapsed = (now - begun) / 1000000.0
 		samples.append((now - previous) / 1000.0)
+		if _profiling_endurance:
+			var logic_frame: int = Engine.get_process_frames()
+			var physics_frame: int = Engine.get_physics_frames()
+			if now - previous > 250000:
+				print("%s pausa_ms=%.2f quadros_logicos=%d passos_fisicos=%d foco=%s janela=%d cenario=%s streaming_pico_ms=%.2f" % [
+					label, (now - previous) / 1000.0, logic_frame - prior_logic_frame, physics_frame - prior_physics_frame,
+					DisplayServer.window_is_focused(), DisplayServer.window_get_mode(), _demo.global_flat(), _demo.stream.max_stream_ms])
+			prior_logic_frame = logic_frame
+			prior_physics_frame = physics_frame
 		environment.append(_demo.scheduler.last_usec)
 		if _soil:
 			var ran: bool = _demo.scheduler.jobs[&"flora"].last_usec > 0
