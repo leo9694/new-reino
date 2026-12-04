@@ -13,12 +13,53 @@ var _failed: int
 
 
 func _initialize() -> void:
-	for seed_value: int in SEEDS:
-		_world(seed_value)
+	var scale_only: bool = OS.get_cmdline_user_args().has("--scale-only")
+	if not scale_only:
+		for seed_value: int in SEEDS:
+			_world(seed_value)
+	_habitat_matrix()
 	for size: int in [200, 500, 1000, 2400, 5000, 10000]:
 		_scale(size)
-	print("Genética global: %d seeds, %d falhas." % [SEEDS.size(), _failed])
+	if scale_only:
+		print("Escalabilidade genética: %d falhas." % _failed)
+	else:
+		print("Genética global: %d seeds, %d falhas." % [SEEDS.size(), _failed])
 	quit(int(_failed > 0))
+
+
+func _habitat_matrix() -> void:
+	var book := Catalog.new(28491)
+	var profiles := {
+		"floresta tropical": Vector4(0.78, 0.92, 0.08, 18.0),
+		"floresta temperada": Vector4(0.45, 0.74, 0.12, 22.0),
+		"floresta baixa": Vector4(0.49, 0.67, 0.17, 10.0),
+		"coníferas": Vector4(0.27, 0.68, 0.08, 48.0),
+		"savana": Vector4(0.72, 0.43, 0.63, 20.0),
+		"pradaria": Vector4(0.54, 0.57, 0.38, 21.0),
+		"deserto": Vector4(0.83, 0.22, 0.97, 30.0),
+		"pântano": Vector4(0.62, 0.91, 0.09, -4.0),
+		"tundra": Vector4(0.11, 0.44, 0.28, 60.0),
+		"montanhas": Vector4(0.30, 0.56, 0.30, 135.0),
+		"litoral": Vector4(0.52, 0.67, 0.37, 2.0),
+		"floresta fantástica": Vector4(0.56, 0.80, 0.04, 20.0),
+	}
+	for title: String in profiles:
+		var environment: Vector4 = profiles[title]
+		var soil: Soil = _sample(environment.z)
+		soil.temperature = environment.x
+		soil.humidity = environment.y
+		soil.altitude = environment.w
+		soil.inundated = title == "pântano"
+		soil.depth_m = 0.50 if soil.inundated else 0.0
+		soil.activate(Soil.center(Vector2i.ZERO), book.world_seed)
+		var candidates: Array = book.registry.candidates(soil.temperature, soil.desert, soil.inundated)
+		var compatible: int
+		for plant: Genome in book.species:
+			var fit: float = Habitat.score(plant, soil, true)
+			if fit >= 0.25:
+				_check(plant in candidates and book.by_id[plant.id] == plant, "perfil sintético conserva espécie elegível")
+				compatible += 1
+		print("Perfil sintético %s · candidatas %d · compatíveis %d" % [title, candidates.size(), compatible])
 
 
 func _world(seed_value: int) -> void:

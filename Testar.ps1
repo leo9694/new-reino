@@ -1,4 +1,6 @@
 param(
+    [ValidateSet('QUICK', 'INTEGRATION', 'ECOLOGY', 'PERFORMANCE', 'SCALE', 'FULL')]
+    [string]$PerfilSuite,
     [switch]$Grafico,
     [switch]$CapturarGenoma,
     [switch]$Rapido,
@@ -19,6 +21,9 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'tools/Relatorio.ps1')
 Assert-Godot
 if (-not $Relatorio) { $Relatorio = Join-Path $ProjectPath '.godot/stability/reports' }
+if ($PerfilSuite -in @('QUICK', 'INTEGRATION')) { $Rapido = $true }
+if ($PerfilSuite -eq 'ECOLOGY') { $Prolongado = $true }
+if ($PerfilSuite -eq 'FULL') { $Grafico = $true }
 $results = [Collections.Generic.List[object]]::new()
 $options = @{}
 foreach ($key in $PSBoundParameters.Keys) { $options[$key] = [string]$PSBoundParameters[$key] }
@@ -36,6 +41,7 @@ function Invoke-GodotTest {
     } else {
         $arguments += @('--headless', '--fixed-fps', '60', '--max-fps', '0', '--quit-after', '10000')
         if ($Name -eq 'test_flora.gd') { $timeout = 120000 }
+        if ($Name -in @('test_global_genome.gd', 'test_ecological_integration.gd')) { $timeout = 120000 }
         if ($Rapido -and -not $Memoria) { $UserArguments += '--quick-tests' }
         if ($Prolongado) {
             $UserArguments += '--long-stability'
@@ -87,7 +93,13 @@ function Invoke-Validation {
         throw 'Use -Hidrologia para escolher seed e chunk.'
     }
 
-    if ($Hidrologia) {
+    if ($PerfilSuite -eq 'PERFORMANCE') {
+        & (Join-Path $PSScriptRoot 'Medir.ps1') -Perfil Leve -Ceu -Clima -Fundacao -Solo -Relatorio $Relatorio
+        $results.Add(@{ name = 'Medir.ps1'; exitCode = $LASTEXITCODE; seconds = $suite.Elapsed.TotalSeconds; passed = ($LASTEXITCODE -eq 0) })
+        if ($LASTEXITCODE -ne 0) { throw 'Benchmark do perfil PERFORMANCE falhou.' }
+    } elseif ($PerfilSuite -eq 'SCALE') {
+        Invoke-GodotTest -Name 'test_global_genome.gd' -UserArguments @('--scale-only')
+    } elseif ($Hidrologia) {
         $filter = @()
         if ($options.ContainsKey('Seed')) { $filter += "--seed=$Seed" }
         if ($options.ContainsKey('Chunk')) { $filter += "--chunk=$Chunk" }
@@ -95,7 +107,9 @@ function Invoke-Validation {
     } else {
         $tests = @(Get-ChildItem -LiteralPath (Join-Path $ProjectPath 'tests') -Filter 'test_*.gd' -File | Sort-Object Name)
         if ($Persistencia) { $tests = @($tests | Where-Object Name -In @('test_finite_streaming.gd', 'test_world_ecology.gd', 'test_world_geography.gd', 'test_world_time.gd')) }
-        if ($Prolongado) { $tests = @($tests | Where-Object Name -In @('test_flora.gd', 'test_world_ecology.gd', 'test_climate_grid.gd', 'test_soil_resources.gd', 'test_global_genome.gd')) }
+        if ($PerfilSuite -eq 'QUICK') { $tests = @($tests | Where-Object Name -In @('test_terrain.gd', 'test_world_time.gd', 'test_simulation_scheduler.gd', 'test_finite_streaming.gd', 'test_foundation.gd')) }
+        if ($PerfilSuite -eq 'INTEGRATION') { $tests = @($tests | Where-Object Name -In @('test_ecological_integration.gd', 'test_hydrology_audit.gd', 'test_climate_grid.gd', 'test_world_ecology.gd', 'test_soil_resources.gd')) }
+        if ($Prolongado) { $tests = @($tests | Where-Object Name -In @('test_flora.gd', 'test_world_ecology.gd', 'test_climate_grid.gd', 'test_soil_resources.gd', 'test_global_genome.gd', 'test_ecological_integration.gd')) }
         if ($Memoria) { $tests = @($tests | Where-Object Name -EQ 'test_streaming.gd') }
         if ($tests.Count -eq 0) { throw 'Nenhum teste encontrado.' }
         foreach ($test in $tests) { Invoke-GodotTest -Name $test.Name }
