@@ -30,3 +30,9 @@
 - O mundo principal deve começar em 64 × 64 km. Preserve a cena de referência e os saves antigos em seus caminhos originais. Identifique cada partida por WorldID e versionamento do manifesto.
 - Resolva contorno, nível do mar e portais de drenagem em coordenadas globais. Gere imagens de mapa sem instanciar chunks. Limite exploração e streaming aos retângulos suportados.
 - Reutilize o relógio global e a fila ambiental. Meça orçamento, atrasos, picos e retenção a 1280 × 720. Registre excessos de orçamento, inclusive ao adiantar dias.
+
+## Clima e estações
+
+- Use o instante lógico existente e uma grade atmosférica compacta. Preserve a conservação do transporte entre células e teste a integração com diferentes orçamentos.
+- Versione o estado climático dentro da sessão do WorldID. Mantenha a classificação geográfica e os identificadores das espécies independentes do clima dinâmico.
+- Compare chuva, vento e neblina na mesma câmera. Mantenha ensaios climáticos isolados e peça confirmação para saltos no tempo do mundo.

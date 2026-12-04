@@ -102,7 +102,7 @@ func _genome(biome: int, type: int, ordinal: int, rank: int) -> Genome:
 			Materials.LEAF, Materials.MOSS, Materials.LEAF, Materials.CACTUS, Materials.LEAF][type]
 	plant.visual = Genome.Visual.derive(world_seed, plant.id, type, biome, ordinal,
 			plant.roots, plant.leaf, plant.branching, plant.pigment)
-	var seasonal: RandomNumberGenerator = Seed.generator(plant.id, "phenology", Vector2i.ZERO, Seed.CLIMATE_VERSION)
+	var seasonal: RandomNumberGenerator = Seed.generator(plant.id, "phenology", Vector2i.ZERO, Seed.FLORA_PHENOLOGY_VERSION)
 	plant.phenology = Vector4(seasonal.randf_range(0.07, 0.57), seasonal.randf_range(0.15, 0.40),
 			seasonal.randf_range(0.20, 0.98) * (0.24 if biome == 1 else 1.0), seasonal.randf_range(0.35, 0.86))
 	return plant

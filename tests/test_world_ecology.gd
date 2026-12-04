@@ -5,6 +5,7 @@ const Soil = preload("res://procedural/flora/soil_resources.gd")
 const State = preload("res://procedural/flora/flora_state.gd")
 const Settings = preload("res://core/configuration/terrain_settings.gd")
 const Field = preload("res://procedural/terrain/world_field.gd")
+const ClimateGrid = preload("res://procedural/biomes/climate_grid.gd")
 const LONG_SEEDS: Array[int] = [3, 19, 28491, 63827, 930758057]
 
 var _field := Field.new(Settings.new())
@@ -77,6 +78,9 @@ func _check_long_evolution() -> int:
 		settings.world_seed = seed
 		_field = Field.new(settings)
 		var ecology := Ecology.new(seed)
+		var atmosphere := ClimateGrid.new(settings)
+		ecology.weather_for_cell = func(point: Vector2, soil: Soil, day: int, _days: int) -> ClimateGrid.Weather:
+			return atmosphere.sample(point, day * 1440 + 900, soil.altitude, soil.shade, soil.bank_influence)
 		ecology.radius = Ecology.NEAR_RADIUS
 		ecology.move(Soil.center(Vector2i(-3, -1)))
 		for day: int in [360, 3600, 36000]:

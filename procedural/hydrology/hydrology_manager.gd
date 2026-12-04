@@ -67,7 +67,7 @@ func configure(settings: Settings) -> void:
 
 
 func set_runtime(minute: int, folder: String, runtime: Dictionary) -> void:
-	_logical_minute = minute
+	_logical_minute = clampi(int(runtime.get("logical_minute", minute)), 0, minute)
 	_storage = folder
 	precipitation = clampf(float(runtime.get("rain", 1.0)), 0.0, 4.0)
 	evaporation = clampf(float(runtime.get("evaporation", 1.0)), 0.0, 4.0)
@@ -80,12 +80,12 @@ func set_runtime(minute: int, folder: String, runtime: Dictionary) -> void:
 
 
 func snapshot() -> Dictionary:
-	return {"rain": precipitation, "evaporation": evaporation, "runoff": runoff, "groundwater": groundwater,
+	return {"rain": precipitation, "evaporation": evaporation, "runoff": runoff, "groundwater": groundwater, "logical_minute": _logical_minute,
 			"seconds": simulated_s, "remainder": _elapsed}
 
 
 func advance_logical(minute: int) -> void:
-	if minute == _last_update_minute:
+	if minute <= _last_update_minute or minute < _logical_minute:
 		return
 	var elapsed_seconds: float = maxi(0, minute - _logical_minute) * 60.0
 	_logical_minute = minute

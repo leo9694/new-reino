@@ -31,6 +31,7 @@ var _sky: bool
 var _biome_detail: bool
 var _hydrology: bool
 var _foundation: bool
+var _climate: bool
 
 
 func _initialize() -> void:
@@ -52,6 +53,7 @@ func _run() -> void:
 	_biome_detail = args.has("--biome-detail")
 	_hydrology = args.has("--hydrology")
 	_foundation = args.has("--foundation")
+	_climate = args.has("--climate")
 	if _paint or _fields or _materials or _hydrology:
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	_shadows = args.has("--shadow-benchmark")
@@ -140,13 +142,62 @@ func _run() -> void:
 			return
 	if _materials and not await _compare_materials(keys[2], keys[0]):
 		return
-	if _sky and _capture and not _foundation and not await _capture_cloud_motion(keys[0]):
+	if _sky and _capture and not _foundation and not _climate and not await _capture_cloud_motion(keys[0]):
 		return
 	if _hydrology and not await _measure_water(keys[0]):
 		return
 	if _foundation and not await _measure_foundation(keys[0]):
 		return
+	if _climate and not await _measure_climate(keys[0]):
+		return
 	quit()
+
+
+func _measure_climate(forest: Vector2i) -> bool:
+	_demo.travel_to(forest, Vector2(32, 32), 4.0)
+	if not await _settle():
+		return false
+	_orient(forest, 0)
+	_demo.world_time.paused = true
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
+	var samples: Array[Array] = [["ceu_limpo", 0.0, 0.12, 2.0, false], ["chuva_leve", 0.35, 0.63, 4.0, false],
+			["chuva_intensa", 2.8, 0.95, 8.0, false], ["neblina", 0.0, 0.82, 3.0, true], ["vento_forte", 0.0, 0.5, 16.0, false]]
+	for values: Array in samples:
+		var weather: Demo.Atmosphere.Weather = _demo.local_weather
+		weather.rain = values[1]
+		weather.cloud = values[2]
+		weather.wind = Vector2(values[3], -1.0)
+		weather.moisture = 0.94 if values[4] else 0.53
+		weather.event = Demo.Atmosphere.Weather.Event.MIST if values[4] else Demo.Atmosphere.Weather.Event.CLEAR
+		weather.intensity = 0.93 if values[4] else 0.0
+		for sample: int in range(20):
+			_demo._project_weather()
+		await create_timer(0.45).timeout
+		if _capture and not await _snapshot("clima_" + values[0]):
+			return false
+		await _measure("clima_" + values[0], 3.0)
+	_demo.world_time.advance(120 * 1440)
+	await _measure("clima_avanco_120_dias", 10.0)
+	print("clima atraso_min=%d fatia_pico_us=%d agua_pico_us=%d flora_pico_us=%d" % [
+			maxi(0, _demo.world_time.minute - _demo.climate_grid.minute - 59), _demo.climate_grid.peak_usec,
+			_demo.scheduler.jobs[&"água"].peak_usec, _demo.scheduler.jobs[&"flora"].peak_usec])
+	var at: Vector2 = _demo.global_flat()
+	var region: HydroRegion = _demo.stream.hydrology.cache.touch(Watersheds.key_at(at))
+	var nearby: Rivers.Reach
+	var distance: float = INF
+	if region != null:
+		for reach: Rivers.Reach in region.reaches:
+			var gap: float = at.distance_squared_to(reach.a)
+			if reach.renderable and gap < distance and reach.discharge > 0.035:
+				distance = gap
+				nearby = reach
+	if nearby != null:
+		var margin: Vector2 = nearby.a.lerp(nearby.b, 0.5)
+		_demo.locate_water(margin)
+		if not await _settle():
+			return false
+		await _measure("clima_margem", 4.0)
+	return true
 
 
 func _measure_foundation(forest: Vector2i) -> bool:
@@ -761,6 +812,8 @@ func _feature_view(aim: Vector2, eye: Vector2, height: float, caption: String) -
 
 
 func _capture_prefix() -> String:
+	if _climate:
+		return "clima_"
 	if _foundation:
 		return "fundacao_"
 	if _hydrology:
@@ -831,7 +884,7 @@ func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, fini
 		if elapsed >= stats_at:
 			stats_at += 0.20
 			ticks += 1
-			if _paint or _fields or _materials or _hydrology:
+			if _paint or _fields or _materials or _hydrology or (_climate and label.begins_with("clima_")):
 				render_cpu += RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid())
 				render_gpu += RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid())
 			if not _demo.stream.ready_to_walk(_demo.explorer.position):
@@ -849,7 +902,7 @@ func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, fini
 		samples[ceili(samples.size() * 0.95) - 1], samples[ceili(samples.size() * 0.99) - 1],
 		worst, total_draws / ticks, total_primitives / ticks, total_render_objects / ticks, float(total_instances) / ticks,
 		peak_retained, peak_pending, missed_ground, ticks, str(climates.keys())])
-	if _paint or _fields or _materials or _hydrology:
+	if _paint or _fields or _materials or _hydrology or (_climate and label.begins_with("clima_")):
 		print("%s viewport_cpu_ms=%.3f viewport_gpu_ms=%.3f" % [label, render_cpu / ticks, render_gpu / ticks])
 	if _vegetation:
 		var visible: Vector2i = _visible_vegetation()

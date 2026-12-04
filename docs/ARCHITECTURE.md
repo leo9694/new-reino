@@ -5,12 +5,15 @@
 | `core/` | Seeds versionadas, funções matemáticas e configurações |
 | `procedural/terrain/` e `procedural/biomes/` | Geografia, clima e distribuição independentes da árvore da cena |
 | `procedural/geometry/` | Grade incremental, topologia, normais e malhas orgânicas |
+| `procedural/biomes/climate_grid.gd` e `seasons.gd` | Atmosfera regional, transporte, calendário sazonal e microclimas |
 | `world/` | Fila, tarefas incrementais, cache espacial e colisões |
 | `rendering/` | Paleta, textura matemática, atmosfera, MultiMesh e LOD |
 | `scenes/`, `controllers/` e `debug/` | Composição, movimento e inspeção |
 | `tests/` e `benchmarks/` | Testes headless e medição gráfica reproduzível |
 
 O mundo principal combina uma envoltória costeira contínua e o relevo regional existente. Os manifestos em `user://worlds` guardam a receita e as versões por WorldID. A origem visual pode mudar sem alterar a receita, os portais hidrográficos ou as chaves ecológicas. O relógio, as posições e as alterações de flora e água são salvos separadamente dos recursos procedurais. [Geografia e persistência](WORLD_FOUNDATION.md)
+
+A tarefa climática publica o estado de uma hora após processar a grade em lotes. Água e flora usam essa hora publicada e o calendário global. A renderização usa uma amostra local interpolada. Os ensaios do laboratório criam amostras próprias. [Clima e estações](CLIMATE.md)
 
 ## Streaming e memória
 

@@ -41,7 +41,7 @@ func _ready() -> void:
 	_budget.value = scheduler.budget_usec / 1000.0
 	_budget.value_changed.connect(func(value: float) -> void: scheduler.budget_usec = roundi(value * 1000.0))
 	row.add_child(_budget)
-	for id: StringName in [&"água", &"flora", &"projeção", &"luz", &"gravação"]:
+	for id: StringName in [&"clima", &"água", &"flora", &"projeção", &"luz", &"gravação"]:
 		var toggle := CheckBox.new()
 		toggle.text = "Pausar %s" % id
 		toggle.toggled.connect(func(value: bool) -> void: scheduler.jobs[id].paused = value)

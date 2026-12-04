@@ -14,7 +14,8 @@ param(
     [switch]$Ceu,
     [switch]$Biomas,
     [switch]$Hidrologia,
-    [switch]$Fundacao
+    [switch]$Fundacao,
+    [switch]$Clima
 )
 
 $ErrorActionPreference = 'Stop'
@@ -40,10 +41,11 @@ if ($Ceu -and -not $Referencia) { $arguments += '--sky' }
 if ($Biomas -and -not $Referencia) { $arguments += '--biome-detail' }
 if ($Hidrologia -and -not $Referencia) { $arguments += '--hydrology' }
 if ($Fundacao -and -not $Referencia) { $arguments += '--foundation' }
+if ($Clima -and -not $Referencia) { $arguments += '--climate' }
 $process = Start-Process -FilePath $GodotGui -WorkingDirectory $ProjectPath -ArgumentList $arguments -PassThru
 $peakWorkingSet = 0L
 try {
-    $timeout = if ($Referencia) { 110 } elseif ($Fundacao) { 420 } else { 225 }
+    $timeout = if ($Referencia) { 110 } elseif ($Fundacao -or $Clima) { 420 } else { 225 }
     $deadline = [DateTime]::UtcNow.AddSeconds($timeout)
     while (-not $process.HasExited -and [DateTime]::UtcNow -lt $deadline) {
         $process.Refresh()

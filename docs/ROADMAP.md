@@ -23,16 +23,16 @@
 
 ## Próximas etapas
 
-1. Climate Engine.
-2. Seasons Engine.
-3. Soil & Nutrient Engine.
-4. Biological Resource Engine.
-5. Global Flora Genome System.
-6. Expansão gradual para pelo menos 12 biomas.
-7. Navegação ecológica regional.
-8. Ecosystem Integration Engine.
-9. World Stability Laboratory.
-10. Procedural Fauna Engine.
+1. Soil & Nutrient Engine.
+2. Biological Resource Engine.
+3. Global Flora Genome System.
+4. Expansão gradual para pelo menos 12 biomas.
+5. Navegação ecológica regional.
+6. Ecosystem Integration Engine.
+7. World Stability Laboratory.
+8. Procedural Fauna Engine.
+
+As etapas 10 e 11 integraram clima regional e estações ao mundo finito. Os limites atuais e os benchmarks estão no [relatório de clima e estações](CLIMATE.md).
 
 O histórico da cena finita pode ser reproduzido pela tag `fase-02-base` ou pelo comando `Iniciar.ps1 -Finito`.
 

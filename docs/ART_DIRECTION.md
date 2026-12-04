@@ -77,3 +77,7 @@ As formas usam cores coordenadas em HSV, luz quente e sombra fria. Idade e estre
 ## Litoral procedural
 
 No mundo finito, a areia acompanha o relevo do litoral e a água usa azuis frios. A cor do oceano responde à mesma luz que a mata, o céu e os rios. A comparação **F1 → Pintura** continua disponível para o mesmo terreno.
+
+## Clima e estações
+
+As nuvens ganham corpo e tons mais frios quando a cobertura aumenta. A chuva usa traços translúcidos próximos à câmera, a água ondula e o solo escurece progressivamente. A estação modifica a luz e o sub-bosque, enquanto a fenologia de cada genoma controla a aparência das plantas acompanhadas.

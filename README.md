@@ -29,6 +29,8 @@ Os quatro perfis usam densidade integral e raio de três chunks. **Ultra Leve** 
 
 **F1 → Mundo** permite trocar seed e dimensões. **F1 → Geografia** abre seus saves e o atlas. **F1 → Desempenho** mostra os custos da fila ambiental e permite exportar uma medição. [Mundos finitos, saves e agenda](docs/WORLD_FOUNDATION.md)
 
+**F1 → Clima** mostra a estação, o tempo local e nove camadas climáticas. Clique no mapa para inspecionar outra região. Os ensaios permitem ver a resposta de uma espécie a chuva intensa, seca, calor ou frio. O avanço do calendário pede confirmação. [Clima e estações](docs/CLIMATE.md)
+
 | Comando PowerShell | Uso |
 | --- | --- |
 | `.\Iniciar.ps1 -Editor` | Abrir o editor Godot |

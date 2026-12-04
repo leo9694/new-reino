@@ -15,21 +15,25 @@ const BATCH: int = 128
 var dimensions: Vector2i
 var cell_m: int
 var extent: Vector2
+var _spacing: Vector2
 var minute: int
 var target: int
 var last_usec: int
 var peak_usec: int
 var balance := Vector4.ZERO
 var year_days: int = 360
+var latitude_scale: float
 var _base := PackedVector4Array() # Mean °C, habitat humidity, altitude, maritime influence.
 var _wind := PackedVector2Array()
 var _air := PackedVector4Array() # Moisture, rain mm/h, cloud, trailing rain mm/h.
 var _next := PackedVector4Array()
+var _previous := PackedVector4Array()
 var _forcing: FastNoiseLite
 var events: Events
 var _cursor: int
 var _next_minute: int
 var _step_annual: float
+var _resume_step: int
 var _input_sum: float
 var _rain_sum: float
 var _transport_sum: float
@@ -37,12 +41,15 @@ var _stored_sum: float
 
 
 @warning_ignore("integer_division")
-func _init(settings: Field.Settings, instant: int = 720, resolution: int = DEFAULT_CELL) -> void:
+func _init(settings: Field.Settings, instant: int = 720, resolution: int = DEFAULT_CELL,
+		fantasy_scale: float = 1.0) -> void:
 	cell_m = resolution if resolution in [2000, 4000, 8000] else DEFAULT_CELL
+	latitude_scale = clampf(fantasy_scale, 0.0, 1.5)
 	var field := Field.new(settings)
 	extent = field.geography.half_extent
 	events = Events.new(settings.world_seed, extent)
 	dimensions = Vector2i((extent * 2.0 / cell_m).ceil())
+	_spacing = extent * 2.0 / Vector2(dimensions)
 	minute = (instant / STEP_MINUTES) * STEP_MINUTES
 	target = minute
 	_forcing = Field.NoiseFactory.create(settings.world_seed, "atmosphere", 0.64, 2,
@@ -56,21 +63,22 @@ func _init(settings: Field.Settings, instant: int = 720, resolution: int = DEFAU
 		var p: Vector2 = center(index)
 		var altitude: float = field.height(p.x, p.y)
 		var humidity: float = field.climate.humidity(p.x, p.y)
-		var left: float = field.height(p.x - cell_m * 0.45, p.y)
-		var right: float = field.height(p.x + cell_m * 0.45, p.y)
+		var left: float = field.height(p.x - _spacing.x * 0.45, p.y)
+		var right: float = field.height(p.x + _spacing.x * 0.45, p.y)
 		var ocean: float = 1.0 - smoothstep(-40.0, 0.0, minf(altitude, minf(left, right)))
 		var maritime: float = maxf(ocean, smoothstep(0.59, 1.08, (p / extent).length()) * 0.58)
-		var virtual_latitude: float = p.y / extent.y
+		var virtual_latitude: float = p.y / extent.y * latitude_scale
 		var heat: float = 13.0 + field.climate.baseline_heat(p.x, p.y) * 15.0 - altitude * 0.038 - virtual_latitude * 2.8
 		_base[index] = Vector4(heat, humidity, altitude, maritime)
 		var origin: Vector2 = p / cell_m
 		_wind[index] = Vector2(0.69, -0.23).rotated(_forcing.get_noise_2d(origin.x, origin.y) + clampf((right - left) * 0.004, -0.35, 0.35))
 		_air[index] = Vector4(0.30 + humidity * 0.53, 0.0, humidity * 0.65, 0.18 + humidity * 0.24)
+	_previous = _air.duplicate()
 
 
 @warning_ignore("integer_division")
 func center(index: int) -> Vector2:
-	return (Vector2(index % dimensions.x, index / dimensions.x) + Vector2.ONE * 0.5) * cell_m - extent
+	return (Vector2(index % dimensions.x, index / dimensions.x) + Vector2.ONE * 0.5) * _spacing - extent
 
 
 func advance(instant: int, allowance_usec: int) -> void:
@@ -85,6 +93,9 @@ func advance(instant: int, allowance_usec: int) -> void:
 		var gap: int = (target - minute) / STEP_MINUTES
 		_next_minute = minute + (24 if gap > 720 else (6 if gap > 168 else 1)) * STEP_MINUTES
 		_step_annual = Seasons.progress(_next_minute, year_days)
+		if _resume_step > minute:
+			_next_minute = _resume_step
+			_step_annual = Seasons.progress(_next_minute, year_days)
 		_input_sum = 0.0
 		_rain_sum = 0.0
 		_transport_sum = 0.0
@@ -94,10 +105,12 @@ func advance(instant: int, allowance_usec: int) -> void:
 		_integrate(_cursor)
 		_cursor += 1
 	if _cursor == _air.size():
-		var previous: PackedVector4Array = _air
+		var old: PackedVector4Array = _previous
+		_previous = _air
 		_air = _next
-		_next = previous
+		_next = old
 		_cursor = 0
+		_resume_step = 0
 		minute = _next_minute
 		balance = Vector4(_input_sum, _rain_sum, _transport_sum, _stored_sum)
 	last_usec = Time.get_ticks_usec() - started
@@ -143,12 +156,12 @@ func _transport(i: int, cell: Vector2i) -> float:
 
 
 func _front(key: Vector2, instant: int) -> float:
-	var hours: float = fposmod(instant / 60.0, 16384.0)
+	var hours: float = instant / 60.0
 	return _forcing.get_noise_3d(key.x * 0.51 - hours * 0.055, key.y * 0.51 + hours * 0.018, hours * 0.045)
 
 
 func sample(point: Vector2, instant: int, altitude: float = NAN, shade: float = 0.0, bank: float = 0.0) -> Weather:
-	var grid: Vector2 = ((point + extent) / cell_m - Vector2.ONE * 0.5).clamp(Vector2.ZERO, Vector2(dimensions - Vector2i.ONE))
+	var grid: Vector2 = ((point + extent) / _spacing - Vector2.ONE * 0.5).clamp(Vector2.ZERO, Vector2(dimensions - Vector2i.ONE))
 	var cell := Vector2i(grid.floor())
 	var fraction: Vector2 = grid - Vector2(cell)
 	var a: int = cell.y * dimensions.x + cell.x
@@ -157,12 +170,15 @@ func sample(point: Vector2, instant: int, altitude: float = NAN, shade: float = 
 	var d: int = c + int(b != a)
 	var land: Vector4 = _base[a].lerp(_base[b], fraction.x).lerp(_base[c].lerp(_base[d], fraction.x), fraction.y)
 	var air: Vector4 = _air[a].lerp(_air[b], fraction.x).lerp(_air[c].lerp(_air[d], fraction.x), fraction.y)
+	if instant >= minute and instant < minute + STEP_MINUTES:
+		var previous: Vector4 = _previous[a].lerp(_previous[b], fraction.x).lerp(_previous[c].lerp(_previous[d], fraction.x), fraction.y)
+		air = previous.lerp(air, smoothstep(0.0, STEP_MINUTES, float(instant - minute)))
 	var wind: Vector2 = _wind[a].lerp(_wind[b], fraction.x).lerp(_wind[c].lerp(_wind[d], fraction.x), fraction.y)
 	var front: float = _front(grid, mini(instant, minute + STEP_MINUTES))
 	var hour: float = posmod(instant, Clock.MINUTES_PER_DAY) / 60.0
 	var result := Weather.new()
 	result.annual = Seasons.progress(instant, year_days)
-	var latitude: float = clampf(point.y / extent.y, -1.0, 1.0)
+	var latitude: float = clampf(point.y / extent.y, -1.0, 1.0) * latitude_scale
 	var season_heat: float = Seasons.heat(result.annual)
 	result.daylight_hours = Seasons.day_length(result.annual, latitude)
 	var event_time: int = mini(instant, minute + STEP_MINUTES)
@@ -190,3 +206,36 @@ func sample(point: Vector2, instant: int, altitude: float = NAN, shade: float = 
 	result.evaporation = clampf((0.48 + result.temperature * 0.025 + result.sunlight * 0.60 + result.wind.length() * 0.055)
 			* (1.16 - result.moisture * 0.45), 0.1, 3.5)
 	return result
+
+
+func snapshot() -> Dictionary:
+	return {"format": FORMAT, "version": Seed.CLIMATE_VERSION, "size": dimensions, "cell": cell_m,
+			"latitude_scale": latitude_scale,
+			"minute": minute, "target": target, "air": _air, "previous": _previous,
+			"in_flight": _next_minute if _cursor > 0 else _resume_step}
+
+
+func restore(data: Dictionary) -> bool:
+	if (data.get("format") != FORMAT or data.get("version") != Seed.CLIMATE_VERSION
+			or data.get("size") != dimensions or data.get("cell") != cell_m or data.get("latitude_scale", 1.0) != latitude_scale):
+		return false
+	var stored_minute = data.get("minute")
+	var stored_target = data.get("target")
+	if (not stored_minute is int or not stored_target is int or stored_minute < 0 or stored_minute % STEP_MINUTES != 0
+			or stored_target < stored_minute or stored_target > Clock.MAX_MINUTE):
+		return false
+	for key: String in ["air", "previous"]:
+		var values = data.get(key)
+		if not values is PackedVector4Array or values.size() != _air.size():
+			return false
+		for cell: Vector4 in values:
+			if not cell.is_finite() or minf(minf(cell.x, cell.y), minf(cell.z, cell.w)) < 0.0 or cell.z > 1.0:
+				return false
+	minute = stored_minute
+	target = stored_target
+	_air = data.air
+	_previous = data.previous
+	_cursor = 0
+	var pending = data.get("in_flight", 0)
+	_resume_step = pending if pending is int and pending > minute and pending <= target else 0
+	return true

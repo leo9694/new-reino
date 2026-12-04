@@ -2,6 +2,7 @@ extends "res://debug/laboratory.gd"
 
 const PerformanceLab = preload("res://debug/performance_laboratory.gd")
 const GeographyLab = preload("res://debug/geography_laboratory.gd")
+const ClimateLab = preload("res://debug/climate_laboratory.gd")
 
 signal graphics_requested
 signal painter_requested
@@ -75,6 +76,7 @@ var _flora_tab: int
 var time_lab: WorldTimeLaboratory
 var performance_lab: PerformanceLab
 var geography_lab: GeographyLab
+var climate_lab: ClimateLab
 var _width_km: OptionButton
 var _length_km: OptionButton
 
@@ -147,6 +149,13 @@ func _ready() -> void:
 	performance_button.pressed.connect(func() -> void: tabs.current_tab = performance_tab)
 	shortcuts.add_child(performance_button)
 	_tab(tabs, "Desempenho").add_child(performance_lab)
+	var climate_tab: int = tabs.get_tab_count()
+	var climate_button := Button.new()
+	climate_button.text = "Clima"
+	climate_button.pressed.connect(func() -> void: tabs.current_tab = climate_tab)
+	shortcuts.add_child(climate_button)
+	climate_lab = ClimateLab.new()
+	_tab(tabs, "Clima").add_child(climate_lab)
 	time_lab = WorldTimeLaboratory.new()
 	_tab(tabs, "Tempo").add_child(time_lab)
 	_body = base
@@ -512,6 +521,7 @@ func update_world(settings: Settings, absolute: Vector2, altitude: float, versio
 	if Time.get_ticks_msec() < _next_update:
 		return
 	_player = absolute
+	climate_lab.player = absolute
 	geography_lab.player = absolute
 	_flora_lab.position_global = absolute
 	var active: Array[Vector2i] = stream.active_keys()

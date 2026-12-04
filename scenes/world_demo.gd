@@ -493,6 +493,9 @@ func _open_clock(next: Settings) -> bool:
 		world_store.select_world(next.world_id)
 	ecology = Ecology.new(next.world_seed, folder)
 	climate_grid = Atmosphere.new(next, world_time.minute)
+	if _runtime.get("climate") is Dictionary:
+		climate_grid.restore(_runtime.climate)
+	laboratory.climate_lab.configure(climate_grid, world_time, ecology.population.catalog)
 	local_weather = null
 	_weather_minute = -1
 	_weather_point = Vector2.INF
@@ -558,6 +561,7 @@ func _save_clock() -> void:
 	if world_store != null and not settings.world_id.is_empty() and stream.field != null:
 		var error: Error = world_store.save_runtime(settings.world_id, {"clock": world_time.snapshot(),
 				"position": global_flat(), "heading": explorer.rotation.y, "water": stream.hydrology.snapshot(),
+				"climate": climate_grid.snapshot(),
 				"altitude": explorer.position.y, "pitch": explorer.camera.rotation.x, "flying": explorer.flying})
 		if error != OK:
 			push_warning("Falha ao salvar o relógio do mundo: %s" % error_string(error))
@@ -588,6 +592,9 @@ func _project_weather() -> void:
 	_rain.update_weather(rain, _weather_wind, 0.48 if stream.options.profile == Graphics.Profile.ULTRA else 1.0)
 	stream.painter.ground.set_shader_parameter(&"weather_wetness", _wetness)
 	stream.painter.grass.set_shader_parameter(&"weather_wind", _weather_wind.limit_length(18.0) * 0.06)
+	var cooling: float = 1.0 - smoothstep(8.0, 20.0, local_weather.temperature)
+	var dry: float = 1.0 - smoothstep(0.22, 0.58, local_weather.moisture)
+	stream.painter.grass.set_shader_parameter(&"seasonal_undergrowth", maxf(cooling * 0.62, dry * 0.48))
 	stream.weather_ripples(smoothstep(0.09, 2.0, rain))
 
 
@@ -641,7 +648,8 @@ func _update_atmosphere() -> void:
 			0.60 * cos(angle) - sin(angle) * 0.67)
 	if climate_grid != null:
 		var annual: float = Atmosphere.Seasons.progress(world_time.minute, world_time.days_per_month * world_time.months_per_year)
-		direction.y += Atmosphere.Seasons.solar_lift(annual, clampf(global_flat().y / climate_grid.extent.y, -1.0, 1.0))
+		var latitude: float = clampf(global_flat().y / climate_grid.extent.y, -1.0, 1.0) * climate_grid.latitude_scale
+		direction.y += Atmosphere.Seasons.solar_lift(annual, latitude)
 	direction = direction.normalized()
 	sun.look_at(sun.global_position - direction)
 	var daylight: float = smoothstep(-0.17, 0.26, direction.y)

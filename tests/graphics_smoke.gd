@@ -372,6 +372,19 @@ func _run() -> void:
 	check(_demo.world_time.minute > visible_minute, "o relógio avança com o laboratório aberto")
 	await _check_minimap()
 	await _check_travel_map()
+	var climate_lab = _demo.laboratory.climate_lab
+	_demo.laboratory._panel.show()
+	tabs.current_tab = tabs.get_tab_idx_from_control(climate_lab.get_parent().get_parent().get_parent())
+	await process_frame
+	await process_frame
+	check(climate_lab._map.texture != null and climate_lab.grid == _demo.climate_grid, "F1 Clima usa a grade do mundo")
+	var saved_minute: int = _demo.world_time.minute
+	var saved_precipitation: float = _demo.stream.hydrology.precipitation
+	climate_lab._scenario.select(2)
+	climate_lab._scenario.item_selected.emit(2)
+	await process_frame
+	check(_demo.world_time.minute <= saved_minute + 1 and _demo.stream.hydrology.precipitation == saved_precipitation,
+			"experimento de chuva não modifica o mundo")
 	print("Teste gráfico: %d falhas." % _failures)
 	quit(1 if _failures > 0 else 0)
 
