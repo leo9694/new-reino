@@ -391,9 +391,10 @@ func _run() -> void:
 			"prévia mantém o relógio e o clima usados pela simulação")
 	climate_lab._reset_experiment()
 	_demo._project_weather()
-	check(_demo._preview_weather == null and _demo._rain.visible == (saved_weather >= 0.065),
+	check(_demo._preview_weather == null and _demo._rain.visible == (saved_weather >= Demo.Atmosphere.Weather.VISIBLE_RAIN),
 			"restaurar volta a renderizar o clima natural")
 	_check_climate_destinations(climate_lab)
+	_check_regional_rain_on_travel(climate_lab)
 	print("Teste gráfico: %d falhas." % _failures)
 	quit(1 if _failures > 0 else 0)
 
@@ -431,6 +432,37 @@ func _check_climate_destinations(lab: Demo.ClimateLab) -> void:
 	lab._map.picked.emit(marked)
 	lab._travel_on_map.pressed.emit()
 	check(_demo.global_flat().is_equal_approx(marked), "botão do mapa climático viaja ao ponto marcado")
+
+
+func _check_regional_rain_on_travel(lab: Demo.ClimateLab) -> void:
+	var climate: Demo.Atmosphere = _demo.climate_grid
+	var instant: int = maxi(climate.minute, 1080)
+	while climate.minute < instant:
+		climate.advance(instant, 5000)
+	_demo.world_time.advance(instant - _demo.world_time.minute)
+	var wet := Vector2.INF
+	var dry := Vector2.INF
+	for index: int in range(climate.dimensions.x * climate.dimensions.y):
+		var point: Vector2 = climate.center(index)
+		var data: Demo.Atmosphere.Weather = climate.sample(point, instant)
+		if data.has_visible_rain():
+			wet = point
+		else:
+			dry = point
+		if wet.is_finite() and dry.is_finite():
+			break
+	check(wet.is_finite() and dry.is_finite(), "grade de referência contém destinos secos e chuvosos")
+	if not wet.is_finite() or not dry.is_finite():
+		return
+	_demo._travel_from_map(wet)
+	check(_demo._rain.visible and _demo.local_weather.has_visible_rain(), "teleporte aplica a chuva natural do destino na hora")
+	lab._scenario.select(Demo.ClimateLab.Scenario.HEAVY_RAIN)
+	lab._preview.pressed.emit()
+	_demo._project_weather()
+	check(_demo._preview_weather != null, "prévia ativa antes de viajar pelo mapa mundial")
+	_demo._travel_from_map(dry)
+	check(not _demo._rain.visible and _demo._preview_weather == null and _demo._cloud_cover == _demo.local_weather.cloud,
+			"teleporte para região seca encerra a prévia e remove chuva e nebulosidade antigas")
 
 
 func _check_minimap() -> void:

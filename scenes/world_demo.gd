@@ -239,6 +239,11 @@ func travel_to(key: Vector2i, offset: Vector2 = Vector2(32, 32), altitude_offset
 	var height: float = stream.field.height(absolute.x, absolute.y)
 	explorer.camera.position.y = _standing_eye
 	explorer.reset_at(Vector3(offset.x, height + 0.55 + altitude_offset, offset.y))
+	laboratory.climate_lab.clear_preview()
+	laboratory.climate_lab.player = absolute
+	_sample_local_weather(absolute, mini(world_time.minute, climate_grid.minute + 59))
+	_project_weather(true)
+	_update_atmosphere()
 	explorer.set_physics_process(false)
 	waiting = true
 	laboratory.set_generating(true)
@@ -522,9 +527,13 @@ func _climate_step(minute: int, _delta: float, budget: int) -> void:
 	var point: Vector2 = global_flat()
 	var modeled: int = mini(minute, climate_grid.minute + 59)
 	if _weather_minute != modeled or _weather_point.distance_squared_to(point) > 24.0 * 24.0:
-		_weather_minute = modeled
-		_weather_point = point
-		local_weather = climate_grid.sample(point, modeled)
+		_sample_local_weather(point, modeled)
+
+
+func _sample_local_weather(point: Vector2, minute: int) -> void:
+	_weather_minute = minute
+	_weather_point = point
+	local_weather = climate_grid.sample(point, minute)
 
 
 func _hydrology_step(minute: int, _delta: float, budget: int) -> void:
@@ -592,7 +601,7 @@ func _set_weather_preview(scenario: ClimateLab.Scenario) -> void:
 	_sun_refresh = 0.0
 
 
-func _project_weather() -> void:
+func _project_weather(instant: bool = false) -> void:
 	if local_weather == null:
 		return
 	var weather: Atmosphere.Weather = local_weather
@@ -601,11 +610,14 @@ func _project_weather() -> void:
 		ClimateLab.apply_scenario(_preview_weather, _preview_scenario)
 		weather = _preview_weather
 	var rain: float = weather.rain
-	_cloud_cover = lerpf(_cloud_cover, weather.cloud, 0.13)
-	_weather_wind = _weather_wind.lerp(weather.wind, 0.16)
-	_wetness = lerpf(_wetness, smoothstep(0.04, 1.8, rain), 0.16 if rain > 0.065 else 0.035)
+	_cloud_cover = lerpf(_cloud_cover, weather.cloud, 1.0 if instant else 0.13)
+	_weather_wind = _weather_wind.lerp(weather.wind, 1.0 if instant else 0.16)
+	var wetness: float = smoothstep(0.04, 1.8, rain)
+	_wetness = wetness if instant else lerpf(_wetness, wetness, 0.16 if weather.has_visible_rain() else 0.035)
 	painted_sky.apply_weather(_cloud_cover, _weather_wind)
 	_rain.update_weather(rain, _weather_wind, 0.48 if stream.options.profile == Graphics.Profile.ULTRA else 1.0)
+	if instant:
+		_rain.follow(explorer.camera)
 	stream.painter.ground.set_shader_parameter(&"weather_wetness", _wetness)
 	stream.painter.grass.set_shader_parameter(&"weather_wind", _weather_wind.limit_length(18.0) * 0.06)
 	var cooling: float = 1.0 - smoothstep(8.0, 20.0, weather.temperature)

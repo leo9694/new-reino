@@ -2,6 +2,7 @@ extends MultiMeshInstance3D
 
 const LIMIT: int = 384
 const ShaderFile = preload("res://rendering/painterly_rain.gdshader")
+const Weather = preload("res://procedural/biomes/weather_state.gd")
 
 var _material := ShaderMaterial.new()
 
@@ -32,7 +33,7 @@ func _ready() -> void:
 func update_weather(rain: float, wind: Vector2, density: float) -> void:
 	if multimesh == null:
 		return
-	visible = rain >= 0.065
+	visible = rain >= Weather.VISIBLE_RAIN
 	if visible:
 		var amount: float = smoothstep(0.0, 2.4, rain)
 		multimesh.visible_instance_count = roundi(lerpf(28.0, LIMIT, amount) * density)

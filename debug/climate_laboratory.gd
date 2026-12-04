@@ -10,10 +10,10 @@ const Map = preload("res://debug/geography_map.gd")
 
 const LAYERS: Array[String] = ["Temperatura", "Umidade", "Chuva", "Ventos", "Evaporação",
 		"Regiões", "Eventos", "Orografia", "Produtividade"]
-enum Scenario { NATURAL, DROUGHT, HEAVY_RAIN, HEAT, COLD, RAIN, WIND, MIST, CLEAR }
+enum Scenario { NATURAL, DROUGHT, HEAVY_RAIN, HEAT, COLD, RAIN, WIND, MIST, CLEAR, NO_RAIN }
 
 const SCENARIOS: Array[String] = ["Clima natural", "Seca", "Chuva intensa", "Onda de calor",
-		"Período frio", "Período chuvoso", "Ventos fortes", "Neblina", "Céu limpo"]
+		"Período frio", "Período chuvoso", "Ventos fortes", "Neblina", "Céu limpo", "Sem chuva"]
 
 var grid: Grid
 var clock: Grid.Clock
@@ -181,7 +181,7 @@ func _reset_experiment() -> void:
 	_scenario.select(Scenario.NATURAL)
 	_preview.disabled = true
 	_travel_event.disabled = true
-	_clear_preview()
+	clear_preview()
 	_status.text = "Clima natural ativo."
 	_refresh_at = 0
 
@@ -190,7 +190,7 @@ func _select_scenario(index: int) -> void:
 	_preview.disabled = index == Scenario.NATURAL
 	_travel_event.disabled = index == Scenario.NATURAL
 	if _active_preview != Scenario.NATURAL:
-		_clear_preview()
+		clear_preview()
 	_status.text = "Seleção: %s." % SCENARIOS[index]
 	_refresh_at = 0
 
@@ -201,9 +201,13 @@ func _apply_preview() -> void:
 	_status.text = "Prévia local: %s. Flora, água e clima salvo seguem a simulação." % SCENARIOS[_active_preview]
 
 
-func _clear_preview() -> void:
+func clear_preview() -> void:
+	if _active_preview == Scenario.NATURAL:
+		return
 	_active_preview = Scenario.NATURAL
 	preview_changed.emit(_active_preview)
+	_status.text = "Clima natural ativo."
+	_refresh_at = 0
 
 
 func _travel_to_event() -> void:
@@ -228,7 +232,7 @@ func _travel_to_event() -> void:
 func _travel_to_selection() -> void:
 	if not _map.selection.is_finite():
 		return
-	_clear_preview()
+	clear_preview()
 	_refresh_at = 0
 	_status.text = "Destino: %.1f, %.1f km · clima natural." % [_map.selection.x / 1000.0, _map.selection.y / 1000.0]
 	travel_requested.emit(_map.selection)
@@ -236,19 +240,23 @@ func _travel_to_selection() -> void:
 
 static func matches_scenario(weather: Grid.Weather, scenario: Scenario) -> bool:
 	match scenario:
-		Scenario.DROUGHT: return weather.event in [Grid.Weather.Event.DRY, Grid.Weather.Event.DROUGHT] and weather.rain < 0.12
+		Scenario.DROUGHT: return weather.event in [Grid.Weather.Event.DRY, Grid.Weather.Event.DROUGHT] and not weather.has_visible_rain()
 		Scenario.HEAVY_RAIN: return weather.rain >= 1.0
 		Scenario.HEAT: return weather.event == Grid.Weather.Event.HEAT
 		Scenario.COLD: return weather.event == Grid.Weather.Event.COLD
-		Scenario.RAIN: return weather.rain >= 0.12
+		Scenario.RAIN: return weather.has_visible_rain()
 		Scenario.WIND: return weather.event == Grid.Weather.Event.GALE
 		Scenario.MIST: return weather.event == Grid.Weather.Event.MIST
-		Scenario.CLEAR: return weather.cloud < 0.42 and weather.rain < 0.12
+		Scenario.CLEAR: return weather.cloud < 0.42 and not weather.has_visible_rain()
+		Scenario.NO_RAIN: return not weather.has_visible_rain()
 		_: return false
 
 
 static func apply_scenario(weather: Grid.Weather, scenario: Scenario) -> void:
 	if scenario == Scenario.NATURAL:
+		return
+	if scenario == Scenario.NO_RAIN:
+		weather.rain = 0.0
 		return
 	weather.intensity = 1.0
 	match scenario:
