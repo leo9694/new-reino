@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 
 uniform vec2 wind;
 uniform float amount;
+uniform float daylight = 1.0;
 varying float drop_visibility;
 
 void vertex() {
@@ -18,6 +19,7 @@ void vertex() {
 
 void fragment() {
 	float stroke = smoothstep(0.0, 0.24, UV.y) * (1.0 - smoothstep(0.57, 1.0, UV.y));
-	ALBEDO = vec3(0.76, 0.88, 0.93);
-	ALPHA = drop_visibility * stroke * mix(0.23, 0.57, amount);
+	float edge = 1.0 - smoothstep(0.22, 0.5, abs(UV.x - 0.5));
+	ALBEDO = mix(vec3(0.29, 0.39, 0.55), vec3(0.76, 0.88, 0.93), daylight);
+	ALPHA = drop_visibility * stroke * edge * mix(0.16, 0.57, amount);
 }

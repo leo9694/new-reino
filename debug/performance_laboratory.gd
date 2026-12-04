@@ -6,6 +6,8 @@ const Ecology = preload("res://procedural/flora/world_ecology.gd")
 const Clock = preload("res://core/time/world_time.gd")
 const Manager = preload("res://world/chunk_manager.gd")
 const Botanical = preload("res://rendering/botanical_cache.gd")
+const Atmosphere = preload("res://procedural/biomes/climate_grid.gd")
+const WaterBalance = preload("res://procedural/hydrology/water_balance.gd")
 
 signal graphics_requested
 
@@ -15,6 +17,7 @@ var stream: Manager
 var botanical: Botanical
 var ecology: Ecology
 var clock: Clock
+var climate: Atmosphere
 var clock_cost: Callable
 var settings: Manager.Settings
 var _stats := Label.new()
@@ -22,6 +25,8 @@ var _result := Label.new()
 var _budget := SpinBox.new()
 var _latest: Dictionary = {}
 var _previous: Dictionary = {}
+var _checks: Dictionary = {}
+var _validation := Label.new()
 var _deadline: int
 var _next_refresh: int
 var _benchmark_path: float
@@ -47,9 +52,11 @@ func _ready() -> void:
 		toggle.toggled.connect(func(value: bool) -> void: scheduler.jobs[id].paused = value)
 		add_child(toggle)
 	_button("Perfis gráficos", func() -> void: graphics_requested.emit())
+	_button("Validar balanço de água", _check_water)
+	_button("Verificar integração atual", _check_integration)
 	_button("Medir os próximos 10 s", _start)
-	_button("Exportar medição JSON", _export)
-	for label: Label in [_result, _stats]:
+	_button("Exportar diagnóstico JSON", _export)
+	for label: Label in [_validation, _result, _stats]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		add_child(label)
 	visibility_changed.connect(_set_viewport_measurement)
@@ -89,6 +96,9 @@ func _process(_delta: float) -> void:
 			Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), ecology.saves, stream.hydrology.saves]
 	_stats.text += "\nWorker botânico · geometria %.2f ms · textura %.2f ms" % [
 			botanical.last_geometry_bake_usec / 1000.0, botanical.last_bake_usec / 1000.0]
+	_stats.text += "\n%s · %s · clima %d/%d min · água %.1f h simuladas" % [
+			clock.label(), Atmosphere.Seasons.label(Atmosphere.Seasons.progress(clock.minute, climate.year_days)),
+			climate.minute, clock.minute, stream.hydrology.simulated_s / 3600.0]
 	var rid: RID = get_viewport().get_viewport_rid()
 	var gpu_ms: float = RenderingServer.viewport_get_measured_render_time_gpu(rid)
 	if gpu_ms > 0.0:
@@ -125,16 +135,39 @@ func _finish() -> void:
 		_result.text += "\nAnterior %.1f FPS · p95 %.2f ms · p99 %.2f ms" % [_previous.fps, _previous.p95_ms, _previous.p99_ms]
 
 
+func _check_water() -> void:
+	var result: WaterBalance.Balance = WaterBalance.step(11.0, 12.0, 0.8, 0.07, 0.12, 90.0)
+	var conserved: bool = is_equal_approx(83.0, result.volume + 90.0 * (result.evaporation + result.infiltration + result.overflow))
+	_store_check("balanço de água", conserved and result.volume >= 0.0 and result.volume <= 12.0)
+
+
+func _check_integration() -> void:
+	var connected: bool = (climate != null and ecology != null and ecology.weather_for_cell.is_valid()
+			and stream.hydrology.regional_weather.get_object() == climate)
+	if not connected:
+		_store_check("integração da sessão", false)
+		return
+	var clock_aligned: bool = climate.minute <= clock.minute and stream.hydrology._logical_minute <= clock.minute
+	var finite: bool = is_finite(stream.hydrology.groundwater) and stream.hydrology.groundwater >= 0.0
+	var bounded: bool = ecology.population.cells.size() <= Ecology.MAX_CACHED and stream.hydrology.cache.count() <= stream.hydrology.cache.LIMIT
+	_store_check("integração da sessão", clock_aligned and finite and bounded)
+
+
+func _store_check(title: String, passed: bool) -> void:
+	_checks[title] = {"passed": passed, "seed": settings.world_seed, "minute": clock.minute}
+	_validation.text = "%s · %s" % [title.capitalize(), "passou" if passed else "inconsistência"]
+
+
 func _export() -> void:
-	if _latest.is_empty():
-		_result.text = "Execute uma medição para exportar."
+	if _latest.is_empty() and _checks.is_empty():
+		_result.text = "Faça uma verificação ou medição para exportar."
 		return
 	var path: String = "user://desempenho_%d.json" % int(Time.get_unix_time_from_system() * 1000.0)
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		_result.text = "Falha ao abrir o relatório."
 		return
-	file.store_string(JSON.stringify({"latest": _latest, "previous": _previous}, "\t"))
+	file.store_string(JSON.stringify({"latest": _latest, "previous": _previous, "checks": _checks}, "\t"))
 	file.close()
 	_result.text = "Exportado em %s" % ProjectSettings.globalize_path(path)
 

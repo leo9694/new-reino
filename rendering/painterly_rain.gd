@@ -45,3 +45,7 @@ func follow(camera: Camera3D) -> void:
 	if visible:
 		global_position = camera.global_position
 		rotation.y = camera.global_rotation.y
+
+
+func shade_at(daylight: float) -> void:
+	_material.set_shader_parameter(&"daylight", daylight)

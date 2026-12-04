@@ -512,6 +512,7 @@ func _open_clock(next: Settings) -> bool:
 	stream.hydrology.regional_weather = climate_grid.sample
 	ecology.weather_for_cell = _plant_weather
 	laboratory.performance_lab.clock = world_time
+	laboratory.performance_lab.climate = climate_grid
 	laboratory.performance_lab.ecology = ecology
 	laboratory.time_lab.configure(world_time, ecology, _living_flora.visible_recruits)
 	_living_flora.tracked = Vector2.INF
@@ -703,6 +704,7 @@ func _update_atmosphere() -> void:
 	Shadows.calibrate_exposure(sun, stream.options)
 	sun.shadow_enabled = stream.options.dynamic_shadows() and direction.y > 0.04
 	painted_sky.shade_at(direction, daylight, twilight)
+	_rain.shade_at(daylight)
 	_distant_landscape.shade_at(daylight, twilight)
 	_ocean.shade_at(direction, daylight, twilight)
 	stream.shade_water(daylight)
