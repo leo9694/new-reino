@@ -88,6 +88,11 @@ func _run() -> void:
 		climate.locate(Climate.Region.DESERT, transition),
 		transition,
 	]
+	for argument: String in args:
+		if argument.begins_with("--endurance-minutes="):
+			var minutes: int = int(argument.get_slice("=", 1))
+			quit(0 if await _endurance(keys, minutes) else 1)
+			return
 	for i: int in range(keys.size()):
 		_demo.travel_to(keys[i], Vector2(32, 32), 4.0)
 		if not await _settle():
@@ -155,6 +160,36 @@ func _run() -> void:
 	if _soil and not await _measure_soil(keys[0]):
 		return
 	quit()
+
+
+func _endurance(keys: Array[Vector2i], minutes: int) -> bool:
+	if minutes not in [10, 30, 60]:
+		return false
+	_demo.travel_to(keys[0], Vector2(32, 32), 4.0)
+	if not await _settle():
+		return false
+	var geography: Field.Geography = _demo.stream.field.geography
+	var forest: Vector2 = Vector2(keys[0]) * Job.SIZE + Vector2(32, 32)
+	var desert: Vector2 = Vector2(keys[1]) * Job.SIZE + Vector2(32, 32)
+	var waypoints: Array[Vector2] = [forest, forest.lerp(desert, 0.60), desert,
+			geography.clamp_point(desert + Vector2(-384.0, 96.0)), forest + Vector2(96.0, 384.0)]
+	_demo.world_time.speed = 8.0
+	var start_minute: int = _demo.world_time.minute
+	for index: int in range(minutes):
+		var from: Vector2 = waypoints[index % waypoints.size()]
+		var to: Vector2 = waypoints[(index + 1) % waypoints.size()]
+		var label: String = "exploracao_%02d" % (index + 1)
+		await _measure(label, 60.0, from, to)
+		var hydrology: int = _demo.stream.hydrology.cache.count()
+		var cells: int = _demo.ecology.population.cells.size()
+		var backlog: Vector2i = _demo.ecology.backlog(_demo.world_time.day())
+		print("%s memoria_mib=%.2f agua_cache=%d flora_cache=%d atraso_dias=%d dias_simulados=%.2f fila_ambiente=%d" % [
+			label, OS.get_static_memory_usage() / 1048576.0, hydrology, cells, backlog.y,
+			(_demo.world_time.minute - start_minute) / 1440.0, _demo.scheduler.pending])
+		if cells > Demo.Ecology.MAX_CACHED or hydrology > _demo.stream.hydrology.cache.LIMIT:
+			printerr("Retenção ecológica ou hídrica acima do limite em ", label)
+			return false
+	return true
 
 
 func _measure_soil(forest: Vector2i) -> bool:
