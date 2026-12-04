@@ -177,20 +177,27 @@ func _endurance(keys: Array[Vector2i], minutes: int) -> bool:
 			geography.clamp_point(desert + Vector2(-384.0, 96.0)), forest + Vector2(96.0, 384.0)]
 	_demo.world_time.speed = 8.0
 	var start_minute: int = _demo.world_time.minute
-	for index: int in range(minutes):
+	var started: int = Time.get_ticks_msec()
+	var duration_ms: int = 60000 * minutes
+	var index: int
+	while Time.get_ticks_msec() - started < duration_ms:
 		var from: Vector2 = waypoints[index % waypoints.size()]
 		var to: Vector2 = waypoints[(index + 1) % waypoints.size()]
 		var label: String = "exploracao_%02d" % (index + 1)
-		await _measure(label, 60.0, from, to)
+		var remaining: float = (duration_ms - (Time.get_ticks_msec() - started)) / 1000.0
+		if remaining <= 0.0:
+			break
+		await _measure(label, minf(60.0, remaining), from, to)
 		var hydrology: int = _demo.stream.hydrology.cache.count()
 		var cells: int = _demo.ecology.population.cells.size()
 		var backlog: Vector2i = _demo.ecology.backlog(_demo.world_time.day())
-		print("%s memoria_mib=%.2f agua_cache=%d flora_cache=%d atraso_dias=%d dias_simulados=%.2f fila_ambiente=%d" % [
+		print("%s memoria_mib=%.2f agua_cache=%d flora_cache=%d atraso_dias=%d dias_simulados=%.2f fila_ambiente=%d segundos_reais=%.2f" % [
 			label, OS.get_static_memory_usage() / 1048576.0, hydrology, cells, backlog.y,
-			(_demo.world_time.minute - start_minute) / 1440.0, _demo.scheduler.pending])
+			(_demo.world_time.minute - start_minute) / 1440.0, _demo.scheduler.pending, (Time.get_ticks_msec() - started) / 1000.0])
 		if cells > Demo.Ecology.MAX_CACHED or hydrology > _demo.stream.hydrology.cache.LIMIT:
 			printerr("Retenção ecológica ou hídrica acima do limite em ", label)
 			return false
+		index += 1
 	return true
 
 

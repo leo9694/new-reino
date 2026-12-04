@@ -59,7 +59,7 @@ $watch = [Diagnostics.Stopwatch]::StartNew()
 $passed = $false
 $output = @()
 try {
-    $timeout = if ($Referencia) { 110 } elseif ($ExploracaoMinutos -gt 0) { 60 * $ExploracaoMinutos + 120 } elseif ($Fundacao -or $Clima -or $Solo) { 420 } else { 225 }
+    $timeout = if ($Referencia) { 110 } elseif ($ExploracaoMinutos -gt 0) { 60 * $ExploracaoMinutos + 300 } elseif ($Fundacao -or $Clima -or $Solo) { 420 } else { 225 }
     $deadline = [DateTime]::UtcNow.AddSeconds($timeout)
     while (-not $process.HasExited -and [DateTime]::UtcNow -lt $deadline) {
         $process.Refresh()
