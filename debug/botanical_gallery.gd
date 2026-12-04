@@ -37,7 +37,7 @@ func _ready() -> void:
 	add_child(_titles)
 	var controls := HBoxContainer.new()
 	add_child(controls)
-	for text: String in ["Comparar espécies", "Silhuetas", "Anterior e atual", "Variedades", "Ecótipos"]:
+	for text: String in ["Comparar espécies", "Silhuetas", "Anterior e atual", "Variedades", "Ecótipo xérico", "Ecótipo ribeirinho"]:
 		_mode.add_item(text)
 	controls.add_child(_mode)
 	_mode.item_selected.connect(func(_index: int) -> void: _refresh())
@@ -157,13 +157,8 @@ func _refresh() -> void:
 	var left_height: float = _place(_left, left_plant, silhouette, legacy)
 	var right_height: float = _place(_right, _selected, silhouette, false)
 	if adaptation:
-		var colors: PackedColorArray = _right.material_override.get_shader_parameter(&"tissue_tint")
-		var dry: bool = _mode.selected == 4
-		var tint := Color(1.05, 1.0, 0.91) if dry else Color(0.94, 1.02, 1.05)
-		for organ: int in [Genome.Visual.Organ.LEAF, Genome.Visual.Organ.SUCCULENT, Genome.Visual.Organ.PETAL]:
-			colors[organ] *= tint
-		_right.material_override.set_shader_parameter(&"tissue_tint", colors)
-		_right.scale *= 0.94 if dry else 1.04
+		_apply_phenotype(_left, 0, 0)
+		_apply_phenotype(_right, maxi(0, _mode.selected - 3), int(_mode.selected == 3))
 	var height: float = maxf(left_height, right_height)
 	var width: float = maxf(_left.mesh.get_aabb().size.x * _left.scale.x, _right.mesh.get_aabb().size.x * _right.scale.x)
 	var separation: float = maxf(width * 0.65, height * 0.30)
@@ -190,10 +185,20 @@ func _refresh() -> void:
 			_tissue.select(_tissue.item_count - 1)
 	_titles.text = "%s  |  %s" % ["Receita anterior" if legacy else left_plant.name, _selected.name]
 	if adaptation:
-		_titles.text = "%s · Típico / Xérico" % _selected.name if _mode.selected == 4 else "%s · Variedade A / B" % _selected.name
+		var comparison: String = "Variedade A / B" if _mode.selected == 3 else "Típico / %s" % Registry.ECOTYPES[_mode.selected - 3]
+		_titles.text = "%s · %s" % [_selected.name, comparison]
 	_waiting = not silhouette
 	set_process(_waiting)
 	_refresh_tissue()
+
+
+func _apply_phenotype(node: MeshInstance3D, local_type: int, strain: int) -> void:
+	var colors: PackedColorArray = node.material_override.get_shader_parameter(&"tissue_tint")
+	var tint: Color = Registry.phenotype_tint(local_type, strain)
+	for organ: int in [Genome.Visual.Organ.LEAF, Genome.Visual.Organ.SUCCULENT, Genome.Visual.Organ.PETAL]:
+		colors[organ] *= tint
+	node.material_override.set_shader_parameter(&"tissue_tint", colors)
+	node.scale *= Registry.phenotype_scale(_selected, local_type)
 
 
 func _place(node: MeshInstance3D, plant: Genome, silhouette: bool, legacy: bool) -> float:

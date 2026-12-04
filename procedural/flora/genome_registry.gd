@@ -103,6 +103,17 @@ static func individual_id(plant: Genome, key: Vector2i, birth: int, slot: int) -
 	return (location << 31) | (Seed.derive(plant.id, "flora_birth", Vector2i(birth, slot), VERSION) & 0x7fffffff)
 
 
+static func phenotype_scale(plant: Genome, local_type: int, individual: int = -1) -> float:
+	var variation: float = lerpf(0.91, 1.09, float(individual & 255) / 255.0) if individual >= 0 else 1.0
+	return variation * [1.0, 0.94, 1.05][local_type] * lerpf(0.98, 1.02, plant.ancestry.z)
+
+
+static func phenotype_tint(local_type: int, strain: int) -> Color:
+	var habitat: Color = [Color.WHITE, Color(1.05, 1.0, 0.91), Color(0.94, 1.02, 1.05)][local_type]
+	var inherited := Color(0.96, 1.015, 1.025) if strain == 1 else Color(1.025, 1.0, 0.97)
+	return habitat * inherited
+
+
 func _index(plant: Genome) -> void:
 	var aquatic: bool = plant.functional_type == Genome.Type.AQUATIC
 	for heat: int in range(TEMPERATURE_BINS):
