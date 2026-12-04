@@ -2,6 +2,7 @@ extends RefCounted
 
 const Genome = preload("res://procedural/flora/plant_genome.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
+const Registry = preload("res://procedural/flora/genome_registry.gd")
 const Materials = preload("res://procedural/geometry/procedural_material_generator.gd").Kind
 
 const FOREST := [20, 15, 15, 20, 10, 5, 5, 5, 0, 5]
@@ -14,12 +15,15 @@ const EPITHETS := ["serena", "do poente", "de vidro", "da aurora", "cinérea", "
 		"dourada", "do vento", "rubra", "azulada"]
 
 var species: Array[Genome] = []
-var by_id: Dictionary[int, Genome] = {}
+var by_id: Dictionary[int, Genome]
 var world_seed: int
+var registry: Registry
 
 
 func _init(seed_value: int, forest: Array = FOREST, desert: Array = DESERT) -> void:
 	world_seed = seed_value
+	registry = Registry.new(seed_value)
+	by_id = registry.by_id
 	_generate(0, forest)
 	_generate(1, desert)
 
@@ -45,8 +49,8 @@ func _generate(biome: int, counts: Array) -> void:
 	for type: int in range(mini(counts.size(), FAMILIES.size())):
 		for ordinal: int in range(maxi(0, int(counts[type]))):
 			var genome: Genome = _genome(biome, type, ordinal, ranks[index])
-			species.append(genome)
-			by_id[genome.id] = genome
+			if registry.register(genome):
+				species.append(genome)
 			index += 1
 
 

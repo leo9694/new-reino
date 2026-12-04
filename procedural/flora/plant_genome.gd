@@ -15,6 +15,10 @@ var id: int
 var name: String
 var family: String
 var biome: int
+var family_id: int
+var genus_id: int
+var ancestry := Vector4(0.5, 0.5, 0.5, 0.5)
+var biome_affinities := PackedFloat32Array()
 var functional_type: Type
 var rarity: Rarity
 var dispersal: Dispersal
