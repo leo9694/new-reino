@@ -28,12 +28,20 @@ const HYDROLOGY_SECTION_VERSION: int = 3
 const MASK: int = 0xffffffff
 
 static func derive(world_seed: int, category: String, cell: Vector2i = Vector2i.ZERO, version: int = VERSION) -> int:
+	return derive_at(category_key(world_seed, category, version), cell)
+
+
+static func category_key(world_seed: int, category: String, version: int = VERSION) -> int:
 	var result: int = _mix(version)
 	result = _mix(result ^ (world_seed & MASK))
 	result = _mix(result ^ ((world_seed >> 32) & MASK))
 	for byte: int in category.to_utf8_buffer():
 		result = _mix(result ^ byte)
-	result = _mix(result ^ (cell.x & MASK))
+	return result
+
+
+static func derive_at(category_seed: int, cell: Vector2i) -> int:
+	var result: int = _mix(category_seed ^ (cell.x & MASK))
 	return _mix(result ^ (cell.y & MASK))
 
 

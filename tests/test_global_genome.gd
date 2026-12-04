@@ -38,6 +38,9 @@ func _world(seed_value: int) -> void:
 	for plant: Genome in book.species:
 		_check(plant.ancestry == repeat.by_id[plant.id].ancestry and plant.genus_id == repeat.by_id[plant.id].genus_id,
 				"herança determinística")
+		var region := Vector2i(-13, 91)
+		_check(Seed.derive_at(plant.founder_range_key, region) == Seed.derive(plant.id, "flora_range", region, Seed.FLORA_VERSION),
+				"índice conserva a raridade por coordenada")
 		_check(plant in book.registry.by_genus[plant.genus_id], "gênero referencia o genoma")
 		if plant.biome_affinities[1 - plant.biome] > 0.0:
 			shared += 1

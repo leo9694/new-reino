@@ -131,7 +131,7 @@ func _founders(region: Vector2i, soil: Soil) -> Array:
 		if not entries.has(bin):
 			var suitable: Array[Genome] = []
 			for plant: Genome in catalog.registry.candidates(soil.temperature, soil.desert, soil.inundated):
-				if _roll(plant.id, region, 0, "flora_range") <= RANGE_FREQUENCY[plant.rarity]:
+				if _in_range(plant, region):
 					suitable.append(plant)
 			entries[bin] = suitable
 		return entries[bin]
@@ -139,7 +139,7 @@ func _founders(region: Vector2i, soil: Soil) -> Array:
 		_founder_region = region
 		_regional_founders.clear()
 		for species: Genome in catalog.species:
-			if _roll(species.id, region, 0, "flora_range") <= RANGE_FREQUENCY[species.rarity]:
+			if _in_range(species, region):
 				_regional_founders.append(species)
 	return _regional_founders
 
@@ -152,7 +152,14 @@ static func founder_roll(species: Genome, key: Vector2i, fit: float) -> float:
 
 static func regional_presence(species: Genome, key: Vector2i) -> bool:
 	var region := Vector2i((Vector2(key) / 8.0).floor())
-	return _roll(species.id, region, 0, "flora_range") <= RANGE_FREQUENCY[species.rarity]
+	return _in_range(species, region)
+
+
+static func _in_range(species: Genome, region: Vector2i) -> bool:
+	var prefix: int = species.founder_range_key
+	if prefix < 0:
+		prefix = Seed.category_key(species.id, "flora_range", Seed.FLORA_VERSION)
+	return Seed.derive_at(prefix, region) <= RANGE_FREQUENCY[species.rarity] * 4294967296.0
 
 
 static func _founder_at(species: Genome, key: Vector2i, fit: float) -> float:

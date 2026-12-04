@@ -44,6 +44,7 @@ func register(plant: Genome) -> bool:
 	plant.family_id = _family(plant)
 	var branch: int = Seed.derive(plant.id, "genus", Vector2i(plant.leaf, plant.branching), VERSION) % GENERA.size()
 	plant.genus_id = plant.family_id * GENERA.size() + branch
+	plant.founder_range_key = Seed.category_key(plant.id, "flora_range", Seed.FLORA_VERSION)
 	if not family_traits.has(plant.family_id):
 		family_traits[plant.family_id] = _traits(plant.family_id, "family_traits")
 	if not genus_traits.has(plant.genus_id):
