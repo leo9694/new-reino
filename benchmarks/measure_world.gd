@@ -34,6 +34,7 @@ var _foundation: bool
 var _climate: bool
 var _soil: bool
 var _profiling_endurance: bool
+var _invalid_endurance_window: bool
 
 
 func _initialize() -> void:
@@ -188,6 +189,8 @@ func _endurance(keys: Array[Vector2i], minutes: int) -> bool:
 		if remaining <= 0.0:
 			break
 		await _measure(label, minf(60.0, remaining), from, to)
+		if _invalid_endurance_window:
+			return false
 		var hydrology: int = _demo.stream.hydrology.cache.count()
 		var cells: int = _demo.ecology.population.cells.size()
 		var backlog: Vector2i = _demo.ecology.backlog(_demo.world_time.day())
@@ -939,14 +942,33 @@ func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, fini
 	var render_gpu: float
 	if moving:
 		_steer(start, direction)
-	await RenderingServer.frame_post_draw
+	if _profiling_endurance:
+		await process_frame
+	else:
+		await RenderingServer.frame_post_draw
 	var begun: int = Time.get_ticks_usec()
 	var previous: int = begun
+	var prior_drawn_frame: int = Engine.get_frames_drawn()
 	var prior_logic_frame: int = Engine.get_process_frames()
 	var prior_physics_frame: int = Engine.get_physics_frames()
 	var elapsed: float = 0.0
 	while elapsed < seconds:
-		await RenderingServer.frame_post_draw
+		if _profiling_endurance:
+			await process_frame
+			if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MINIMIZED:
+				_invalid_endurance_window = true
+				printerr("Exploração inválida para medição gráfica: janela minimizada em ", label)
+				return
+			var drawn_frame: int = Engine.get_frames_drawn()
+			if drawn_frame == prior_drawn_frame:
+				if Time.get_ticks_usec() - previous > 5000000:
+					_invalid_endurance_window = true
+					printerr("Exploração inválida: mais de 5 s sem novo quadro, com a janela não minimizada em ", label)
+					return
+				continue
+			prior_drawn_frame = drawn_frame
+		else:
+			await RenderingServer.frame_post_draw
 		var now: int = Time.get_ticks_usec()
 		elapsed = (now - begun) / 1000000.0
 		samples.append((now - previous) / 1000.0)
