@@ -4,6 +4,8 @@ const Field = preload("res://procedural/terrain/world_field.gd")
 const Riverbed = preload("res://procedural/hydrology/riverbed_carving.gd")
 const CELL_METERS: float = 32.0
 const Weather = preload("res://procedural/biomes/weather_state.gd")
+const Profile = preload("res://procedural/flora/soil_profile.gd")
+const Bucket = preload("res://procedural/flora/soil_bucket.gd")
 
 var altitude: float
 var slope: float
@@ -22,6 +24,33 @@ var cover: float
 var shade: float
 var space: float = 1.0
 var current_weather: Weather
+var bucket: Bucket
+
+
+func activate(point: Vector2, seed: int) -> void:
+	if bucket == null:
+		var profile: Profile = Profile.sample(point, seed, slope, desert, humidity, bank_influence, altitude)
+		bucket = Bucket.new(profile, water / maxf(retention, 0.01), nutrients, organic)
+
+
+func sync_indices() -> void:
+	water = retention * bucket.hydration()
+	nutrients = bucket.fertility()
+	fertility = nutrients
+	organic = clampf(bucket.litter.x + bucket.litter.y, 0.0, 1.0)
+
+
+func step_reservoirs(days: int, fallback_rain: float) -> void:
+	var rain: float = maxf(0.0, fallback_rain) * humidity * 2.5 * days
+	var demand: float = 1.0 + desert
+	var air: float = lerpf(3.0, 34.0, temperature)
+	if current_weather != null:
+		rain = days * 24.0 * (current_weather.rain * 0.35 + current_weather.rain_mean * 0.65)
+		demand = current_weather.evaporation
+		air = current_weather.temperature
+	bucket.rainfall(days, rain, demand, bank_influence, air)
+	bucket.decompose(days)
+	sync_indices()
 
 
 static func center(key: Vector2i) -> Vector2:

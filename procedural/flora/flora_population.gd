@@ -45,6 +45,8 @@ var abundance: float
 var allow_external_seed: Callable
 var _founder_region := Vector2i(2147483647, 2147483647)
 var _regional_founders: Array[Genome] = []
+var last_soil_usec: int
+var last_resources_usec: int
 
 
 func _init(book: Catalog) -> void:
@@ -117,14 +119,64 @@ func step(days: int, rain: float = 1.0) -> void:
 
 func step_cell(key: Vector2i, from_day: int, days: int, rain: float, arrivals: Dictionary[Vector2i, Dictionary]) -> void:
 	var cell: Cell = cells[key]
-	cell.soil.refill(days, maxf(rain, 0.0), cell.pressure, cell.litter)
-	cell.litter = 0.0
 	var ids: Array[int] = cell.residents.keys()
 	ids.sort()
-	for id: int in ids:
-		advance_cohort(key, cell, catalog.by_id[id], cell.residents[id], days, from_day + days, arrivals)
+	if cell.soil.bucket == null:
+		cell.soil.refill(days, maxf(rain, 0.0), cell.pressure, cell.litter)
+		cell.litter = 0.0
+		for id: int in ids:
+			advance_cohort(key, cell, catalog.by_id[id], cell.residents[id], days, from_day + days, arrivals)
+	else:
+		_step_with_reservoirs(key, cell, ids, from_day + days, days, rain, arrivals)
 	_update_cover(cell)
 	cell.last_day = from_day + days
+
+
+func _step_with_reservoirs(key: Vector2i, cell: Cell, ids: Array[int], ending: int, days: int,
+		rain: float, arrivals: Dictionary[Vector2i, Dictionary]) -> void:
+	var started: int = Time.get_ticks_usec()
+	cell.soil.step_reservoirs(days, rain)
+	var bucket: Soil.Bucket = cell.soil.bucket
+	var demand := Vector2.ZERO
+	for id: int in ids:
+		var plant: Genome = catalog.by_id[id]
+		var cohort: Cohort = cell.residents[id]
+		var amount: float = (cohort.biomass * 0.76 + cohort.juveniles * 0.04) * days * (0.55 + plant.water)
+		demand += Vector2(1.0 - plant.roots * 0.70, plant.roots * 0.70) * amount
+	var supplied: Vector2 = bucket.drink(demand) if not cell.soil.inundated else demand
+	var water_factor: Vector2 = (supplied + Vector2.ONE * 0.0001) / (demand + Vector2.ONE * 0.0001)
+	last_soil_usec += Time.get_ticks_usec() - started
+	var initial := PackedFloat64Array()
+	var growth := PackedFloat64Array()
+	initial.resize(ids.size())
+	growth.resize(ids.size())
+	var total: float = 0.0
+	var weighted_roots: float = 0.0
+	for i: int in range(ids.size()):
+		var id: int = ids[i]
+		var plant: Genome = catalog.by_id[id]
+		var cohort: Cohort = cell.residents[id]
+		var availability: float = lerpf(water_factor.x, water_factor.y, plant.roots * 0.70)
+		initial[i] = cohort.biomass
+		advance_cohort(key, cell, plant, cohort, days, ending, arrivals,
+				lerpf(availability, 1.0, plant.drought_resistance * 0.30))
+		var next: float = cohort.biomass if cell.residents.has(id) else 0.0
+		growth[i] = next - initial[i]
+		total += maxf(growth[i], 0.0)
+		weighted_roots += maxf(growth[i], 0.0) * plant.roots
+	started = Time.get_ticks_usec()
+	var fraction: float = bucket.uptake(total, weighted_roots / total) / total if total > 0.0 else 1.0
+	for i: int in range(ids.size()):
+		var plant: Genome = catalog.by_id[ids[i]]
+		var cohort: Cohort = cell.residents.get(ids[i])
+		if growth[i] < 0.0:
+			var slow: float = 0.68 if plant.functional_type in [Genome.Type.TREE, Genome.Type.SHRUB] else 0.22
+			bucket.deposit(-growth[i], slow)
+		elif cohort != null:
+			cohort.biomass = initial[i] + growth[i] * fraction
+	cell.litter = 0.0
+	cell.soil.sync_indices()
+	last_soil_usec += Time.get_ticks_usec() - started
 
 
 func accept_seeds(key: Vector2i, births: Dictionary) -> void:
@@ -140,11 +192,11 @@ func accept_seeds(key: Vector2i, births: Dictionary) -> void:
 
 
 func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, days: int,
-		end_day: int, arrivals: Dictionary[Vector2i, Dictionary]) -> void:
+		end_day: int, arrivals: Dictionary[Vector2i, Dictionary], water_limit: float = 1.0) -> void:
 	var stay: float = Habitat.score(species, cell.soil)
 	var establish: float = Habitat.score(species, cell.soil, true)
 	var cycle: Vector4 = Phenology.response(species, cell.soil.current_weather, cell.soil.water)
-	var activity: float = lerpf(0.45, 1.0, cycle.x)
+	var activity: float = lerpf(0.45, 1.0, cycle.x) * water_limit
 	var mature: float = cohort.juveniles * (1.0 - exp(-species.growth * days * activity / species.maturity_days))
 	var senesce: float = cohort.adults * (1.0 - exp(-float(days) / (species.life_days * 0.68)))
 	var germinate: float = 0.0
@@ -154,6 +206,7 @@ func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, 
 		cohort.last_germination = end_day
 	cohort.seeds = (cohort.seeds - germinate) * exp(-0.003 * days)
 	var stress: float = (1.0 - smoothstep(0.09, 0.46, stay)) * 0.012
+	stress += (1.0 - water_limit) * (1.0 - species.drought_resistance) * 0.004
 	if cell.soil.current_weather != null:
 		var temperature: float = cell.soil.current_weather.temperature
 		var extreme: float = maxf(smoothstep(39.0, 50.0, temperature), 1.0 - smoothstep(-8.0, 0.0, temperature))
@@ -170,6 +223,8 @@ func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, 
 	cell.litter += deaths * species.biomass * 0.0028
 	var target: float = (cohort.adults + 0.76 * cohort.old + 0.34 * cohort.juveniles) * species.biomass * stay
 	target *= lerpf(0.92, 1.0, cycle.x)
+	if target > cohort.biomass:
+		target = lerpf(cohort.biomass, target, water_limit)
 	cohort.biomass = lerpf(cohort.biomass, target, 1.0 - exp(-float(days) / maxf(20.0, species.maturity_days * 0.23)))
 	if cohort.count() + cohort.seeds < MIN_POPULATION:
 		cell.residents.erase(species.id)
