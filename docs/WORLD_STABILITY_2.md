@@ -10,6 +10,8 @@ Checkpoint world-stability-2-base em 4453770. Os roteiros usam sessões temporá
 
 A revisão parte de três riscos reproduzidos: picos em saltos do relógio, perda de diversidade em parcelas isoladas e ausência de balanço volumétrico ponta a ponta. A leitura do runtime também identificou truncamento silencioso nas remessas de sementes, retirada excessiva de matéria orgânica próxima de zero e trabalho repetido da projeção. As áreas e dependências estão em [Integração](SYSTEM_INTEGRATION.md), [Propriedade](DATA_OWNERSHIP.md) e [Simulação](SIMULATION_PIPELINE.md).
 
+A inspeção de 146 scripts, shaders e cenas localizou 528 dependências estáticas entre scripts GDScript, sem ciclos nem referências literais ausentes nos caminhos inspecionados. Chamadas em runtime e caminhos montados dinamicamente foram tratados pela regressão, com a cobertura de cada roteiro.
+
 ## Estado das 14 tecnologias
 
 | Etapa | Estado | Evidência e ressalva |
@@ -46,6 +48,8 @@ As falhas de massa em trânsito, retirada de matéria orgânica, acesso radicula
 | L, M — rio em zona seca e extremo climático | Vazão, margem, lagos, seca, chuva intensa e salto temporal cobertos em roteiros complementares. O balanço da bacia conectada permanece em aberto. |
 
 A rede apresentou dispersão nas cinco seeds e pelo menos duas células ocupadas ao fim de 1.000 anos por seed. O maior erro observado nessa execução foi de aproximadamente 0,00077 g/m² de NPK e 0,00125 mm de água. Um ensaio isolado terminou sem biomassa na seed 63827. A rede reduz a limitação por isolamento no cenário testado; ela não estabelece estabilidade ecológica do mundo inteiro.
+
+O ensaio com consumidores matemáticos retirou 4% ou 100% do estoque de grama toda semana por 16 semanas. A retirada moderada deixou 0,366–0,583 kg/m². A retirada integral esgotou o estoque disponível, com retorno de 0,007–0,018 kg/m² após quatro semanas em quatro seeds; a quinta ficou sem recuperação mensurável no intervalo. As exportações de NPK foram verificadas com a tolerância documentada.
 
 ## Regressão e benchmarks
 
