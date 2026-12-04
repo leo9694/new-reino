@@ -11,13 +11,11 @@ static func score(species: Genome, soil: Soil, establishment: bool = false, glob
 		return 0.0
 	if aquatic and (soil.depth_m < 0.07 or soil.depth_m > 2.4 + species.roots):
 		return 0.0
-	var aridity: float = absf(soil.desert - float(species.biome))
-	var biome_fit: float = 1.0 - smoothstep(0.15 * species.specialization, 0.87 * species.specialization + 0.03, aridity)
 	var inherited: bool = soil.bucket != null or global_habitat
+	var biome_fit: float = Registry.biome_fit(species, soil.desert) if inherited else Registry.native_fit(species, soil.desert)
 	var optimum: float = species.temperature.x
 	var need: float = species.water
 	if inherited:
-		biome_fit = Registry.biome_fit(species, soil.desert)
 		var local_type: int = Registry.ecotype(soil.desert, soil.bank_influence)
 		optimum += (species.ancestry.x - 0.5) * 0.025 + (0.018 if local_type == 1 else 0.0)
 		need *= lerpf(0.95, 1.05, species.ancestry.y) * (0.94 if local_type == 1 else 1.0)

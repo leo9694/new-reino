@@ -62,11 +62,16 @@ static func genus_name(genus: int) -> String:
 
 static func biome_fit(plant: Genome, aridity: float) -> float:
 	var origin: float = absf(aridity - float(plant.biome))
-	var legacy: float = 1.0 - smoothstep(0.15 * plant.specialization, 0.87 * plant.specialization + 0.03, origin)
+	var legacy: float = native_fit(plant, aridity)
 	if plant.biome > 1 or plant.biome_affinities.size() < 2:
 		return legacy
 	var shared: float = plant.biome_affinities[1 - plant.biome] * smoothstep(0.12, 0.86, origin)
-	return legacy + (1.0 - legacy) * shared
+	return maxf(legacy, shared)
+
+
+static func native_fit(plant: Genome, aridity: float) -> float:
+	return 1.0 - smoothstep(0.15 * plant.specialization, 0.87 * plant.specialization + 0.03,
+			absf(aridity - float(plant.biome)))
 
 
 func candidates(temperature: float, aridity: float, aquatic: bool) -> Array:

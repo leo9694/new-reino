@@ -83,20 +83,38 @@ func add_cell(key: Vector2i, soil: Soil, established: bool = true) -> void:
 	var started: int = Time.get_ticks_usec()
 	var candidates: Array = _founders(region, soil)
 	last_founder_usec = Time.get_ticks_usec() - started
+	var visitor: Genome
+	var visitor_fit: float
+	var visitor_sample: float
 	for species: Genome in candidates:
 		var fit: float = Habitat.score(species, soil, true)
 		var sample: float = _founder_at(species, key, fit)
 		if sample < 0.0:
 			continue
-		var cohort := Cohort.new()
-		if soil.bucket != null:
-			cohort.strain = Catalog.Registry.variety(species, key)
-		cohort.adults = fit * (0.75 + sample * 2.5)
-		cohort.juveniles = cohort.adults * species.pioneer * 0.63
-		cohort.old = cohort.adults * (1.0 - species.pioneer) * 0.18
-		cohort.biomass = cohort.adults * species.biomass * fit
-		cell.residents[species.id] = cohort
+		if soil.bucket != null and fit * Catalog.Registry.native_fit(species, soil.desert) \
+				< 0.25 * Catalog.Registry.biome_fit(species, soil.desert):
+			# One additional founder can establish through the shared range. Subsequent
+			# immigration still goes through the normal seed bank and competition.
+			if fit > visitor_fit:
+				visitor = species
+				visitor_fit = fit
+				visitor_sample = sample
+		else:
+			_add_founder(cell, species, key, fit, sample)
+	if visitor != null:
+		_add_founder(cell, visitor, key, visitor_fit, visitor_sample)
 	_update_cover(cell)
+
+
+static func _add_founder(cell: Cell, species: Genome, key: Vector2i, fit: float, sample: float) -> void:
+	var cohort := Cohort.new()
+	if cell.soil.bucket != null:
+		cohort.strain = Catalog.Registry.variety(species, key)
+	cohort.adults = fit * (0.75 + sample * 2.5)
+	cohort.juveniles = cohort.adults * species.pioneer * 0.63
+	cohort.old = cohort.adults * (1.0 - species.pioneer) * 0.18
+	cohort.biomass = cohort.adults * species.biomass * fit
+	cell.residents[species.id] = cohort
 
 
 func _founders(region: Vector2i, soil: Soil) -> Array:
