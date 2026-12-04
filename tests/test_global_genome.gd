@@ -131,6 +131,17 @@ func _scale(size: int) -> void:
 		hits += book.registry.candidates(float(index % 8) / 8.0, float(index % 16) / 16.0,
 				plant.functional_type == Genome.Type.AQUATIC).size()
 	var query: float = (Time.get_ticks_usec() - started) / 2048.0
+	var regional := Population.new(book)
+	var local_soil: Soil = _sample(0.5)
+	local_soil.activate(Soil.center(Vector2i.ZERO), book.world_seed)
+	var cold: int = Time.get_ticks_usec()
+	for index: int in range(32):
+		regional._founders(Vector2i(index, 0), local_soil)
+	var cold_usec: float = (Time.get_ticks_usec() - cold) / 32.0
+	var warm: int = Time.get_ticks_usec()
+	for index: int in range(128):
+		regional._founders(Vector2i(index % 32, 0), local_soil)
+	var warm_usec: float = (Time.get_ticks_usec() - warm) / 128.0
 	var step_costs: Array[int] = []
 	for diversity: int in [4, 24]:
 		var plot := Population.new(book)
@@ -147,8 +158,8 @@ func _scale(size: int) -> void:
 		for iteration: int in range(32):
 			plot.step(1)
 		step_costs.append(roundi((Time.get_ticks_usec() - started) / 32.0))
-	print("Escala %d · criação %.2f ms · memória estática +%.2f MiB · consulta %.2f µs · candidatos %.1f · 4/24 coortes %d/%d µs" % [
-			size, create / 1000.0, memory / 1048576.0, query, hits / 2048.0, step_costs[0], step_costs[1]])
+	print("Escala %d · criação %.2f ms · memória +%.2f MiB · consulta %.2f µs · candidatos %.1f · seleção fria/quente %.1f/%.1f µs · 4/24 coortes %d/%d µs" % [
+			size, create / 1000.0, memory / 1048576.0, query, hits / 2048.0, cold_usec, warm_usec, step_costs[0], step_costs[1]])
 
 
 func _sample(aridity: float) -> Soil:
