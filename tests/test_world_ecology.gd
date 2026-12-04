@@ -6,6 +6,8 @@ const State = preload("res://procedural/flora/flora_state.gd")
 const Settings = preload("res://core/configuration/terrain_settings.gd")
 const Field = preload("res://procedural/terrain/world_field.gd")
 const ClimateGrid = preload("res://procedural/biomes/climate_grid.gd")
+const Phenology = preload("res://procedural/flora/plant_phenology.gd")
+const Scatter = preload("res://procedural/biomes/scatter.gd")
 const LONG_SEEDS: Array[int] = [3, 19, 28491, 63827, 930758057]
 
 var _field := Field.new(Settings.new())
@@ -66,13 +68,57 @@ func _initialize() -> void:
 	for file: String in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)
-	var failures: int = int(not good) + _check_long_evolution()
+	var failures: int = int(not good) + int(not _check_seasonal_cover()) + _check_long_evolution()
 	print("Ecologia do mundo: %d seeds, %d falhas." % [LONG_SEEDS.size(), failures])
 	quit(int(failures > 0))
 
 
 func _soil(key: Vector2i) -> Soil:
 	return Soil.sample(_field, key)
+
+
+func _check_seasonal_cover() -> bool:
+	var ecology := Ecology.new(28491)
+	var key := Vector2i.ZERO
+	ecology.move(Soil.center(key))
+	var soil := Soil.new()
+	ecology.population.add_cell(key, soil, false)
+	var cell: Ecology.Population.Cell = ecology.population.cells[key]
+	cell.last_day = 90
+	var book: Ecology.Population.Catalog = ecology.population.catalog
+	var tree: int = book.species[0].id
+	for plant: Ecology.Population.Genome in book.species:
+		if plant.functional_type == Ecology.Population.Genome.Type.TREE:
+			tree = plant.id
+			break
+	var cohort := Ecology.Population.Cohort.new()
+	cohort.adults = 1.4
+	cell.residents[tree] = cohort
+	var high: float = ecology.visual_state()[key][Scatter.Kind.TREE].x
+	cohort.adults = 0.2
+	var low: float = ecology.visual_state()[key][Scatter.Kind.TREE].x
+	var flowers: float = ecology.visual_state()[key][Scatter.Kind.FLOWER].x
+	var plot_flowers: float = Ecology.Preview.cell_state(book, cell)[Scatter.Kind.FLOWER].x
+	soil.inundated = true
+	var submerged: float = ecology.visual_state()[key][Scatter.Kind.TREE].x
+	var weather := ClimateGrid.Weather.new()
+	weather.moisture = 0.55
+	weather.annual = 0.10
+	var spring: Color = Phenology.canopy_tint(weather)
+	weather.annual = 0.61
+	var fall: Color = Phenology.canopy_tint(weather)
+	weather.annual = 0.87
+	var winter: Color = Phenology.canopy_tint(weather)
+	weather.moisture = 0.15
+	var drought: Color = Phenology.canopy_tint(weather)
+	var good: bool = high > low and low >= 0.85 and high - low < 0.12 and is_equal_approx(flowers, 0.84)
+	good = good and submerged == 0.0 and plot_flowers == 0.0
+	good = good and spring.g > fall.g and fall.r > spring.r and winter.b > fall.b and drought.b < winter.b
+	print("Cobertura sazonal | árvores %.1f%% → %.1f%% · flores nativas %.1f%% · inundado %.1f%%" % [
+			high * 100.0, low * 100.0, flowers * 100.0, submerged * 100.0])
+	if not good:
+		printerr("Cobertura de flora ou diferenciação da paleta sazonal fora dos limites.")
+	return good
 
 
 func _check_unloaded_seed_delivery(folder: String) -> bool:

@@ -395,6 +395,17 @@ func _run() -> void:
 			"restaurar volta a renderizar o clima natural")
 	_check_climate_destinations(climate_lab)
 	_check_regional_rain_on_travel(climate_lab)
+	var instances_before: int = _demo.stream.active_instances()
+	var weather: Demo.Atmosphere.Weather = _demo.local_weather
+	weather.moisture = 0.60
+	weather.annual = 0.10
+	_demo._project_weather(true)
+	var spring: Vector3 = _demo.stream.painter.solid.get_shader_parameter(&"seasonal_canopy")
+	weather.annual = 0.61
+	_demo._project_weather(true)
+	var autumn: Vector3 = _demo.stream.painter.solid.get_shader_parameter(&"seasonal_canopy")
+	check(autumn.x > spring.x and autumn.y < spring.y and _demo.stream.active_instances() == instances_before,
+			"a paleta de outono muda no mundo sem recriar instâncias")
 	var performance: Demo.Laboratory.PerformanceLab = _demo.laboratory.performance_lab
 	var clock_before: int = _demo.world_time.minute
 	performance._check_water()

@@ -121,7 +121,8 @@ func _refresh(item: Exhibit, stream: Manager, bank: Botanical) -> bool:
 	var state: Appearance = Appearance.preview(plant, candidate.age_fraction, candidate.health, candidate.stress,
 			candidate.health > 0.30 and candidate.season.y > 0.32,
 			candidate.health > 0.46 and candidate.season.z > 0.28, false)
-	state.seasonal_foliage = candidate.season.w
+	state.seasonal_foliage = lerpf(0.70, 1.0, candidate.season.w)
+	state.seasonal_tint = candidate.seasonal_tint
 	state.fruit_ripeness = candidate.season.z
 	var phase := Vector4i(state.stage, int(state.blooming), int(state.fruiting), hash(stream.art.paint_signature()))
 	var remesh: bool = phase != item.phase

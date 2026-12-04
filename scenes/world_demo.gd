@@ -30,6 +30,7 @@ const TravelMap = preload("res://debug/travel_map.gd")
 const MiniMap = preload("res://debug/exploration_minimap.gd")
 const Atmosphere = preload("res://procedural/biomes/climate_grid.gd")
 const ClimateLab = preload("res://debug/climate_laboratory.gd")
+const Phenology = preload("res://procedural/flora/plant_phenology.gd")
 const Rain = preload("res://rendering/painterly_rain.gd")
 
 const REBASE_METERS: float = 1024.0
@@ -621,9 +622,11 @@ func _project_weather(instant: bool = false) -> void:
 		_rain.follow(explorer.camera)
 	stream.painter.ground.set_shader_parameter(&"weather_wetness", _wetness)
 	stream.painter.grass.set_shader_parameter(&"weather_wind", _weather_wind.limit_length(18.0) * 0.06)
-	var cooling: float = 1.0 - smoothstep(8.0, 20.0, weather.temperature)
-	var dry: float = 1.0 - smoothstep(0.22, 0.58, weather.moisture)
-	stream.painter.grass.set_shader_parameter(&"seasonal_undergrowth", maxf(cooling * 0.62, dry * 0.48))
+	var canopy: Color = Phenology.canopy_tint(weather)
+	var tint := Vector3(canopy.r, canopy.g, canopy.b)
+	stream.painter.grass.set_shader_parameter(&"seasonal_canopy", tint)
+	stream.painter.foliage.set_shader_parameter(&"seasonal_canopy", tint)
+	stream.painter.solid.set_shader_parameter(&"seasonal_canopy", tint)
 	stream.weather_ripples(smoothstep(0.09, 2.0, rain))
 
 

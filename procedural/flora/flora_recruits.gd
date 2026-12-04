@@ -17,6 +17,7 @@ class Recruit:
 	var health: float
 	var stress: float
 	var season := Vector4.ONE
+	var seasonal_tint := Color.WHITE
 
 
 static func select_candidate(key: Vector2i, cell: Population.Cell, book: Population.Catalog) -> Recruit:
@@ -65,4 +66,5 @@ static func _recruit(key: Vector2i, cell: Population.Cell, plant: Genome, cohort
 	result.health = clampf(cohort.biomass / maxf(plant.biomass * cohort.count(), 0.02), 0.10, 1.0)
 	result.stress = clampf(1.0 - cell.soil.water / maxf(plant.water, 0.04), 0.0, 1.0)
 	result.season = Phenology.response(plant, cell.soil.current_weather, cell.soil.water, rng.randf_range(-0.08, 0.08))
+	result.seasonal_tint = Phenology.canopy_tint(cell.soil.current_weather)
 	return result

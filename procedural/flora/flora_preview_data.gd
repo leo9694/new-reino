@@ -8,6 +8,8 @@ const Scatter = preload("res://procedural/biomes/scatter.gd")
 
 # One row per rendered plant category: probability, height, width, soil moisture.
 const RATES := [0.80, 0.82, 0.85, 0.68, 0.52, 0.86, 0.0, 0.0, 0.70, 0.0, 0.65, 0.65]
+# Minimum share of native scatter retained by the live view. The isolated plot uses its raw counts.
+const NATIVE_COVER := [0.86, 0.82, 0.88, 0.77, 0.83, 0.84, 0.0, 0.0, 0.82, 0.0, 0.85, 0.85]
 
 
 static func snapshot(plot: Population) -> Dictionary[Vector2i, PackedVector4Array]:
@@ -18,7 +20,7 @@ static func snapshot(plot: Population) -> Dictionary[Vector2i, PackedVector4Arra
 	return result
 
 
-static func cell_state(book: Catalog, cell: Population.Cell) -> PackedVector4Array:
+static func cell_state(book: Catalog, cell: Population.Cell, keep_native_cover: bool = false) -> PackedVector4Array:
 	var totals := PackedVector3Array()
 	totals.resize(RATES.size())
 	for id: int in cell.residents:
@@ -40,6 +42,10 @@ static func cell_state(book: Catalog, cell: Population.Cell) -> PackedVector4Arr
 		var chance: float = 1.0 - exp(-cohort.x * RATES[kind])
 		var height: float = 1.0 - juvenile * 0.46 - aged * 0.09
 		var width: float = 1.0 - juvenile * 0.33 - aged * 0.16
+		if keep_native_cover:
+			chance = 0.0 if cell.soil.inundated else lerpf(NATIVE_COVER[kind], 1.0, chance)
+			height = lerpf(1.0, height, 0.6)
+			width = lerpf(1.0, width, 0.6)
 		rows[kind] = Vector4(chance, height, width, wetness)
 	return rows
 

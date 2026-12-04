@@ -21,3 +21,21 @@ static func response(plant: Genome, sky: Weather, water: float, individual_phase
 	var maturity: float = 1.0 - smoothstep(0.07, genes.y, absf(phase - 0.19))
 	var leaves: float = 1.0 - genes.z * maxf(1.0 - warmth, (1.0 - daylight) * 0.73) * 0.72
 	return Vector4(activity, bloom, maturity * wet * warmth, leaves)
+
+
+static func canopy_tint(sky: Weather) -> Color:
+	if sky == null:
+		return Color.WHITE
+	var spring: float = _season_weight(sky.annual, 0.10)
+	var autumn: float = _season_weight(sky.annual, 0.61)
+	var winter: float = _season_weight(sky.annual, 0.87)
+	var dry: float = 1.0 - smoothstep(0.24, 0.54, sky.moisture)
+	var tint := Color(1.0 + spring * 0.04 + autumn * 0.30 + dry * 0.14,
+			1.0 + spring * 0.10 - autumn * 0.07 - winter * 0.11 - dry * 0.06,
+			1.0 - spring * 0.05 - autumn * 0.17 + winter * 0.14 - dry * 0.13)
+	return tint
+
+
+static func _season_weight(annual: float, peak: float) -> float:
+	var distance: float = absf(fposmod(annual - peak + 0.5, 1.0) - 0.5)
+	return 1.0 - smoothstep(0.02, 0.27, distance)

@@ -5,7 +5,7 @@ uniform bool slope_projection = false;
 uniform bool grass_motion = false;
 uniform vec2 weather_wind = vec2(0.24, 0.13);
 uniform float weather_wetness = 0.0;
-uniform float seasonal_undergrowth = 0.0;
+uniform vec3 seasonal_canopy = vec3(1.0);
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap;
 uniform sampler2DArray material_colors : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2DArray material_surfaces : repeat_enable, filter_linear_mipmap;
@@ -256,8 +256,12 @@ void fragment() {
 		vec3 up = VIEW_MATRIX[1].xyz;
 		vec3 face_normal = dot(NORMAL, up) < 0.0 ? -NORMAL : NORMAL;
 		NORMAL = normalize(mix(face_normal, up, 0.35));
-		float green = smoothstep(0.015, 0.18, paint.g - paint.r);
-		paint *= mix(vec3(1.0), vec3(1.24, 0.86, 0.71), seasonal_undergrowth * green);
+	}
+	if (grass_motion || object_kind == LEAVES || object_kind == CACTUS || object_kind == PETAL) {
+		float green = smoothstep(0.015, 0.14, pigment.g - pigment.r);
+		float weight = grass_motion ? 1.0 : (object_kind == PETAL ? mix(0.17, 0.68, green) :
+				(object_kind == CACTUS ? 0.28 : mix(0.36, 0.90, object_phase)));
+		paint *= mix(vec3(1.0), seasonal_canopy, weight);
 	}
 	ALBEDO = clamp(paint * (1.0 - weather_wetness * 0.21), 0.0, 1.0);
 	ROUGHNESS = 1.0;

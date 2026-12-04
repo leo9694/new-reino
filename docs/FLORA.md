@@ -1,5 +1,17 @@
 # Procedural Flora Engine
 
+## Aparência e cobertura ao longo das estações
+
+A projeção da flora viva preserva entre 77% e 88% dos candidatos nativos em categorias como árvores, flores, arbustos, cactos e grama. Esses percentuais são pisos da seleção determinística por categoria, antes de LOD e culling. O restante responde às coortes vivas. Cada candidato já pertence ao habitat daquela posição e a cobertura nativa é suprimida nas células inundadas. A visualização isolada de experimentos continua mostrando as coortes sem esse piso. Os registros de população e o catálogo mantêm suas identidades.
+
+O clima ainda influencia germinação, crescimento, sementes e sobrevivência. A reprodução comum desacelera fora do pico fértil, e a pressão térmica excepcional continua afetando a sobrevivência. O florescimento, os frutos e os pigmentos dos exemplares próximos seguem o genoma. A cor das copas, da grama, das flores e dos cactos usa os mesmos materiais do jogo, com intensidades diferentes por tecido. A primavera realça verdes, o outono introduz dourados, o inverno puxa a folhagem para tons frios e a seca dá um tom mais palha.
+
+No teste controlado, ao reduzir uma coorte de árvores de 1,4 para 0,2 adultos esperados, a seleção nativa passou de 95,4% para 88,1%. O ensaio também confirmou 84% para flores nativas mesmo sem uma coorte de flores na célula seca, e zero árvores na célula inundada. Os valores são probabilidades da regra determinística, com contagens discretas no terreno.
+
+O comparativo mantém a câmera, o horário e a umidade e altera só o ponto do ano usado pelos pigmentos. A primavera e o verão estão acima. O outono e o inverno estão abaixo. O contador da cena registrou as mesmas 16.392 instâncias em todas as capturas, incluindo a vegetação e outros elementos instanciados. [Quatro estações na mesma câmera](screenshots/flora_ciclo_sazonal.png)
+
+`Testar.ps1 -Rapido -Grafico` passou sem falhas. Em `Medir.ps1 -Perfil Leve -Ceu`, a 720p na Intel UHD, a vista fixa da floresta passou de 93,96 a 100,97 FPS. A travessia passou de 94,68 a 83,51 FPS, com p99 de 18,64 a 29,13 ms e RAM de pico de 465,4 a 466,7 MiB. Outra instância do jogo estava aberta. A repetição atingiu o limite de 60 s preparando a primeira janela de chunks. Os números registram as condições observadas e não isolam o custo da paleta.
+
 Na estabilização, a dispersão ganhou persistência em células descarregadas. Os registros anteriores continuam legíveis. O ensaio prolongado conserva cinco seeds e 45 cenários até 100 anos. Os cenários Normal e Deserto com rio seguem até 1.000 anos com coortes agregadas. [Resultados](WORLD_STABILITY_REPORT.md)
 
 ## Flora contínua no mundo

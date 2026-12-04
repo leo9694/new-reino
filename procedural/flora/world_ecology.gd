@@ -322,7 +322,7 @@ func visual_state() -> Dictionary[Vector2i, PackedVector4Array]:
 	for key: Vector2i in _window:
 		var cell: Population.Cell = population.cells.get(key)
 		if cell != null and cell.last_day > 0:
-			var values: PackedVector4Array = Preview.cell_state(population.catalog, cell)
+			var values: PackedVector4Array = Preview.cell_state(population.catalog, cell, true)
 			var blend: float = smoothstep(0.0, 60.0, float(cell.last_day))
 			for i: int in range(values.size()):
 				values[i] = Vector4.ONE.lerp(values[i], blend)
