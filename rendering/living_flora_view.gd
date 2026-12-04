@@ -122,7 +122,7 @@ func _refresh(item: Exhibit, stream: Manager, bank: Botanical) -> bool:
 			candidate.health > 0.30 and candidate.season.y > 0.32,
 			candidate.health > 0.46 and candidate.season.z > 0.28, false)
 	state.seasonal_foliage = lerpf(0.70, 1.0, candidate.season.w)
-	state.seasonal_tint = candidate.seasonal_tint
+	state.seasonal_tint = candidate.seasonal_tint * candidate.genetic_tint
 	state.fruit_ripeness = candidate.season.z
 	var phase := Vector4i(state.stage, int(state.blooming), int(state.fruiting), hash(stream.art.paint_signature()))
 	var remesh: bool = phase != item.phase
@@ -134,7 +134,8 @@ func _refresh(item: Exhibit, stream: Manager, bank: Botanical) -> bool:
 		item.phase = phase
 		item.node.mesh = prepared
 	var target_height: float = lerpf(plant.height_m.x, plant.height_m.y, 0.43) * lerpf(0.24, 1.0, state.maturity)
-	item.size = target_height / maxf(item.node.mesh.get_aabb().size.y, 0.04)
+	item.size = target_height * candidate.genetic_scale / maxf(item.node.mesh.get_aabb().size.y, 0.04)
+	item.node.set_meta(&"individual_id", candidate.individual_id)
 	item.material.set_shader_parameter(&"tissue_tint", state.pigments(plant))
 	item.material.set_shader_parameter(&"seasonal_foliage", state.seasonal_foliage)
 	if not item.texture_ready:

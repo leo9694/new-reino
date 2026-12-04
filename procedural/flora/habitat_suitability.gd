@@ -2,9 +2,10 @@ extends RefCounted
 
 const Genome = preload("res://procedural/flora/plant_genome.gd")
 const Soil = preload("res://procedural/flora/soil_resources.gd")
+const Registry = preload("res://procedural/flora/genome_registry.gd")
 
 
-static func score(species: Genome, soil: Soil, establishment: bool = false) -> float:
+static func score(species: Genome, soil: Soil, establishment: bool = false, global_habitat: bool = false) -> float:
 	var aquatic: bool = species.functional_type == Genome.Type.AQUATIC
 	if aquatic != soil.inundated or soil.slope > species.slope_limit:
 		return 0.0
@@ -12,11 +13,19 @@ static func score(species: Genome, soil: Soil, establishment: bool = false) -> f
 		return 0.0
 	var aridity: float = absf(soil.desert - float(species.biome))
 	var biome_fit: float = 1.0 - smoothstep(0.15 * species.specialization, 0.87 * species.specialization + 0.03, aridity)
+	var inherited: bool = soil.bucket != null or global_habitat
+	var optimum: float = species.temperature.x
+	var need: float = species.water
+	if inherited:
+		biome_fit = Registry.biome_fit(species, soil.desert)
+		var local_type: int = Registry.ecotype(soil.desert, soil.bank_influence)
+		optimum += (species.ancestry.x - 0.5) * 0.025 + (0.018 if local_type == 1 else 0.0)
+		need *= lerpf(0.95, 1.05, species.ancestry.y) * (0.94 if local_type == 1 else 1.0)
 	var heat: float = 1.0 - smoothstep(species.temperature.y * 0.53, species.temperature.y,
-			absf(species.temperature.x - soil.temperature))
+			absf(optimum - soil.temperature))
 	var altitude: float = 1.0 - smoothstep(species.altitude_m.y * 0.62, species.altitude_m.y,
 			absf(species.altitude_m.x - soil.altitude))
-	var wet: float = 1.0 if aquatic else smoothstep(0.018, species.water,
+	var wet: float = 1.0 if aquatic else smoothstep(0.018, need,
 			soil.water + species.drought_resistance * 0.20 + species.roots * soil.bank_influence * 0.15)
 	var sun: float = smoothstep(0.08, species.light, 1.0 - soil.shade * (1.0 - species.shade_tolerance))
 	var food: float = smoothstep(0.018, species.nutrients, soil.nutrients)

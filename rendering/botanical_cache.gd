@@ -5,6 +5,7 @@ const TextureRecipe = preload("res://procedural/geometry/genetic_material.gd")
 const Morphology = preload("res://procedural/geometry/flora_specimen.gd")
 const Art = preload("res://core/configuration/art_settings.gd")
 const TissueShader = preload("res://rendering/botanical.gdshader")
+const Seed = preload("res://core/seeds/world_seed.gd")
 const MAX_TEXTURES: int = 8
 const MAX_MESHES: int = 18
 const MAX_PENDING: int = 4
@@ -12,6 +13,8 @@ const MAX_PENDING: int = 4
 var last_mesh_usec: int
 var last_bake_usec: int
 var last_geometry_bake_usec: int
+var mesh_hits: int
+var texture_hits: int
 var _textures: Dictionary[String, Texture2DArray] = {}
 var _meshes: Dictionary[String, ArrayMesh] = {}
 var _recent_textures: Array[String] = []
@@ -46,6 +49,8 @@ func mesh(plant: Genome, art: Art, tier: int, stage: int, bloom: bool, fruit: bo
 		var start: int = Time.get_ticks_usec()
 		_meshes[key] = Morphology.generate(plant, art, null, tier, [0.04, 0.35, 0.74, 1.0][stage], bloom, fruit, individual)
 		last_mesh_usec = Time.get_ticks_usec() - start
+	else:
+		mesh_hits += 1
 	_touch_mesh(key)
 	return _meshes[key]
 
@@ -53,6 +58,7 @@ func mesh(plant: Genome, art: Art, tier: int, stage: int, bloom: bool, fruit: bo
 func request_mesh(plant: Genome, art: Art, tier: int, stage: int, bloom: bool, fruit: bool) -> ArrayMesh:
 	var key: String = _mesh_key(plant, art, tier, stage, bloom, fruit, 0)
 	if _meshes.has(key):
+		mesh_hits += 1
 		_touch_mesh(key)
 		return _meshes[key]
 	if _active != key and not _pending_meshes.has(key) and _pending.size() + _pending_meshes.size() < MAX_PENDING:
@@ -64,7 +70,8 @@ func request_mesh(plant: Genome, art: Art, tier: int, stage: int, bloom: bool, f
 
 
 static func _mesh_key(plant: Genome, art: Art, tier: int, stage: int, bloom: bool, fruit: bool, individual: int) -> String:
-	return "%d/%d/%d/%d/%d/%d/%d" % [plant.id, hash(art.paint_signature()), tier, stage, int(bloom), int(fruit), individual]
+	return "%d/%d/%d/%d/%d/%d/%d/%d" % [plant.id, Seed.FLORA_VISUAL_VERSION,
+			hash(art.paint_signature()), tier, stage, int(bloom), int(fruit), individual]
 
 
 func _touch_mesh(key: String) -> void:
@@ -76,8 +83,9 @@ func _touch_mesh(key: String) -> void:
 
 func bind_texture(surface: ShaderMaterial, plant: Genome, tier: int) -> bool:
 	var side: int = resolution(tier)
-	var key: String = "%d/%d" % [plant.id, side]
+	var key: String = "%d/%d/%d" % [plant.id, Seed.FLORA_TISSUE_VERSION, side]
 	if _textures.has(key):
+		texture_hits += 1
 		_recent_textures.erase(key)
 		_recent_textures.append(key)
 		surface.set_shader_parameter(&"tissue_masks", _textures[key])

@@ -51,6 +51,8 @@ var abundance: float
 var allow_external_seed: Callable
 var _founder_region := Vector2i(2147483647, 2147483647)
 var _regional_founders: Array[Genome] = []
+var _indexed_regions: Dictionary[Vector2i, Dictionary] = {}
+const MAX_INDEXED_REGIONS: int = 32
 var last_soil_usec: int
 var last_resources_usec: int
 var _resource_profiles: Dictionary[int, ResourceProfile] = {}
@@ -75,13 +77,8 @@ func add_cell(key: Vector2i, soil: Soil, established: bool = true) -> void:
 	if not established:
 		return
 	var region := Vector2i((Vector2(key) / 8.0).floor())
-	if region != _founder_region:
-		_founder_region = region
-		_regional_founders.clear()
-		for species: Genome in catalog.species:
-			if _roll(species.id, region, 0, "flora_range") <= RANGE_FREQUENCY[species.rarity]:
-				_regional_founders.append(species)
-	for species: Genome in _regional_founders:
+	var candidates: Array = _founders(region, soil)
+	for species: Genome in candidates:
 		var fit: float = Habitat.score(species, soil, true)
 		var sample: float = _founder_at(species, key, fit)
 		if sample < 0.0:
@@ -93,6 +90,32 @@ func add_cell(key: Vector2i, soil: Soil, established: bool = true) -> void:
 		cohort.biomass = cohort.adults * species.biomass * fit
 		cell.residents[species.id] = cohort
 	_update_cover(cell)
+
+
+func _founders(region: Vector2i, soil: Soil) -> Array:
+	if soil.bucket != null:
+		var heat: int = clampi(floori(soil.temperature * Catalog.Registry.TEMPERATURE_BINS), 0, Catalog.Registry.TEMPERATURE_BINS - 1)
+		var dry: int = clampi(floori(soil.desert * Catalog.Registry.ARIDITY_BINS), 0, Catalog.Registry.ARIDITY_BINS - 1)
+		var bin: int = (heat * Catalog.Registry.ARIDITY_BINS + dry) * 2 + int(soil.inundated)
+		if not _indexed_regions.has(region):
+			if _indexed_regions.size() >= MAX_INDEXED_REGIONS:
+				_indexed_regions.erase(_indexed_regions.keys()[0])
+			_indexed_regions[region] = {}
+		var entries: Dictionary = _indexed_regions[region]
+		if not entries.has(bin):
+			var suitable: Array[Genome] = []
+			for plant: Genome in catalog.registry.candidates(soil.temperature, soil.desert, soil.inundated):
+				if _roll(plant.id, region, 0, "flora_range") <= RANGE_FREQUENCY[plant.rarity]:
+					suitable.append(plant)
+			entries[bin] = suitable
+		return entries[bin]
+	if region != _founder_region:
+		_founder_region = region
+		_regional_founders.clear()
+		for species: Genome in catalog.species:
+			if _roll(species.id, region, 0, "flora_range") <= RANGE_FREQUENCY[species.rarity]:
+				_regional_founders.append(species)
+	return _regional_founders
 
 
 static func founder_roll(species: Genome, key: Vector2i, fit: float) -> float:
@@ -154,7 +177,8 @@ func _step_with_reservoirs(key: Vector2i, cell: Cell, ids: Array[int], ending: i
 	for id: int in ids:
 		var plant: Genome = catalog.by_id[id]
 		var cohort: Cohort = cell.residents[id]
-		var amount: float = (cohort.biomass * 0.76 + cohort.juveniles * 0.04) * days * (0.55 + plant.water)
+		var amount: float = (cohort.biomass * 0.76 + cohort.juveniles * 0.04) * days
+		amount *= 0.55 + plant.water * lerpf(0.95, 1.05, plant.ancestry.y)
 		demand += Vector2(1.0 - plant.roots * 0.70, plant.roots * 0.70) * amount
 	var supplied: Vector2 = bucket.drink(demand) if not cell.soil.inundated else demand
 	var water_factor: Vector2 = (supplied + Vector2.ONE * 0.0001) / (demand + Vector2.ONE * 0.0001)
@@ -293,7 +317,7 @@ func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, 
 	if cell.soil.current_weather != null:
 		production *= lerpf(0.70, 1.55, cycle.z) * lerpf(0.78, 1.0, activity)
 	if cell.soil.bucket != null:
-		cohort.seed_proposal = production
+		cohort.seed_proposal = production * lerpf(0.95, 1.05, species.ancestry.w)
 	else:
 		_disperse(key, cell, species, end_day, production, arrivals)
 

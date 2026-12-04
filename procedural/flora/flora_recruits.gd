@@ -6,6 +6,7 @@ const Soil = preload("res://procedural/flora/soil_resources.gd")
 const Genome = preload("res://procedural/flora/plant_genome.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
 const Phenology = preload("res://procedural/flora/plant_phenology.gd")
+const Registry = preload("res://procedural/flora/genome_registry.gd")
 
 class Recruit:
 	var species: Genome
@@ -18,6 +19,9 @@ class Recruit:
 	var stress: float
 	var season := Vector4.ONE
 	var seasonal_tint := Color.WHITE
+	var genetic_scale: float = 1.0
+	var genetic_tint := Color.WHITE
+	var individual_id: int
 
 
 static func select_candidate(key: Vector2i, cell: Population.Cell, book: Population.Catalog) -> Recruit:
@@ -58,6 +62,13 @@ static func _recruit(key: Vector2i, cell: Population.Cell, plant: Genome, cohort
 	result.species = plant
 	result.born = born
 	result.slot = rng.randi_range(0, 15)
+	result.individual_id = Registry.individual_id(plant, key, born, result.slot)
+	var local_type: int = Registry.ecotype(cell.soil.desert, cell.soil.bank_influence)
+	var strain: int = Registry.variety(plant, key)
+	result.genetic_scale = lerpf(0.91, 1.09, float(result.individual_id & 255) / 255.0)
+	result.genetic_scale *= (0.94 if local_type == 1 else 1.0) * lerpf(0.98, 1.02, plant.ancestry.z)
+	result.genetic_tint = Color(1.05, 1.0, 0.91) if local_type == 1 else Color(0.94, 1.02, 1.05)
+	result.genetic_tint = Color.WHITE.lerp(result.genetic_tint, 0.45 + float(strain) * 0.45)
 	var patch := Vector2(result.slot % 4, floori(result.slot / 4.0))
 	result.point = Vector2(key) * Soil.CELL_METERS + (patch + Vector2(rng.randf_range(0.16, 0.84),
 			rng.randf_range(0.16, 0.84))) * (Soil.CELL_METERS / 4.0)

@@ -92,7 +92,7 @@ func advance(budget_usec: int = 1000) -> void:
 			continue
 		if not _aquatic:
 			var preliminary: Soil = Soil.sample_at(_field, candidate)
-			if Habitat.score(species, preliminary) < MIN_FIT:
+			if Habitat.score(species, preliminary, false, true) < MIN_FIT:
 				_cursor += 1
 				continue
 		var chunk := Vector2i((candidate / Settings.CHUNK_SIZE).floor())
@@ -102,11 +102,11 @@ func advance(budget_usec: int = 1000) -> void:
 				return
 			_patch_key = chunk
 		var sample: Soil = Soil.sample_at(_field, candidate, _patch)
-		var fit: float = Habitat.score(species, sample)
+		var fit: float = Habitat.score(species, sample, false, true)
 		_cursor += 1
 		_examined += 1
 		natural_population = candidate.is_equal_approx(Soil.center(cell)) and Population.founder_roll(
-				species, cell, Habitat.score(species, sample, true)) >= 0.0
+				species, cell, Habitat.score(species, sample, true, true)) >= 0.0
 		if natural_population or fit > _best_fit:
 			_best_fit = fit
 			point = candidate
