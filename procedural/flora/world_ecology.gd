@@ -189,10 +189,10 @@ func _step_cell(key: Vector2i, target_day: int, rain: float, stride: int, refres
 		_queue_seeds(destination, cell.last_day, arrivals[destination])
 	_receive_seeds(key, cell.last_day)
 	if not cell.soil.inundated:
-		var recruit: Recruits.Recruit = Recruits.select_candidate(key, cell, population.catalog)
-		if recruit != null:
-			cell.representative_species = recruit.species.id
-			cell.representative_birth = recruit.born
+		var id: int = Recruits.representative_species(cell, population.catalog)
+		if id >= 0:
+			cell.representative_birth = Recruits.representative_birth(cell, population.catalog.by_id[id], cell.residents[id])
+			cell.representative_species = id
 		else:
 			cell.representative_birth = -1
 	_dirty[key] = true

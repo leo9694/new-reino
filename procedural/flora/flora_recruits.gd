@@ -25,17 +25,25 @@ class Recruit:
 
 
 static func select_candidate(key: Vector2i, cell: Population.Cell, book: Population.Catalog) -> Recruit:
-	if cell.last_day < 3 or cell.germinated < 0.005:
+	var id: int = representative_species(cell, book)
+	if id < 0:
 		return null
+	var living: Population.Cohort = cell.residents[id]
+	return _recruit(key, cell, book.by_id[id], living, representative_birth(cell, book.by_id[id], living))
+
+
+static func representative_species(cell: Population.Cell, book: Population.Catalog) -> int:
+	if cell.last_day < 3 or cell.germinated < 0.005:
+		return -1
 	if cell.representative_birth >= 0:
 		var id: int = cell.representative_species
 		var living: Population.Cohort = cell.residents.get(id)
 		if living != null and living.count() > 0.08:
 			var plant: Genome = book.by_id[id]
 			if cell.last_day - cell.representative_birth < plant.life_days:
-				return _recruit(key, cell, plant, living, cell.representative_birth)
+				return id
 	var best: float = 0.20
-	var winner: int
+	var winner: int = -1
 	var ids: Array[int] = cell.residents.keys()
 	ids.sort()
 	for id: int in ids:
@@ -51,9 +59,14 @@ static func select_candidate(key: Vector2i, cell: Population.Cell, book: Populat
 			continue
 		best = weight
 		winner = id
-	if best <= 0.20:
-		return null
-	return _recruit(key, cell, book.by_id[winner], cell.residents[winner], cell.residents[winner].last_germination)
+	return winner
+
+
+static func representative_birth(cell: Population.Cell, plant: Genome, living: Population.Cohort) -> int:
+	if (cell.representative_species == plant.id and cell.representative_birth >= 0 and living.count() > 0.08
+			and cell.last_day - cell.representative_birth < plant.life_days):
+		return cell.representative_birth
+	return living.last_germination
 
 
 static func _recruit(key: Vector2i, cell: Population.Cell, plant: Genome, cohort: Population.Cohort, born: int) -> Recruit:

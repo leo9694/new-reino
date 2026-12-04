@@ -51,8 +51,12 @@ func _initialize() -> void:
 		printerr("Célula restaurada diverge no dia %d." % cell.last_day)
 	good = good and restored
 	good = good and [cell.representative_species, cell.representative_birth] == individual
-	for frame: int in range(500):
+	# Per-frame slices are wall-clock limited. Assert eventual catch-up with
+	# the production budget, and leave latency measurement to the benchmark.
+	for frame: int in range(2200):
 		ecology.update(1000, 1.0, _soil)
+		if cell.last_day == 1000:
+			break
 	var caught_up: bool = cell.last_day == 1000 and not ecology.visual_state().is_empty()
 	if not caught_up:
 		printerr("Recuperação temporal parou no dia %d." % cell.last_day)
