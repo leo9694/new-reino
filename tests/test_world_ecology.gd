@@ -15,28 +15,45 @@ func _initialize() -> void:
 	var ecology := Ecology.new(28491, folder)
 	var first := Vector2i.ZERO
 	ecology.move(Soil.center(first))
-	for frame: int in range(100):
+	for slice: int in range(400):
 		ecology.update(36, 1.0, _soil)
+		if ecology.population.cells.size() == 49 and ecology.population.cells[first].last_day == 36:
+			break
 	var cell: Ecology.Population.Cell = ecology.population.cells[first]
 	var saved: Array = State.cell_row(first, cell)
 	var individual: Array = [cell.representative_species, cell.representative_birth]
 	var good: bool = cell.last_day == 36 and ecology.population.cells.size() == 49
+	if not good:
+		printerr("Preparação inicial: dia %d, %d células" % [cell.last_day, ecology.population.cells.size()])
 	ecology.flush()
 	for step: int in range(1, 4):
 		ecology.move(Soil.center(Vector2i(step * 50, -step * 50)))
 		for frame: int in range(100):
 			ecology.update(36, 1.0, _soil)
 		good = good and ecology.population.cells.size() <= Ecology.MAX_CACHED
-	good = good and not ecology.population.cells.has(first) and ecology.unloaded > 0
+	var evicted: bool = not ecology.population.cells.has(first) and ecology.unloaded > 0
+	if not evicted:
+		printerr("Célula inicial ainda residente. Descarregadas: %d" % ecology.unloaded)
+	good = good and evicted
 	ecology = Ecology.new(28491, folder)
 	ecology.move(Soil.center(first))
-	ecology.update(36, 1.0, _soil)
+	# Compare the persisted snapshot before update applies any pending seed arrivals.
+	if not ecology._load_cell(first):
+		printerr("Não foi possível recarregar a célula inicial.")
+		quit(1)
+		return
 	cell = ecology.population.cells[first]
-	good = good and cell.last_day == 36 and State.cell_row(first, cell) == saved
+	var restored: bool = cell.last_day == 36 and State.cell_row(first, cell) == saved
+	if not restored:
+		printerr("Célula restaurada diverge no dia %d." % cell.last_day)
+	good = good and restored
 	good = good and [cell.representative_species, cell.representative_birth] == individual
 	for frame: int in range(500):
 		ecology.update(1000, 1.0, _soil)
-	good = good and cell.last_day == 1000 and not ecology.visual_state().is_empty()
+	var caught_up: bool = cell.last_day == 1000 and not ecology.visual_state().is_empty()
+	if not caught_up:
+		printerr("Recuperação temporal parou no dia %d." % cell.last_day)
+	good = good and caught_up
 	var stock: float = ecology.query_resource(first, Ecology.Resources.Kind.ORGANIC)
 	var consumed: float = ecology.consume_resource(first, Ecology.Resources.Kind.ORGANIC, stock + 1.0)
 	good = good and is_equal_approx(consumed, stock) and ecology.query_resource(first, Ecology.Resources.Kind.ORGANIC) == 0.0

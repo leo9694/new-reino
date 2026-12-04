@@ -370,8 +370,37 @@ func _run() -> void:
 	await create_timer(0.32).timeout
 	_demo.world_time.speed = 1.0
 	check(_demo.world_time.minute > visible_minute, "o relógio avança com o laboratório aberto")
+	await _check_travel_map()
 	print("Teste gráfico: %d falhas." % _failures)
 	quit(1 if _failures > 0 else 0)
+
+
+func _check_travel_map() -> void:
+	var key := InputEventKey.new()
+	key.keycode = KEY_M
+	key.pressed = true
+	root.push_input(key, true)
+	var overlay: Demo.TravelMap = _demo._travel_map
+	check(overlay.visible and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "M abre o mapa com o cursor livre")
+	var deadline: int = Time.get_ticks_msec() + 7000
+	while overlay._map.texture == null and Time.get_ticks_msec() < deadline:
+		await process_frame
+	if overlay._map.texture == null:
+		check(false, "mapa rápido publica a textura")
+		return
+	check(overlay._map.player.is_equal_approx(_demo.global_flat()), "mapa rápido marca a posição global")
+	root.push_input(key, true)
+	check(not overlay.visible, "M fecha o mapa rápido")
+	root.push_input(key, true)
+	check(overlay._map.texture != null, "reabrir reaproveita o mapa")
+	var destination := Vector2(4200.0, -3100.0)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = overlay._map.get_global_transform_with_canvas() * overlay._map._project(destination)
+	root.push_input(click, true)
+	check(not overlay.visible and _demo.global_flat().distance_to(destination) < 1.0,
+			"clicar no mapa teleporta para a coordenada selecionada")
 
 
 func _capture_botanical_families(gallery: Control, book: FloraBook) -> void:

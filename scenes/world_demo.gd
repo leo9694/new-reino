@@ -26,6 +26,7 @@ const Ocean = preload("res://rendering/painted_ocean.gd")
 const Scheduler = preload("res://core/time/simulation_scheduler.gd")
 const FrameHistory = preload("res://core/time/frame_history.gd")
 const FieldGeography = preload("res://procedural/terrain/world_geography.gd")
+const TravelMap = preload("res://debug/travel_map.gd")
 
 const REBASE_METERS: float = 1024.0
 const FLIGHT_CEILING: float = 1500.0
@@ -47,6 +48,8 @@ var _clock_key: String
 var _sun_refresh: float
 var _save_clock_in: float = 30.0
 var laboratory: Laboratory
+var _travel_map := TravelMap.new()
+var _map_mouse_mode: Input.MouseMode
 var waiting: bool = true
 var _distant_landscape := DistantLandscape.new()
 var _ocean := Ocean.new()
@@ -89,6 +92,8 @@ func _ready() -> void:
 	geography.travel_requested.connect(locate_geography)
 	laboratory.geography_lab = geography
 	add_child(laboratory)
+	laboratory.add_child(_travel_map)
+	_travel_map.travel_requested.connect(_travel_from_map)
 	stream.external_hydro_clock = true
 	scheduler.register(&"água", _hydrology_step, 5, 0, 250)
 	scheduler.register(&"flora", _ecology_step, 4, 0, 700, [&"água"])
@@ -121,6 +126,7 @@ func _ready() -> void:
 
 
 func request_generation(next: Settings) -> void:
+	_close_travel_map()
 	if world_store != null and next.world_id.is_empty():
 		next.world_id = settings.world_id if settings.recipe() == next.recipe() else ""
 		if next.world_id.is_empty():
@@ -218,6 +224,8 @@ func travel_to(key: Vector2i, offset: Vector2 = Vector2(32, 32), altitude_offset
 
 func _process(delta: float) -> void:
 	frame_history.record()
+	if _travel_map.visible:
+		_travel_map.track(global_flat())
 	if explorer.flying:
 		explorer.position.y = clampf(explorer.position.y, -110.0, FLIGHT_CEILING)
 	var local: Vector3 = explorer.position
@@ -291,22 +299,55 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_ESCAPE:
+				if _travel_map.visible:
+					_close_travel_map()
+					get_viewport().set_input_as_handled()
+					return
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			KEY_M:
+				if get_viewport().gui_get_focus_owner() is LineEdit:
+					return
+				_toggle_travel_map()
+				get_viewport().set_input_as_handled()
 			KEY_F1:
+				_close_travel_map()
 				laboratory.toggle_panel()
 				get_viewport().set_input_as_handled()
 			KEY_F2:
 				toggle_flight()
 				get_viewport().set_input_as_handled()
 			KEY_F3:
+				_close_travel_map()
 				laboratory.open_materials()
 				get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if not _travel_map.visible and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		laboratory.hide_panel()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _toggle_travel_map() -> void:
+	if _travel_map.visible:
+		_close_travel_map()
+		return
+	_map_mouse_mode = Input.MOUSE_MODE_CAPTURED if laboratory._panel.visible else Input.mouse_mode
+	laboratory.hide_panel()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_travel_map.open_map(settings, global_flat())
+
+
+func _close_travel_map() -> void:
+	if _travel_map.visible:
+		_travel_map.hide()
+		Input.mouse_mode = _map_mouse_mode
+
+
+func _travel_from_map(point: Vector2) -> void:
+	_close_travel_map()
+	locate_geography(point)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func global_flat() -> Vector2:

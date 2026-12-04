@@ -85,7 +85,7 @@ func _ready() -> void:
 	_panel.custom_minimum_size.x = 432.0
 	_panel.position.y = 92.0
 	var base: VBoxContainer = _body
-	_shortcut_help = "F1 Laboratório   F2 Câmera livre   F3 Materiais   Esc Libera mouse"
+	_shortcut_help = "F1 Laboratório   F2 Câmera livre   F3 Materiais   M Mapa   Esc Libera mouse"
 	var tabs := TabContainer.new()
 	_tabs = tabs
 	tabs.custom_minimum_size = Vector2(396, 457)

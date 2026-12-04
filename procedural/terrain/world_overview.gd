@@ -13,6 +13,27 @@ var area_land_km2: float
 var area_sea_km2: float
 
 
+static func build_travel_map(settings: Settings) -> Image:
+	var field := Field.new(settings)
+	var image := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGB8)
+	var half: Vector2 = field.geography.half_extent
+	var step: Vector2 = half * 2.0 / SIDE
+	for y: int in range(SIDE):
+		for x: int in range(SIDE):
+			var point: Vector2 = (Vector2(x, y) + Vector2.ONE * 0.5) * step - half
+			var height: float = field.height(point.x, point.y)
+			var color := Color("#203b56").lerp(Color("#4d8f9d"), smoothstep(-70.0, Field.Geography.SEA_LEVEL, height))
+			if height >= Field.Geography.SEA_LEVEL:
+				var climate: Field.Climate.Sample = field.climate.sample(point.x, point.y, height, 1.0)
+				var grass: Color = Color("#a1b77e").lerp(Color("#416e54"), climate.growth)
+				var sand: Color = Color("#d7b98b").lerp(Color("#af906b"), climate.growth * 0.8)
+				var ground: Color = grass.lerp(sand, climate.desert)
+				ground = ground.lerp(Color("#a7aebe"), smoothstep(18.0, 48.0, height) * 0.7)
+				color = Color("#e1d1a1").lerp(ground, smoothstep(Field.Geography.SEA_LEVEL, -39.0, height))
+			image.set_pixel(x, y, color)
+	return image
+
+
 static func build(settings: Settings) -> RefCounted:
 	var field := Field.new(settings)
 	var result := new()
