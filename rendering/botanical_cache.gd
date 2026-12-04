@@ -95,6 +95,14 @@ func texture_count() -> int:
 	return _textures.size()
 
 
+func stats() -> Vector4i:
+	var texture_bytes: int = 0
+	for texture: Texture2DArray in _textures.values():
+		# RGB8 with mipmaps. Drivers may pad the allocation.
+		texture_bytes += texture.get_width() * texture.get_height() * texture.get_layers() * 4
+	return Vector4i(_meshes.size(), _textures.size(), texture_bytes, _pending.size() + int(not _active.is_empty()))
+
+
 static func _bake(plant: Genome, size: int) -> Array:
 	var start: int = Time.get_ticks_usec()
 	var empty := Image.create_empty(size, size, false, Image.FORMAT_RGB8)

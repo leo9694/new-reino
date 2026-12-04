@@ -1,0 +1,133 @@
+extends VBoxContainer
+
+const Scheduler = preload("res://core/time/simulation_scheduler.gd")
+const Frames = preload("res://core/time/frame_history.gd")
+const Ecology = preload("res://procedural/flora/world_ecology.gd")
+const Clock = preload("res://core/time/world_time.gd")
+const Manager = preload("res://world/chunk_manager.gd")
+const Botanical = preload("res://rendering/botanical_cache.gd")
+
+signal graphics_requested
+
+var scheduler: Scheduler
+var history: Frames
+var stream: Manager
+var botanical: Botanical
+var ecology: Ecology
+var clock: Clock
+var clock_cost: Callable
+var settings: Manager.Settings
+var _stats := Label.new()
+var _result := Label.new()
+var _budget := SpinBox.new()
+var _latest: Dictionary = {}
+var _previous: Dictionary = {}
+var _deadline: int
+var _next_refresh: int
+var _benchmark_path: float
+var _last_position: Vector2
+
+
+func _ready() -> void:
+	var row := HBoxContainer.new()
+	add_child(row)
+	var budget_label := Label.new()
+	budget_label.text = "Orçamento ambiental (ms)"
+	budget_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(budget_label)
+	_budget.min_value = 0.25
+	_budget.max_value = 6.0
+	_budget.step = 0.05
+	_budget.value = scheduler.budget_usec / 1000.0
+	_budget.value_changed.connect(func(value: float) -> void: scheduler.budget_usec = roundi(value * 1000.0))
+	row.add_child(_budget)
+	for id: StringName in [&"água", &"flora", &"projeção", &"luz", &"gravação"]:
+		var toggle := CheckBox.new()
+		toggle.text = "Pausar %s" % id
+		toggle.toggled.connect(func(value: bool) -> void: scheduler.jobs[id].paused = value)
+		add_child(toggle)
+	_button("Perfis gráficos", func() -> void: graphics_requested.emit())
+	_button("Medir os próximos 10 s", _start)
+	_button("Exportar medição JSON", _export)
+	for label: Label in [_result, _stats]:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		add_child(label)
+
+
+func _process(_delta: float) -> void:
+	var now: int = Time.get_ticks_msec()
+	if _deadline > 0:
+		var point: Vector2 = Vector2(stream.anchor) * Manager.Job.SIZE + Vector2(stream._view.x, stream._view.z)
+		_benchmark_path += point.distance_to(_last_position)
+		_last_position = point
+		if now >= _deadline:
+			_finish()
+	if not is_visible_in_tree() or ecology == null or now < _next_refresh:
+		return
+	_next_refresh = now + 500
+	var frame: Dictionary = history.summary(240)
+	var jobs: PackedStringArray = []
+	for job: Scheduler.Job in scheduler.jobs.values():
+		jobs.append("%s %.2f/%.2f ms%s" % [job.id, job.last_usec / 1000.0, job.peak_usec / 1000.0,
+				" pausado" if job.paused else ""])
+	var backlog: Vector2i = ecology.backlog(clock.day())
+	var storage: Vector4i = botanical.stats()
+	_stats.text = "%.1f FPS · quadro %.2f ms · p95 %.2f · p99 %.2f\nCPU do frame %.2f ms · memória Godot %.1f MiB\n" % [
+			frame.fps, frame.mean_ms, frame.p95_ms, frame.p99_ms, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+			Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0]
+	_stats.text += "Relógio %d µs · ambiente %.2f ms · pico %.2f ms · %d excessos\n" % [
+			clock_cost.call(), scheduler.last_usec / 1000.0, scheduler.peak_usec / 1000.0, scheduler.overruns]
+	_stats.text += "%s\n%d executadas / %d pendentes · atraso %d min\nEcologia %d/%d células · %d atrasadas por até %d dias\n" % [
+			"\n".join(jobs), scheduler.executed, scheduler.pending, scheduler.oldest_minutes, ecology.population.cells.size(),
+			Ecology.MAX_CACHED, backlog.x, backlog.y]
+	_stats.text += "Chunks %d · fila %d · geração %.1f ms\nÁgua %d/%d regiões · worker %.1f ms\nBotânica %d malhas · %d bancos (%.1f MiB úteis) · fila %d\n" % [
+			stream.chunks.size(), stream.pending_count(), stream.last_build_ms, stream.hydrology.cache.count(),
+			stream.hydrology.cache.LIMIT, stream.hydrology.latest_ms, storage.x, storage.y, storage.z / 1048576.0, storage.w]
+	_stats.text += "%.0f chamadas · %.0f primitivas · %d gravações ecológicas · %d hídricas" % [
+			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+			Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), ecology.saves, stream.hydrology.saves]
+
+
+func _start() -> void:
+	history.reset()
+	_deadline = Time.get_ticks_msec() + 10000
+	_last_position = Vector2(stream.anchor) * Manager.Job.SIZE + Vector2(stream._view.x, stream._view.z)
+	_benchmark_path = 0.0
+	_result.text = "Medindo a vista e o percurso atuais…"
+
+
+func _finish() -> void:
+	_deadline = 0
+	_previous = _latest
+	_latest = history.summary()
+	_latest.merge({"seed": settings.world_seed, "world": settings.world_id, "date": clock.label(),
+			"engine": Engine.get_version_info().string, "graphics": OS.get_video_adapter_driver_info(),
+			"processor": OS.get_processor_name(), "profile": Manager.Options.PROFILE_NAMES[stream.options.profile],
+			"radius": stream.radius, "resolution": str(get_viewport().get_visible_rect().size),
+			"route_m": _benchmark_path, "budget_ms": scheduler.budget_usec / 1000.0,
+			"wood_cache": botanical.stats().y, "chunks": stream.chunks.size(),
+			"world_generation_ms": stream.build_total_ms / maxi(stream.completed, 1)})
+	_result.text = "Última medição %.1f FPS · p95 %.2f ms · p99 %.2f ms" % [_latest.fps, _latest.p95_ms, _latest.p99_ms]
+	if not _previous.is_empty():
+		_result.text += "\nAnterior %.1f FPS · p95 %.2f ms · p99 %.2f ms" % [_previous.fps, _previous.p95_ms, _previous.p99_ms]
+
+
+func _export() -> void:
+	if _latest.is_empty():
+		_result.text = "Execute uma medição para exportar."
+		return
+	var path: String = "user://desempenho_%d.json" % int(Time.get_unix_time_from_system() * 1000.0)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		_result.text = "Falha ao abrir o relatório."
+		return
+	file.store_string(JSON.stringify({"latest": _latest, "previous": _previous}, "\t"))
+	file.close()
+	_result.text = "Exportado em %s" % ProjectSettings.globalize_path(path)
+
+
+func _button(title: String, action: Callable) -> void:
+	var button := Button.new()
+	button.text = title
+	button.pressed.connect(action)
+	add_child(button)

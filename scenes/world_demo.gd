@@ -24,6 +24,7 @@ const LivingView = preload("res://rendering/living_flora_view.gd")
 const Store = preload("res://core/configuration/world_store.gd")
 const Ocean = preload("res://rendering/painted_ocean.gd")
 const Scheduler = preload("res://core/time/simulation_scheduler.gd")
+const FrameHistory = preload("res://core/time/frame_history.gd")
 
 const REBASE_METERS: float = 1024.0
 
@@ -34,6 +35,7 @@ var settings := Settings.new()
 var world_time := TimeEngine.new()
 var ecology: Ecology
 var scheduler := Scheduler.new()
+var frame_history := FrameHistory.new()
 var clock_usec: int
 var _living_flora := LivingView.new()
 var _ecology_refresh: float
@@ -71,6 +73,13 @@ func _ready() -> void:
 	laboratory = Laboratory.new()
 	laboratory.stream = stream
 	laboratory.botanical = botanical
+	var performance := Laboratory.PerformanceLab.new()
+	performance.scheduler = scheduler
+	performance.history = frame_history
+	performance.stream = stream
+	performance.botanical = botanical
+	performance.clock_cost = func() -> int: return clock_usec
+	laboratory.performance_lab = performance
 	add_child(laboratory)
 	stream.external_hydro_clock = true
 	scheduler.register(&"água", _hydrology_step, 5, 0, 250)
@@ -115,6 +124,7 @@ func request_generation(next: Settings) -> void:
 		_flora_specimen = null
 		_marked_plant = null
 	settings = next
+	laboratory.performance_lab.settings = settings
 	laboratory.sync_fields(next)
 	stream.configure(next, not changed_world)
 	if changed_world:
@@ -177,6 +187,7 @@ func travel_to(key: Vector2i, offset: Vector2 = Vector2(32, 32), altitude_offset
 
 
 func _process(delta: float) -> void:
+	frame_history.record()
 	var local: Vector3 = explorer.position
 	var absolute: Vector2 = global_flat()
 	if not stream.field.geography.contains(absolute):
@@ -368,6 +379,8 @@ func _open_clock(next: Settings) -> bool:
 		folder = world_store.path_for(next.world_id).path_join("flora")
 		world_store.select_world(next.world_id)
 	ecology = Ecology.new(next.world_seed, folder)
+	laboratory.performance_lab.clock = world_time
+	laboratory.performance_lab.ecology = ecology
 	laboratory.time_lab.configure(world_time, ecology, _living_flora.visible_recruits)
 	_living_flora.tracked = Vector2.INF
 	_living_flora.select([])

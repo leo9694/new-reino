@@ -1,5 +1,7 @@
 extends "res://debug/laboratory.gd"
 
+const PerformanceLab = preload("res://debug/performance_laboratory.gd")
+
 signal graphics_requested
 signal painter_requested
 const PainterLook = preload("res://core/configuration/painter_settings.gd")
@@ -70,6 +72,7 @@ var _hydrology: HydroLaboratory
 var _flora_lab: FloraLaboratory
 var _flora_tab: int
 var time_lab: WorldTimeLaboratory
+var performance_lab: PerformanceLab
 
 
 func _ready() -> void:
@@ -126,6 +129,8 @@ func _ready() -> void:
 	_flora_lab.botanical = botanical
 	_flora_lab.travel_requested.connect(flora_travel_requested.emit)
 	_tab(tabs, "Flora").add_child(_flora_lab)
+	performance_lab.graphics_requested.connect(func() -> void: tabs.current_tab = 1)
+	_tab(tabs, "Desempenho").add_child(performance_lab)
 	time_lab = WorldTimeLaboratory.new()
 	_tab(tabs, "Tempo").add_child(time_lab)
 	_body = base

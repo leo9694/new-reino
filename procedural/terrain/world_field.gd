@@ -17,11 +17,13 @@ var _paint: FastNoiseLite
 var _substrate: FastNoiseLite
 var _height_scale: float
 var _trail_offset: float
+var _inland_safe: float
 
 
 func _init(settings: Settings) -> void:
 	super(settings, false)
 	geography = Geography.new(settings)
+	_inland_safe = minf(geography.half_extent.x, geography.half_extent.y) * Geography.INLAND * 0.7071
 	climate = Climate.new(settings)
 	_height_scale = settings.amplitude
 	var scale: float = settings.geography_scale
@@ -38,6 +40,8 @@ func _init(settings: Settings) -> void:
 
 
 func height(x: float, z: float) -> float:
+	if maxf(absf(x), absf(z)) <= _inland_safe:
+		return _local_height(x, z)
 	if geography.oceanward(Vector2(x, z)):
 		return Geography.SHELF
 	return geography.surface(Vector2(x, z), _local_height(x, z))
