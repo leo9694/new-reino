@@ -17,6 +17,7 @@ param(
     [switch]$Fundacao,
     [switch]$Clima,
     [switch]$Solo,
+    [switch]$EscalaGenetica,
     [ValidateSet(10, 30, 60)]
     [int]$ExploracaoMinutos,
     [string]$Relatorio
@@ -30,7 +31,7 @@ if (-not $Relatorio) { $Relatorio = Join-Path $ProjectPath '.godot/stability/rep
 $options = @{ profile = $Perfil; resolution = '1280x720' }
 foreach ($key in $PSBoundParameters.Keys) { $options[$key] = [string]$PSBoundParameters[$key] }
 $log = Join-Path $env:TEMP "ProceduralWorld-benchmark-$PID.log"
-$script = if ($Referencia) { 'res://benchmarks/measure.gd' } else { 'res://benchmarks/measure_world.gd' }
+$script = if ($Referencia) { 'res://benchmarks/measure.gd' } elseif ($EscalaGenetica) { 'res://benchmarks/measure_flora_scale.gd' } else { 'res://benchmarks/measure_world.gd' }
 $arguments = @('--path', '.', '--audio-driver', 'Dummy', '--resolution', '1280x720', '--log-file', ('"{0}"' -f $log),
     '--script', $script, '--', '--benchmark')
 if ($Perfil -eq 'Ultra') { $arguments += '--ultra' }
