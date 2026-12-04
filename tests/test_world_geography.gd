@@ -1,0 +1,71 @@
+extends SceneTree
+
+const Settings = preload("res://core/configuration/terrain_settings.gd")
+const Field = preload("res://procedural/terrain/world_field.gd")
+const Geography = preload("res://procedural/terrain/world_geography.gd")
+const Store = preload("res://core/configuration/world_store.gd")
+const Clock = preload("res://core/time/world_time.gd")
+
+
+func _initialize() -> void:
+	var good: bool = Settings.new().width_km == 64 and Settings.new().length_km == 64
+	for size: int in [4, 16, 64, 128]:
+		good = _verify_envelope(size) and good
+	good = _verify_saves() and good
+	print("Geografia e saves: %d falhas." % int(not good))
+	quit(int(not good))
+
+
+func _verify_envelope(size: int) -> bool:
+	var settings := Settings.new()
+	settings.width_km = size
+	settings.length_km = size
+	var field := Field.new(settings)
+	var repeat := Field.new(settings)
+	var different: Settings = Settings.from_recipe(settings.recipe())
+	different.world_seed += 31
+	var other := Field.new(different)
+	var half: float = size * 500.0
+	var good: bool = field.geography.half_extent == Vector2.ONE * half
+	good = good and field.geography.contains(field.geography.clamp_point(Vector2(half, -half)))
+	good = good and not field.geography.contains_chunk(Vector2i(ceili(half / 64.0), 0))
+	good = good and not field.geography.contains_chunk(Vector2i(floori(-half / 64.0) - 1, 0))
+	var differences: int = 0
+	var coast: bool = false
+	for z: int in range(-12, 13):
+		var shore: float = field.height(half - 1.0, half * z / 13.0)
+		good = good and shore < Geography.SEA_LEVEL
+		for x: int in range(-12, 13):
+			var px: float = half * x / 13.0
+			var pz: float = half * z / 13.0
+			var height: float = field.height(px, pz)
+			good = good and height == repeat.height(px, pz) and is_finite(height)
+			differences += int(absf(other.height(px, pz) - height) > 0.1)
+			coast = coast or absf(height - Geography.SEA_LEVEL) < 3.0
+	return good and differences > 180 and coast and field.height(0.0, 0.0) > Geography.SEA_LEVEL
+
+
+func _verify_saves() -> bool:
+	var folder: String = "user://geography_test_%d" % OS.get_process_id()
+	var store := Store.new(folder)
+	var settings := Settings.new()
+	var first: String = store.create(settings)
+	var second: String = store.create(settings)
+	var clock := Clock.new()
+	clock.advance(3600)
+	var good: bool = first != second and not first.is_empty() and not second.is_empty()
+	good = good and store.save_runtime(first, {"clock": clock.snapshot()}) == OK
+	good = good and store.save_runtime(first, {"clock": {"minute": 7}}) == OK
+	good = good and store.load_runtime(second).is_empty() and store.open(first).recipe() == store.open(second).recipe()
+	good = good and store.select_world(first) == OK and store.last_world().world_id == first
+	good = good and store.open("../outside") == null
+	DirAccess.remove_absolute(store.path_for(first).path_join("runtime.dat"))
+	good = good and store.load_runtime(first).get("clock", {}) == clock.snapshot()
+	for id: String in DirAccess.get_directories_at(folder):
+		var directory: String = folder.path_join(id)
+		for file: String in DirAccess.get_files_at(directory):
+			DirAccess.remove_absolute(directory.path_join(file))
+		DirAccess.remove_absolute(directory)
+	DirAccess.remove_absolute(folder.path_join("active.dat"))
+	DirAccess.remove_absolute(folder)
+	return good

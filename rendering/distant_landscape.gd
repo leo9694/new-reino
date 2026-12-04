@@ -59,7 +59,7 @@ func update_region(field: Field, center: Vector2i, anchor: Vector2i, radius: int
 			for side: Vector2i in [Vector2i(offset, -radius), Vector2i(offset, radius),
 					Vector2i(radius, offset), Vector2i(-radius, offset)]:
 				var key: Vector2i = center + side
-				if border.has(key):
+				if border.has(key) or not field.geography.contains_chunk(key):
 					continue
 				var patch: Riverbed = hydrology.patch_for_chunk(key)
 				if patch == null:

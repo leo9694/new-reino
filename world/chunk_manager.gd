@@ -123,6 +123,9 @@ func set_anchor(next: Vector2i) -> void:
 
 
 func ready_to_walk(local: Vector3) -> bool:
+	var point: Vector2 = Vector2(local.x, local.z) + Vector2(anchor) * Job.SIZE
+	if not field.geography.contains(point):
+		return false
 	var chunk: Chunk = chunks.get(logical_key(local))
 	return chunk != null and chunk.ground != null
 
@@ -180,7 +183,7 @@ func _replan() -> void:
 	for z: int in range(-radius, radius + 1):
 		for x: int in range(-radius, radius + 1):
 			var key: Vector2i = center + Vector2i(x, z)
-			if not chunks.has(key) and (_job == null or key != _job_key):
+			if field.geography.contains_chunk(key) and not chunks.has(key) and (_job == null or key != _job_key):
 				queue.append(key)
 	queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _priority(a) < _priority(b))
 	if _job != null and not queue.is_empty() and _priority(queue[0]) < _priority(_job_key) - 16:

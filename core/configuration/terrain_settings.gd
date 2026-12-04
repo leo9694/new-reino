@@ -9,11 +9,16 @@ const DEFAULT_OCTAVES: int = 4
 const CELLS: int = 128
 const CHUNK_SIZE: int = 64
 const STEP: float = 2.0
+const WORLD_SIZES_KM: Array[int] = [4, 8, 16, 32, 64, 128]
+const DEFAULT_WORLD_KM: int = 64
 
 var world_seed: int = DEFAULT_SEED
 var amplitude: float = DEFAULT_HEIGHT
 var frequency: float = DEFAULT_FREQUENCY
 var octaves: int = DEFAULT_OCTAVES
+var width_km: int = DEFAULT_WORLD_KM
+var length_km: int = DEFAULT_WORLD_KM
+var world_id: String
 
 var geography_scale: float = 1.0
 var biome_scale: float = 1.0
@@ -24,5 +29,35 @@ var plant_clustering: float = 0.70
 
 
 func ecology_key() -> String:
+	if not world_id.is_empty():
+		return world_id
 	return "%d_%d_%d" % [world_seed, Seed.LANDSCAPE_VERSION,
 			hash([amplitude, frequency, octaves, geography_scale, biome_scale, transition_width])]
+
+
+func recipe() -> Dictionary:
+	return {"seed": world_seed, "size": Vector2i(width_km, length_km), "amplitude": amplitude,
+			"frequency": frequency, "octaves": octaves, "geography": geography_scale, "biomes": biome_scale,
+			"transition": transition_width}
+
+
+static func from_recipe(data: Dictionary) -> RefCounted:
+	var size = data.get("size")
+	if not size is Vector2i or size.x not in WORLD_SIZES_KM or size.y not in WORLD_SIZES_KM:
+		return null
+	if not data.get("seed") is int or not data.get("octaves") is int or data.octaves not in range(1, 7):
+		return null
+	for name: String in ["amplitude", "frequency", "geography", "biomes", "transition"]:
+		if not data.get(name) is float or not is_finite(data[name]) or data[name] <= 0.0:
+			return null
+	var result := new()
+	result.width_km = size.x
+	result.length_km = size.y
+	result.world_seed = data.seed
+	result.amplitude = clampf(data.amplitude, 5.0, 70.0)
+	result.frequency = clampf(data.frequency, 0.003, 0.040)
+	result.octaves = data.octaves
+	result.geography_scale = clampf(data.geography, 0.45, 2.5)
+	result.biome_scale = clampf(data.biomes, 0.55, 3.0)
+	result.transition_width = clampf(data.transition, 0.05, 0.40)
+	return result

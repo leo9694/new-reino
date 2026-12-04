@@ -2,9 +2,11 @@ extends "res://procedural/terrain/height_field.gd"
 
 const Climate = preload("res://procedural/biomes/climate.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
+const Geography = preload("res://procedural/terrain/world_geography.gd")
 const TRAIL_DIRECTION := Vector2(0.65, 0.76)
 
 var climate: Climate
+var geography: Geography
 var _continental: FastNoiseLite
 var _ridges: FastNoiseLite
 var _regional: FastNoiseLite
@@ -19,6 +21,7 @@ var _trail_offset: float
 
 func _init(settings: Settings) -> void:
 	super(settings, false)
+	geography = Geography.new(settings)
 	climate = Climate.new(settings)
 	_height_scale = settings.amplitude
 	var scale: float = settings.geography_scale
@@ -35,6 +38,12 @@ func _init(settings: Settings) -> void:
 
 
 func height(x: float, z: float) -> float:
+	if geography.oceanward(Vector2(x, z)):
+		return Geography.SHELF
+	return geography.surface(Vector2(x, z), _local_height(x, z))
+
+
+func _local_height(x: float, z: float) -> float:
 	var continental: float = _continental.get_noise_2d(x + 310.0, z - 177.0)
 	var mountain: float = Math.smooth_range(continental, 0.025, 0.57)
 	var span: float = _warp.get_noise_2d(x, z) * 25.0

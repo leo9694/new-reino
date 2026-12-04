@@ -22,6 +22,8 @@ const TimeEngine = preload("res://core/time/world_time.gd")
 const State = preload("res://procedural/flora/flora_state.gd")
 const Ecology = preload("res://procedural/flora/world_ecology.gd")
 const LivingView = preload("res://rendering/living_flora_view.gd")
+const Store = preload("res://core/configuration/world_store.gd")
+const Ocean = preload("res://rendering/painted_ocean.gd")
 
 const REBASE_METERS: float = 1024.0
 
@@ -33,13 +35,15 @@ var world_time := TimeEngine.new()
 var ecology: Ecology
 var _living_flora := LivingView.new()
 var _ecology_refresh: float
-var _clock_path: String
+var world_store: Store
+var _runtime: Dictionary = {}
 var _clock_key: String
 var _sun_refresh: float
 var _save_clock_in: float = 30.0
 var laboratory: Laboratory
 var waiting: bool = true
 var _distant_landscape := DistantLandscape.new()
+var _ocean := Ocean.new()
 var painted_sky := PaintedSky.new()
 var _water_environment: Environment
 var _submerged: bool
@@ -59,6 +63,7 @@ func _ready() -> void:
 	Explorer.register_controls()
 	Style.atmosphere($Environment.environment, $Sun)
 	add_child(_distant_landscape)
+	add_child(_ocean)
 	add_child(painted_sky)
 	add_child(_living_flora)
 	laboratory = Laboratory.new()
@@ -81,12 +86,22 @@ func _ready() -> void:
 	explorer.ground_available = stream.ready_to_walk
 	if DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--benchmark"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		world_store = Store.new()
+		var saved: Settings = world_store.last_world()
+		if saved != null:
+			settings = saved
 	apply_graphics(OS.get_cmdline_user_args().has("--native-resolution"))
 	request_generation(settings)
 
 
 func request_generation(next: Settings) -> void:
-	_open_clock(next)
+	if world_store != null and next.world_id.is_empty():
+		next.world_id = world_store.find(next)
+		if next.world_id.is_empty():
+			next.world_id = world_store.create(next)
+		if next.world_id.is_empty():
+			push_warning("Não foi possível criar o save do mundo.")
+	var changed_world: bool = _open_clock(next)
 	if is_instance_valid(_flora_specimen):
 		_flora_specimen.queue_free()
 		_flora_specimen = null
@@ -95,9 +110,32 @@ func request_generation(next: Settings) -> void:
 	laboratory.sync_fields(next)
 	stream.configure(next)
 	painted_sky.configure(next.world_seed)
-	travel_to(stream.field.climate.locate(Climate.Region.FOREST, Vector2i.ZERO))
-	_face_landscape()
+	var saved_point = _runtime.get("position")
+	if changed_world and saved_point is Vector2 and saved_point.is_finite():
+		var chunk := Vector2i((saved_point / Job.SIZE).floor())
+		travel_to(chunk, saved_point - Vector2(chunk) * Job.SIZE)
+		explorer.rotation.y = float(_runtime.get("heading", 0.0))
+	else:
+		travel_to(stream.field.climate.locate(Climate.Region.FOREST, Vector2i.ZERO))
+		_face_landscape()
 	laboratory.world_changed(global_flat())
+
+
+func load_world(id: String) -> void:
+	if world_store == null:
+		return
+	var next: Settings = world_store.open(id)
+	if next != null:
+		request_generation(next)
+
+
+func restart_world() -> void:
+	if world_store == null:
+		return
+	var next: Settings = Settings.from_recipe(settings.recipe())
+	next.world_id = world_store.create(next)
+	if not next.world_id.is_empty():
+		request_generation(next)
 
 
 func regenerate_vegetation(scale_variation: float, clustering: float) -> void:
@@ -111,8 +149,11 @@ func regenerate_vegetation(scale_variation: float, clustering: float) -> void:
 
 
 func travel_to(key: Vector2i, offset: Vector2 = Vector2(32, 32), altitude_offset: float = 0.0) -> void:
-	stream.set_anchor(key)
 	var absolute: Vector2 = Vector2(key) * Job.SIZE + offset
+	absolute = stream.field.geography.clamp_point(absolute)
+	var safe_key := Vector2i((absolute / Job.SIZE).floor())
+	stream.set_anchor(safe_key)
+	offset = absolute - Vector2(safe_key) * Job.SIZE
 	var height: float = stream.field.height(absolute.x, absolute.y)
 	explorer.camera.position.y = _standing_eye
 	explorer.reset_at(Vector3(offset.x, height + 0.55 + altitude_offset, offset.y))
@@ -123,6 +164,12 @@ func travel_to(key: Vector2i, offset: Vector2 = Vector2(32, 32), altitude_offset
 
 func _process(delta: float) -> void:
 	var local: Vector3 = explorer.position
+	var absolute: Vector2 = global_flat()
+	if not stream.field.geography.contains(absolute):
+		var safe: Vector2 = stream.field.geography.clamp_point(absolute) - Vector2(stream.anchor) * Job.SIZE
+		explorer.position.x = safe.x
+		explorer.position.z = safe.y
+		local = explorer.position
 	if maxf(absf(local.x), absf(local.z)) >= REBASE_METERS:
 		var key: Vector2i = stream.logical_key(local)
 		var shift: Vector2 = stream.origin_of(key)
@@ -139,6 +186,7 @@ func _process(delta: float) -> void:
 	botanical.poll()
 	_update_flora_marker()
 	_distant_landscape.update_region(stream.field, stream.center, stream.anchor, stream.radius, stream.hydrology)
+	_ocean.follow(stream.center, stream.anchor, stream.field.geography)
 	painted_sky.follow(explorer.camera, delta, stream.anchor)
 	if DisplayServer.get_name() != "headless":
 		_update_camera_water()
@@ -287,26 +335,29 @@ func _exit_tree() -> void:
 	botanical.close()
 
 
-func _open_clock(next: Settings) -> void:
+func _open_clock(next: Settings) -> bool:
 	var key: String = next.ecology_key()
 	if key == _clock_key:
-		return
+		return false
 	if ecology != null:
 		ecology.flush()
 	_save_clock()
 	_clock_key = key
 	world_time = TimeEngine.new()
-	_clock_path = ""
+	_runtime = {}
 	var folder: String = ""
-	if DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--benchmark"):
-		_clock_path = "user://world_clock_%s.dat" % key
-		folder = "user://world_flora_%s" % key
-		world_time.restore(State.load_snapshot(_clock_path))
+	if world_store != null and not next.world_id.is_empty():
+		_runtime = world_store.load_runtime(next.world_id)
+		if _runtime.get("clock") is Dictionary:
+			world_time.restore(_runtime.clock)
+		folder = world_store.path_for(next.world_id).path_join("flora")
+		world_store.select_world(next.world_id)
 	ecology = Ecology.new(next.world_seed, folder)
 	laboratory.time_lab.configure(world_time, ecology, _living_flora.visible_recruits)
 	_living_flora.tracked = Vector2.INF
 	_living_flora.select([])
 	_update_atmosphere()
+	return true
 
 
 func _ecology_step(delta: float) -> void:
@@ -326,8 +377,9 @@ func _ecology_step(delta: float) -> void:
 
 
 func _save_clock() -> void:
-	if not _clock_path.is_empty():
-		var error: Error = State.save(_clock_path, world_time.snapshot())
+	if world_store != null and not settings.world_id.is_empty() and stream.field != null:
+		var error: Error = world_store.save_runtime(settings.world_id, {"clock": world_time.snapshot(),
+				"position": global_flat(), "heading": explorer.rotation.y})
 		if error != OK:
 			push_warning("Falha ao salvar o relógio do mundo: %s" % error_string(error))
 
@@ -397,6 +449,7 @@ func _update_atmosphere() -> void:
 	sun.shadow_enabled = stream.options.dynamic_shadows() and direction.y > 0.04
 	painted_sky.shade_at(direction, daylight, twilight)
 	_distant_landscape.shade_at(daylight, twilight)
+	_ocean.shade_at(daylight)
 	stream.shade_water(daylight)
 
 
