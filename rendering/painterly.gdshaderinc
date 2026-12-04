@@ -6,6 +6,7 @@ uniform bool grass_motion = false;
 uniform vec2 weather_wind = vec2(0.24, 0.13);
 uniform float weather_wetness = 0.0;
 uniform vec3 seasonal_canopy = vec3(1.0);
+instance uniform vec4 soil_state = vec4(0.0);
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap;
 uniform sampler2DArray material_colors : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2DArray material_surfaces : repeat_enable, filter_linear_mipmap;
@@ -39,6 +40,7 @@ varying float wash;
 varying vec3 terrain_coord;
 varying vec3 terrain_normal;
 varying vec4 ground_masks;
+varying float soil_edge;
 varying flat float object_kind;
 varying flat float object_phase;
 
@@ -162,6 +164,7 @@ void vertex() {
 		NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.47));
 	}
 	if (terrain_surface) {
+		soil_edge = min(min(VERTEX.x, 64.0 - VERTEX.x), min(VERTEX.z, 64.0 - VERTEX.z));
 		terrain_coord = vec3(UV.x, VERTEX.y * 0.0625, UV.y);
 		terrain_normal = NORMAL;
 		vec2 packed = floor(UV2 * 65535.0 + 0.5);
@@ -228,6 +231,14 @@ void fragment() {
 			vec3 gradient = mat3(VIEW_MATRIX) * sample_data.gba;
 			NORMAL = normalize(NORMAL + (gradient - NORMAL * dot(NORMAL, gradient)) * falloff * 0.26);
 		}
+	}
+	if (terrain_surface && soil_state.w > 0.0) {
+		float near_soil = 1.0 - smoothstep(12.0, 39.0, -VERTEX.z);
+		float stable_edge = smoothstep(0.0, 6.0, soil_edge);
+		float exposed = 0.45 + ground_masks.y * 0.55;
+		vec3 glaze = vec3(1.0) + vec3(0.18, 0.0, -0.17) * soil_state.z * exposed;
+		glaze *= 1.0 - soil_state.x * 0.18 - soil_state.y * 0.11;
+		paint *= mix(vec3(1.0), glaze, near_soil * stable_edge * soil_state.w);
 	}
 	if (use_material_library && !terrain_surface && object_kind >= 0.0 && -VERTEX.z < 37.0) {
 		float layer = floor(object_kind + 0.5);

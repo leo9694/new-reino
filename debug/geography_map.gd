@@ -8,6 +8,7 @@ const CARDINAL_DIRECTIONS: Array[Vector2] = [Vector2.UP, Vector2.DOWN, Vector2.L
 
 var texture: Texture2D
 var half_extent := Vector2.ONE
+var map_origin := Vector2.ZERO
 var player: Vector2
 var selection := Vector2.INF
 var cells: Array[Vector2i] = []
@@ -65,7 +66,7 @@ func _gui_input(event: InputEvent) -> void:
 	var ratio: Vector2 = (event.position - map.position) / map.size
 	match event.button_index:
 		MOUSE_BUTTON_LEFT:
-			selection = ratio * half_extent * 2.0 - half_extent
+			selection = map_origin + ratio * half_extent * 2.0 - half_extent
 			picked.emit(selection)
 		MOUSE_BUTTON_WHEEL_UP:
 			_focus = ratio
@@ -90,4 +91,4 @@ func _map_rect() -> Rect2:
 
 func _project(point: Vector2) -> Vector2:
 	var map: Rect2 = _map_rect()
-	return map.position + (point + half_extent) / (half_extent * 2.0) * map.size
+	return map.position + (point - map_origin + half_extent) / (half_extent * 2.0) * map.size

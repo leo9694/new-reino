@@ -66,5 +66,11 @@ static func _recruit(key: Vector2i, cell: Population.Cell, plant: Genome, cohort
 	result.health = clampf(cohort.biomass / maxf(plant.biomass * cohort.count(), 0.02), 0.10, 1.0)
 	result.stress = clampf(1.0 - cell.soil.water / maxf(plant.water, 0.04), 0.0, 1.0)
 	result.season = Phenology.response(plant, cell.soil.current_weather, cell.soil.water, rng.randf_range(-0.08, 0.08))
+	if not cohort.tissues.is_empty():
+		var scale: float = maxf(cohort.biomass, 0.001)
+		var flower: float = cohort.tissues[Population.ResourceProfile.Kind.FLOWERS] / scale
+		var fruit: float = cohort.tissues[Population.ResourceProfile.Kind.FRUIT] / scale
+		result.season.y *= smoothstep(0.0, 0.028, flower)
+		result.season.z *= smoothstep(0.0, 0.040, fruit)
 	result.seasonal_tint = Phenology.canopy_tint(cell.soil.current_weather)
 	return result

@@ -508,6 +508,8 @@ func _open_clock(next: Settings) -> bool:
 	if _runtime.get("climate") is Dictionary:
 		climate_grid.restore(_runtime.climate)
 	laboratory.climate_lab.configure(climate_grid, world_time, ecology.population.catalog)
+	laboratory.soil_lab.configure(ecology)
+	laboratory.resources_lab.configure(ecology)
 	local_weather = null
 	_weather_minute = -1
 	_weather_point = Vector2.INF
@@ -569,6 +571,7 @@ func _project_ecology(_minute: int, delta: float, _budget: int) -> void:
 		_ecology_refresh = 0.50
 		if ecology.changed:
 			stream.set_world_flora(ecology.visual_state())
+			stream.set_soil_tints(ecology.soil_tints())
 			_living_flora.select(ecology.recruits())
 	if DisplayServer.get_name() != "headless":
 		_living_flora.update(delta, stream, botanical)

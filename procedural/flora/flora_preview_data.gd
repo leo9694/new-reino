@@ -44,6 +44,8 @@ static func cell_state(book: Catalog, cell: Population.Cell, keep_native_cover: 
 		var width: float = 1.0 - juvenile * 0.33 - aged * 0.16
 		if keep_native_cover:
 			chance = 0.0 if cell.soil.inundated else lerpf(NATIVE_COVER[kind], 1.0, chance)
+			if kind in [Scatter.Kind.GRASS, Scatter.Kind.DRY, Scatter.Kind.FERN, Scatter.Kind.SHRUB]:
+				chance *= 1.0 - cell.harvest_pressure * 0.74
 			height = lerpf(1.0, height, 0.6)
 			width = lerpf(1.0, width, 0.6)
 		rows[kind] = Vector4(chance, height, width, wetness)

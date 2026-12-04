@@ -41,6 +41,7 @@ class Cell:
 	var seeds_produced: float
 	var representative_species: int
 	var representative_birth: int = -1
+	var harvest_pressure: float
 
 
 var cells: Dictionary[Vector2i, Cell] = {}
@@ -212,6 +213,8 @@ func _step_with_reservoirs(key: Vector2i, cell: Cell, ids: Array[int], ending: i
 		cohort.biomass = maxf(0.0, cohort.biomass - decay)
 		organic_input += decay
 	bucket.deposit(organic_input, 0.14)
+	cell.soil.sync_indices()
+	cell.harvest_pressure *= exp(-days * (0.003 + 0.034 * bucket.hydration() * cell.soil.fertility))
 	last_resources_usec += Time.get_ticks_usec() - started
 
 

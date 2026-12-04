@@ -3,6 +3,7 @@ extends "res://debug/laboratory.gd"
 const PerformanceLab = preload("res://debug/performance_laboratory.gd")
 const GeographyLab = preload("res://debug/geography_laboratory.gd")
 const ClimateLab = preload("res://debug/climate_laboratory.gd")
+const ResourceLab = preload("res://debug/resource_laboratory.gd")
 
 signal graphics_requested
 signal painter_requested
@@ -77,6 +78,8 @@ var time_lab: WorldTimeLaboratory
 var performance_lab: PerformanceLab
 var geography_lab: GeographyLab
 var climate_lab: ClimateLab
+var soil_lab: ResourceLab
+var resources_lab: ResourceLab
 var _width_km: OptionButton
 var _length_km: OptionButton
 
@@ -156,6 +159,8 @@ func _ready() -> void:
 	shortcuts.add_child(climate_button)
 	climate_lab = ClimateLab.new()
 	_tab(tabs, "Clima").add_child(climate_lab)
+	soil_lab = _resource_lab(tabs, shortcuts, "Solo", false)
+	resources_lab = _resource_lab(tabs, shortcuts, "Recursos", true)
 	time_lab = WorldTimeLaboratory.new()
 	_tab(tabs, "Tempo").add_child(time_lab)
 	_body = base
@@ -165,6 +170,19 @@ func _ready() -> void:
 	_sync_graphics()
 	get_viewport().size_changed.connect(_resize_tabs)
 	_resize_tabs()
+
+
+func _resource_lab(tabs: TabContainer, shortcuts: Control, title: String, biological: bool) -> ResourceLab:
+	var page: int = tabs.get_tab_count()
+	var shortcut := Button.new()
+	shortcut.text = title
+	shortcut.pressed.connect(func() -> void: tabs.current_tab = page)
+	shortcuts.add_child(shortcut)
+	var lab := ResourceLab.new()
+	lab.biological = biological
+	lab.stream = stream
+	_tab(tabs, title).add_child(lab)
+	return lab
 
 
 func _resize_tabs() -> void:
@@ -519,6 +537,8 @@ func _apply_vegetation_densities() -> void:
 
 func update_world(settings: Settings, absolute: Vector2, altitude: float, version: int, flying: bool) -> void:
 	climate_lab.player = absolute
+	soil_lab.player = absolute
+	resources_lab.player = absolute
 	if Time.get_ticks_msec() < _next_update:
 		return
 	_player = absolute

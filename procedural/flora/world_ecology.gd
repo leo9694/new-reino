@@ -256,6 +256,7 @@ func _load_cell(key: Vector2i) -> bool:
 	cell.germinated = events.x
 	cell.deaths = events.y
 	cell.seeds_produced = events.z
+	cell.harvest_pressure = clampf(float(record.get("harvest_pressure", 0.0)), 0.0, 1.0)
 	var representative: Array = record.get("representative", [])
 	if (representative.size() == 2 and representative[0] is int and representative[1] is int
 			and population.catalog.by_id.has(representative[0]) and representative[1] >= 0
@@ -292,6 +293,7 @@ func _save_cell(key: Vector2i) -> bool:
 			record["day"] = cell.last_day
 			record["cells"] = [State.cell_row(key, cell)]
 			record["events"] = Vector3(cell.germinated, cell.deaths, cell.seeds_produced)
+			record["harvest_pressure"] = cell.harvest_pressure
 			record["representative"] = [cell.representative_species, cell.representative_birth]
 		if State.save(_cell_path(key), record) != OK:
 			return false
@@ -319,6 +321,9 @@ func consume_resource(key: Vector2i, kind: Resources.Kind, requested: float, spe
 		return 0.0
 	var removed: float = Resources.harvest(cell, population, kind, requested, species)
 	if removed > 0.0:
+		if kind in [Resources.Kind.EDIBLE, Resources.Kind.LEAVES, Resources.Kind.GRASS, Resources.Kind.HERBS,
+				Resources.Kind.ROOTS, Resources.Kind.WOOD]:
+			cell.harvest_pressure = clampf(cell.harvest_pressure + removed * 0.64, 0.0, 1.0)
 		population._update_cover(cell)
 		_dirty[key] = true
 		changed = true
@@ -343,6 +348,19 @@ func region_resources(region: Vector2i, kind: Resources.Kind, species: int = 0) 
 	var area: float = Soil.CELL_METERS * Soil.CELL_METERS
 	return {"cells": known, "possible": REGION_CELLS * REGION_CELLS,
 			"available": stocked if kind == Resources.Kind.SEEDS else stocked * area, "water_liters": water_mm * area}
+
+
+func soil_tints() -> Dictionary[Vector2i, Vector4]:
+	var result: Dictionary[Vector2i, Vector4] = {}
+	for key: Vector2i in _window:
+		var cell: Population.Cell = population.cells.get(key)
+		if cell == null or cell.soil.bucket == null:
+			continue
+		var soil: Soil = cell.soil
+		var chunk := Vector2i((Vector2(key) * 0.5).floor())
+		result[chunk] = result.get(chunk, Vector4.ZERO) + Vector4(soil.bucket.hydration(),
+				clampf(soil.bucket.litter.x + soil.bucket.litter.y, 0.0, 1.0), soil.bucket.profile.texture.y, 1.0)
+	return result
 
 
 func visual_state() -> Dictionary[Vector2i, PackedVector4Array]:

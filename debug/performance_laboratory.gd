@@ -96,6 +96,8 @@ func _process(_delta: float) -> void:
 			Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), ecology.saves, stream.hydrology.saves]
 	_stats.text += "\nWorker botânico · geometria %.2f ms · textura %.2f ms" % [
 			botanical.last_geometry_bake_usec / 1000.0, botanical.last_bake_usec / 1000.0]
+	_stats.text += "\nDentro da flora · solo %d µs · recursos %d µs" % [
+			ecology.population.last_soil_usec, ecology.population.last_resources_usec]
 	_stats.text += "\n%s · %s · clima %d/%d min · água %.1f h simuladas" % [
 			clock.label(), Atmosphere.Seasons.label(Atmosphere.Seasons.progress(clock.minute, climate.year_days)),
 			climate.minute, clock.minute, stream.hydrology.simulated_s / 3600.0]
