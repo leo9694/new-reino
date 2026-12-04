@@ -395,6 +395,12 @@ func _run() -> void:
 			"restaurar volta a renderizar o clima natural")
 	_check_climate_destinations(climate_lab)
 	_check_regional_rain_on_travel(climate_lab)
+	var performance: Demo.Laboratory.PerformanceLab = _demo.laboratory.performance_lab
+	var clock_before: int = _demo.world_time.minute
+	performance._check_water()
+	performance._check_integration()
+	check(performance._checks["balanço de água"].passed and performance._checks["integração da sessão"].passed
+			and _demo.world_time.minute == clock_before, "diagnóstico do laboratório valida a sessão sem alterá-la")
 	print("Teste gráfico: %d falhas." % _failures)
 	quit(1 if _failures > 0 else 0)
 

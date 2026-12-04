@@ -14,33 +14,42 @@ const Hydrology = preload("res://procedural/hydrology/hydrology_manager.gd")
 const SEEDS := [0, 1, -42, 28491, 2147483647]
 const SCENARIOS := ["normal", "seca", "excesso de água", "solo pobre", "competição",
 		"clareira", "margem de rio", "deserto isolado", "deserto com rio"]
-const YEARS := [1, 10, 100]
 var _failures: int
 
 
 func _initialize() -> void:
 	var started: int = Time.get_ticks_msec()
+	var years: Array[int] = [1, 10, 100]
+	var prolonged: bool = OS.get_cmdline_user_args().has("--long-stability")
+	if prolonged:
+		years.append_array([500, 1000])
+	var scenarios: int = SCENARIOS.size()
 	var totals := PackedFloat64Array()
-	totals.resize(SCENARIOS.size() * YEARS.size())
+	totals.resize(scenarios * years.size())
 	var biomass := PackedFloat64Array()
 	biomass.resize(totals.size())
 	var diversity := PackedInt32Array()
 	diversity.resize(totals.size())
+	var events := PackedVector3Array()
+	events.resize(totals.size())
 	for seed_value: int in SEEDS:
 		var book := Catalog.new(seed_value)
 		_catalog(book)
 		for scenario: int in range(SCENARIOS.size()):
 			var ecosystem: Population = _scenario(book, scenario)
 			var water: float = [1.0, 0.15, 2.4, 1.0, 1.0, 1.0, 1.05, 0.66, 0.86][scenario]
-			for horizon: int in range(YEARS.size()):
-				var until: int = YEARS[horizon] * 365
-				var stride: int = [7, 30, 30][horizon]
+			for horizon: int in range(years.size()):
+				if horizon > 2 and scenario not in [0, 8]:
+					break
+				var until: int = years[horizon] * 365
+				var stride: int = 7 if horizon == 0 else 30
 				while ecosystem.day < until:
 					ecosystem.step(mini(stride, until - ecosystem.day), water)
-				var index: int = scenario * YEARS.size() + horizon
+				var index: int = scenario * years.size() + horizon
 				var species: int = _audit(ecosystem, SCENARIOS[scenario])
 				diversity[index] += species
 				for cell: Population.Cell in ecosystem.cells.values():
+					events[index] += Vector3(cell.germinated, cell.deaths, cell.seeds_produced)
 					for cohort: Population.Cohort in cell.residents.values():
 						totals[index] += cohort.count()
 						biomass[index] += cohort.biomass
@@ -49,15 +58,23 @@ func _initialize() -> void:
 		_persistence(book)
 	_lifecycle()
 	_environment()
+	_check_recovery()
 	for scenario: int in range(SCENARIOS.size()):
 		var result: Array[String] = []
-		for horizon: int in range(YEARS.size()):
-			var index: int = scenario * YEARS.size() + horizon
+		for horizon: int in range(years.size()):
+			if horizon > 2 and scenario not in [0, 8]:
+				break
+			var index: int = scenario * years.size() + horizon
 			result.append("%d anos %.1f indivíduos, %.1f espécies, %.2f biomassa" % [
-					YEARS[horizon], totals[index] / SEEDS.size(), float(diversity[index]) / SEEDS.size(), biomass[index] / SEEDS.size()])
+					years[horizon], totals[index] / SEEDS.size(), float(diversity[index]) / SEEDS.size(), biomass[index] / SEEDS.size()])
+			if horizon > 2:
+				var counts: Vector3 = events[index] / SEEDS.size()
+				print("Ecologia longa | %s | %d anos | germinação %.2f mortes %.2f sementes %.2f" % [
+						SCENARIOS[scenario], years[horizon], counts.x, counts.y, counts.z])
 		print("%s | %s" % [SCENARIOS[scenario], " | ".join(result)])
-	_check(totals[2] > 5.0 and diversity[2] > 8 and diversity[5] < diversity[2] and biomass[5] < biomass[2], "diversidade e resposta à seca ao fim de 100 anos")
-	_check(totals[5 * YEARS.size() + 1] > 0.0, "clareiras mantêm fontes de sementes")
+	var drought: int = years.size() + 2
+	_check(totals[2] > 5.0 and diversity[2] > 8 and diversity[drought] < diversity[2] and biomass[drought] < biomass[2], "diversidade e resposta à seca ao fim de 100 anos")
+	_check(totals[5 * years.size() + 1] > 0.0, "clareiras mantêm fontes de sementes")
 	print("Simulador headless | %d cenários, %d ms" % [SCENARIOS.size() * SEEDS.size(), Time.get_ticks_msec() - started])
 	print("Flora: %d seeds, %d falhas." % [SEEDS.size(), _failures])
 	quit(1 if _failures else 0)
@@ -201,6 +218,49 @@ func _environment() -> void:
 	var soil: Soil = Soil.sample(field, Vector2i(-4, 24), patch)
 	_check(is_finite(soil.altitude) and soil.water <= soil.retention and soil.nutrients > 0.0, "amostra da hidrologia real")
 	hydro.close()
+
+
+func _check_recovery() -> void:
+	var book := Catalog.new(28491)
+	var plant: Genome
+	for candidate: Genome in book.species:
+		if candidate.biome == 0 and candidate.functional_type != Genome.Type.AQUATIC and candidate.water > 0.4:
+			plant = candidate
+			break
+	_check(plant != null, "espécie terrestre sensível à seca para o teste de recuperação")
+	if plant == null:
+		return
+	var dry: Population = _recovery_plot(book, plant)
+	var recovering: Population = _recovery_plot(book, plant)
+	dry.step(60, 0.0)
+	recovering.step(60, 0.0)
+	var before: float = recovering.cells[Vector2i.ZERO].soil.water
+	for week: int in range(4):
+		dry.step(7, 0.0)
+		recovering.step(7, 2.5)
+	var sample: Population.Cell = recovering.cells[Vector2i.ZERO]
+	var control: Population.Cell = dry.cells[Vector2i.ZERO]
+	_check(sample.soil.water > before and sample.soil.water > control.soil.water,
+			"retorno de chuva recarrega a disponibilidade de água após seca")
+	_check(sample.germinated > control.germinated and sample.soil.water <= sample.soil.retention,
+			"recuperação hídrica favorece germinação com a reserva de sementes existente")
+
+
+func _recovery_plot(book: Catalog, plant: Genome) -> Population:
+	var plot := Population.new(book)
+	var soil := Soil.new()
+	soil.altitude = plant.altitude_m.x
+	soil.temperature = plant.temperature.x
+	soil.fertility = 0.9
+	soil.nutrients = 0.9
+	soil.retention = 0.9
+	soil.humidity = 0.72
+	soil.water = 0.36
+	plot.add_cell(Vector2i.ZERO, soil, false)
+	var dormant := Population.Cohort.new()
+	dormant.seeds = 2.0
+	plot.cells[Vector2i.ZERO].residents[plant.id] = dormant
+	return plot
 
 
 func _check(value: bool, message: String) -> void:
