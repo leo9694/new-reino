@@ -117,7 +117,8 @@ func _scale(size: int) -> void:
 	var memory: int = OS.get_static_memory_usage()
 	var started: int = Time.get_ticks_usec()
 	for index: int in range(size):
-		var plant: Genome = book._genome(index % 2, (index / 2) % 10, index / 20, index % 5)
+		var plant: Genome = book._genome(index % 2, (index >> 1) % 10, floori(index / 20.0), index % 5)
+		plant.id = book.registry.species_id(index)
 		if book.registry.register(plant):
 			book.species.append(plant)
 	var create: int = Time.get_ticks_usec() - started

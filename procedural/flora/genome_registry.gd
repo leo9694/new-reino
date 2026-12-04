@@ -30,6 +30,14 @@ func _init(seed_value: int, capacity: int = 1000) -> void:
 	maximum_species = maxi(1, capacity)
 
 
+func species_id(serial: int) -> int:
+	# Legacy IDs occupy 56 bits. This namespace accepts a stable catalog serial,
+	# regardless of family, habitat or the ordering of generated definitions.
+	if serial < 0 or serial > 0xffffff:
+		return -1
+	return (1 << 56) | (world_id << 24) | serial
+
+
 func register(plant: Genome) -> bool:
 	if by_id.has(plant.id) or by_id.size() >= maximum_species or plant.biome < 0 or plant.biome >= BIOME_CAPACITY:
 		return false
