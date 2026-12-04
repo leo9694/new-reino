@@ -39,6 +39,7 @@ var _distant_turn: int
 var _wanted: Dictionary[Vector2i, bool] = {}
 var _dirty: Dictionary[Vector2i, bool] = {}
 var _pending_seed: Dictionary[Vector2i, Dictionary] = {}
+var _unreadable: Dictionary[Vector2i, bool] = {}
 var _save_at: int
 var _cursor: int
 var _extent: int
@@ -68,6 +69,7 @@ func move(point: Vector2, available: Callable = Callable()) -> void:
 	projection_active = false
 	_window.clear()
 	_wanted.clear()
+	_unreadable.clear()
 	for width: int in range(extent + 1):
 		for z: int in range(-width, width + 1):
 			for x: int in range(-width, width + 1):
@@ -103,9 +105,13 @@ func update(target_day: int, rain: float, soil_at: Callable, refresh_water: Call
 		_cursor = (_cursor + 1) % _window.size()
 		count += 1
 		if not population.cells.has(key):
+			if _unreadable.has(key):
+				continue
 			if population.cells.size() >= MAX_CACHED and not _evict():
 				continue
 			if not _load_cell(key):
+				if _unreadable.has(key):
+					continue
 				var soil: Soil = soil_at.call(key)
 				if soil == null:
 					continue
@@ -137,7 +143,18 @@ func _step_distant(target_day: int, rain: float) -> void:
 func save_one() -> void:
 	if not _dirty.is_empty() and not storage.is_empty() and Time.get_ticks_msec() >= _save_at:
 		_save_at = Time.get_ticks_msec() + 250
-		_save_cell(_dirty.keys()[0])
+		for key: Vector2i in _dirty.keys():
+			if _unreadable.has(key):
+				continue
+			if not _save_cell(key):
+				# Retry a failed write after other dirty cells have had a turn.
+				_dirty.erase(key)
+				_dirty[key] = true
+			break
+
+
+func unreadable_count() -> int:
+	return _unreadable.size()
 
 
 func backlog(target_day: int) -> Vector2i:
@@ -276,10 +293,16 @@ func _cell_path(key: Vector2i) -> String:
 func _load_cell(key: Vector2i) -> bool:
 	var record: Dictionary = _cell_record(key)
 	if record.is_empty():
+		if not storage.is_empty() and FileAccess.file_exists(_cell_path(key)):
+			_unreadable[key] = true
 		return false
-	if not _pending_seed.has(key) and record.get("pending") is Dictionary and not record.pending.is_empty():
-		_pending_seed[key] = record.pending
 	var restored: Population = State.restore(population.catalog, record)
+	var rows: Variant = record.get("cells")
+	if restored == null and (not rows is Array or not rows.is_empty() or record.get("day") != 0):
+		_unreadable[key] = true
+		return false
+	if not _pending_seed.has(key) and not record.pending.is_empty():
+		_pending_seed[key] = record.pending
 	if restored == null:
 		return false
 	var cell: Population.Cell = restored.cells[key]
@@ -317,8 +340,12 @@ func _cell_record(key: Vector2i) -> Dictionary:
 
 func _save_cell(key: Vector2i) -> bool:
 	if not storage.is_empty():
+		if _unreadable.has(key):
+			return false
 		var cell: Population.Cell = population.cells.get(key)
 		var record: Dictionary = _cell_record(key) if cell == null else {}
+		if cell == null and record.is_empty() and FileAccess.file_exists(_cell_path(key)):
+			return false
 		record.merge({"format": State.FORMAT, "flora": Seed.FLORA_VERSION,
 				"seed": population.catalog.world_seed, "day": 0, "center": key, "cells": []})
 		record["cell_format"] = CELL_FORMAT
@@ -433,12 +460,14 @@ func advance_visual_projection(budget_usec: int) -> bool:
 
 func _project_cell(key: Vector2i, result: Dictionary[Vector2i, PackedVector4Array]) -> void:
 	var cell: Population.Cell = population.cells.get(key)
-	if cell == null or cell.last_day <= 0:
+	if cell == null or (cell.last_day <= 0 and not cell.soil.inundated):
 		return
 	var rows: PackedVector4Array = Preview.cell_state(population.catalog, cell, true)
 	var blend: float = smoothstep(0.0, 60.0, float(cell.last_day))
 	for i: int in range(rows.size()):
 		rows[i] = Vector4.ONE.lerp(rows[i], blend)
+		if cell.soil.inundated:
+			rows[i].x = 0.0
 	result[key] = rows
 
 

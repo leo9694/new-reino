@@ -55,6 +55,8 @@ func _process(_delta: float) -> void:
 	var cell: Population.Cell = ecology.population.cells.get(_cell)
 	if cell == null or cell.soil.bucket == null:
 		_details.text = "Célula %s fora da janela de simulação. Aproxime-se para inspecionar." % _cell
+		if ecology.unreadable_count() > 0:
+			_details.text += "\n%d registro(s) ilegível(is) preservado(s) na janela atual." % ecology.unreadable_count()
 		_history.text = ""
 		return
 	_sample(cell)

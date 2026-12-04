@@ -11,6 +11,7 @@ var _failures: int
 
 
 func _initialize() -> void:
+	_corrupted_save()
 	for seed_value: int in Seeds:
 		var catalog := Population.Catalog.new(seed_value)
 		var plant: Population.Genome
@@ -24,6 +25,21 @@ func _initialize() -> void:
 		_connected_basins(seed_value, catalog, plant)
 	print("Ecologia integrada: %d seeds, %d falhas." % [Seeds.size(), _failures])
 	quit(int(_failures > 0))
+
+
+func _corrupted_save() -> void:
+	var folder: String = "user://stability2_corrupt_%d" % OS.get_process_id()
+	var world := Ecology.new(Seeds[0], folder)
+	var path: String = folder.path_join("0_0.dat")
+	Ecology.State.save(path, {"format": 999, "payload": "registro incompatível"})
+	var damaged: PackedByteArray = FileAccess.get_file_as_bytes(path)
+	world.move(Soil.center(CENTER), func(key: Vector2i) -> bool: return key == CENTER)
+	world.update(1, 1.0, func(_key: Vector2i) -> Soil: return Soil.new())
+	_check(not world.population.cells.has(CENTER) and world.unreadable_count() == 1
+			and FileAccess.get_file_as_bytes(path) == damaged,
+			Seeds[0], "registro ilegível preservado para recuperação")
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(folder)
 
 
 func _seed_transit(seed_value: int, plant: Population.Genome) -> void:

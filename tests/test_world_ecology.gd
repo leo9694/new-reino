@@ -112,6 +112,7 @@ func _check_seasonal_cover() -> bool:
 	var flowers: float = ecology.visual_state()[key][Scatter.Kind.FLOWER].x
 	var plot_flowers: float = Ecology.Preview.cell_state(book, cell)[Scatter.Kind.FLOWER].x
 	soil.inundated = true
+	cell.last_day = 1
 	var submerged: float = ecology.visual_state()[key][Scatter.Kind.TREE].x
 	var weather := ClimateGrid.Weather.new()
 	weather.moisture = 0.55
