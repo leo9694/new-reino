@@ -53,7 +53,9 @@ func rainfall(days: int, precipitation_mm: float, demand: float, bank: float, ai
 
 
 func decompose(days: int) -> void:
-	var climate: float = smoothstep(2.0, 24.0, temperature) * lerpf(0.20, 1.0, hydration())
+	var saturation: float = (liquid.x + liquid.y) / (profile.capacity.x + profile.capacity.y)
+	var oxygen: float = 1.0 - smoothstep(0.78, 1.0, saturation) * 0.62
+	var climate: float = smoothstep(2.0, 24.0, temperature) * lerpf(0.20, 1.0, hydration()) * oxygen
 	var decayed := Vector2(litter.x * (1.0 - exp(-days * climate * 0.012)),
 			litter.y * (1.0 - exp(-days * climate * 0.0011)))
 	litter -= decayed
