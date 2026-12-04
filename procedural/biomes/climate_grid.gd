@@ -1,0 +1,167 @@
+extends RefCounted
+## An hourly double-buffered atmosphere in global coordinates.
+
+const Field = preload("res://procedural/terrain/world_field.gd")
+const Seed = preload("res://core/seeds/world_seed.gd")
+const Clock = preload("res://core/time/world_time.gd")
+const Weather = preload("res://procedural/biomes/weather_state.gd")
+const FORMAT: int = 1
+const DEFAULT_CELL: int = 4000
+const STEP_MINUTES: int = 60
+const BATCH: int = 128
+
+var dimensions: Vector2i
+var cell_m: int
+var extent: Vector2
+var minute: int
+var target: int
+var last_usec: int
+var peak_usec: int
+var balance := Vector4.ZERO
+var year_days: int = 360
+var _base := PackedVector4Array() # Mean °C, habitat humidity, altitude, maritime influence.
+var _wind := PackedVector2Array()
+var _air := PackedVector4Array() # Moisture, rain mm/h, cloud, trailing rain mm/h.
+var _next := PackedVector4Array()
+var _forcing: FastNoiseLite
+var _cursor: int
+var _next_minute: int
+var _input_sum: float
+var _rain_sum: float
+var _transport_sum: float
+var _stored_sum: float
+
+
+@warning_ignore("integer_division")
+func _init(settings: Field.Settings, instant: int = 720, resolution: int = DEFAULT_CELL) -> void:
+	cell_m = resolution if resolution in [2000, 4000, 8000] else DEFAULT_CELL
+	var field := Field.new(settings)
+	extent = field.geography.half_extent
+	dimensions = Vector2i((extent * 2.0 / cell_m).ceil())
+	minute = (instant / STEP_MINUTES) * STEP_MINUTES
+	target = minute
+	_forcing = Field.NoiseFactory.create(settings.world_seed, "atmosphere", 0.64, 2,
+			FastNoiseLite.TYPE_SIMPLEX_SMOOTH, FastNoiseLite.FRACTAL_FBM, Seed.CLIMATE_VERSION)
+	var count: int = dimensions.x * dimensions.y
+	_base.resize(count)
+	_wind.resize(count)
+	_air.resize(count)
+	_next.resize(count)
+	for index: int in range(count):
+		var p: Vector2 = center(index)
+		var altitude: float = field.height(p.x, p.y)
+		var humidity: float = field.climate.humidity(p.x, p.y)
+		var left: float = field.height(p.x - cell_m * 0.45, p.y)
+		var right: float = field.height(p.x + cell_m * 0.45, p.y)
+		var ocean: float = 1.0 - smoothstep(-40.0, 0.0, minf(altitude, minf(left, right)))
+		var maritime: float = maxf(ocean, smoothstep(0.59, 1.08, (p / extent).length()) * 0.58)
+		var virtual_latitude: float = p.y / extent.y
+		var heat: float = 13.0 + field.climate.baseline_heat(p.x, p.y) * 15.0 - altitude * 0.038 - virtual_latitude * 2.8
+		_base[index] = Vector4(heat, humidity, altitude, maritime)
+		var origin: Vector2 = p / cell_m
+		_wind[index] = Vector2(0.69, -0.23).rotated(_forcing.get_noise_2d(origin.x, origin.y) + clampf((right - left) * 0.004, -0.35, 0.35))
+		_air[index] = Vector4(0.30 + humidity * 0.53, 0.0, humidity * 0.65, 0.18 + humidity * 0.24)
+
+
+@warning_ignore("integer_division")
+func center(index: int) -> Vector2:
+	return (Vector2(index % dimensions.x, index / dimensions.x) + Vector2.ONE * 0.5) * cell_m - extent
+
+
+func advance(instant: int, allowance_usec: int) -> void:
+	target = maxi(target, instant)
+	if _cursor == 0 and target < minute + STEP_MINUTES:
+		last_usec = 0
+		return
+	var started: int = Time.get_ticks_usec()
+	if _cursor == 0:
+		# Very long manual jumps use the same equations with a bounded historical resolution.
+		@warning_ignore("integer_division")
+		var gap: int = (target - minute) / STEP_MINUTES
+		_next_minute = minute + (24 if gap > 720 else (6 if gap > 168 else 1)) * STEP_MINUTES
+		_input_sum = 0.0
+		_rain_sum = 0.0
+		_transport_sum = 0.0
+		_stored_sum = 0.0
+	var finish: int = mini(_cursor + BATCH, _air.size())
+	while _cursor < finish and Time.get_ticks_usec() - started < allowance_usec:
+		_integrate(_cursor)
+		_cursor += 1
+	if _cursor == _air.size():
+		var previous: PackedVector4Array = _air
+		_air = _next
+		_next = previous
+		_cursor = 0
+		minute = _next_minute
+		balance = Vector4(_input_sum, _rain_sum, _transport_sum, _stored_sum)
+	last_usec = Time.get_ticks_usec() - started
+	peak_usec = maxi(peak_usec, last_usec)
+
+
+@warning_ignore("integer_division")
+func _integrate(i: int) -> void:
+	var key := Vector2i(i % dimensions.x, i / dimensions.x)
+	var previous: Vector4 = _air[i]
+	var moved: float = _transport(i, key)
+	var dt: float = (_next_minute - minute) / 60.0
+	var source: float = lerpf(0.012 + 0.023 * _base[i].y + previous.w * 0.006, 0.064, _base[i].w)
+	var front: float = _front(Vector2(key), _next_minute)
+	var water: float = maxf(0.0, previous.x + moved + source * dt)
+	var lifted: float = clampf((_base[i].z - _base[maxi(0, i - int(key.x > 0))].z) * 0.003, -0.10, 0.14)
+	var threshold: float = 0.55 + (_base[i].x - 20.0) * 0.009 - front * 0.36 - lifted
+	var condensation: float = maxf(0.0, water - threshold) * (1.0 - exp(-dt * maxf(0.10, 0.20 + front * 0.62)))
+	var removed: float = clampf(condensation, 0.0, water)
+	var rainfall: float = removed * 15.0 / dt
+	var clouds: float = clampf(water * 0.79 + rainfall * 0.59 + front * 0.30, 0.0, 1.0)
+	_next[i] = Vector4(water - removed, rainfall, clouds, lerpf(previous.w, rainfall, 1.0 - exp(-dt / 96.0)))
+	_input_sum += source * dt
+	_rain_sum += removed
+	_transport_sum += moved
+	_stored_sum += water - removed - previous.x
+
+
+func _transport(i: int, cell: Vector2i) -> float:
+	var net: float = 0.0
+	for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var to: Vector2i = cell + d
+		if to.x < 0 or to.y < 0 or to.x >= dimensions.x or to.y >= dimensions.y:
+			continue
+		var n: int = to.y * dimensions.x + to.x
+		var direction := Vector2(d)
+		net += _air[n].x * maxf(0.0, -_wind[n].dot(direction)) - _air[i].x * maxf(0.0, _wind[i].dot(direction))
+	return net * 0.16
+
+
+func _front(key: Vector2, instant: int) -> float:
+	var hours: float = instant / 60.0
+	return _forcing.get_noise_3d(key.x * 0.51 - hours * 0.055, key.y * 0.51 + hours * 0.018, hours * 0.045)
+
+
+func sample(point: Vector2, instant: int, altitude: float = NAN, shade: float = 0.0, bank: float = 0.0) -> Weather:
+	var grid: Vector2 = ((point + extent) / cell_m - Vector2.ONE * 0.5).clamp(Vector2.ZERO, Vector2(dimensions - Vector2i.ONE))
+	var cell := Vector2i(grid.floor())
+	var fraction: Vector2 = grid - Vector2(cell)
+	var a: int = cell.y * dimensions.x + cell.x
+	var b: int = a + int(cell.x + 1 < dimensions.x)
+	var c: int = a + dimensions.x * int(cell.y + 1 < dimensions.y)
+	var d: int = c + int(b != a)
+	var land: Vector4 = _base[a].lerp(_base[b], fraction.x).lerp(_base[c].lerp(_base[d], fraction.x), fraction.y)
+	var air: Vector4 = _air[a].lerp(_air[b], fraction.x).lerp(_air[c].lerp(_air[d], fraction.x), fraction.y)
+	var wind: Vector2 = _wind[a].lerp(_wind[b], fraction.x).lerp(_wind[c].lerp(_wind[d], fraction.x), fraction.y)
+	var front: float = _front(grid, mini(instant, minute + STEP_MINUTES))
+	var hour: float = posmod(instant, Clock.MINUTES_PER_DAY) / 60.0
+	var result := Weather.new()
+	result.moisture = clampf(air.x + bank * 0.13, 0.0, 1.0)
+	result.rain = air.y
+	result.rain_mean = air.w
+	result.cloud = air.z
+	result.coast = land.w
+	result.sunlight = maxf(0.0, cos((hour - 12.0) * TAU / 24.0)) * (1.0 - air.z * 0.63) * (1.0 - shade * 0.55)
+	var wave: float = cos((hour - 15.0) * TAU / 24.0)
+	var elevation: float = altitude - land.z if is_finite(altitude) else 0.0
+	result.temperature = land.x + wave * (6.5 - land.w * 3.2) * (1.0 - air.z * 0.62) - elevation * 0.05 - shade * result.sunlight * 2.4 - front * 3.2
+	result.wind = wind.rotated(front * 1.3) * (4.8 + absf(front) * 12.0)
+	result.pressure = clampf(0.62 - front * 0.45 - land.z * 0.001, 0.0, 1.0)
+	result.evaporation = clampf((0.48 + result.temperature * 0.025 + result.sunlight * 0.60 + result.wind.length() * 0.055)
+			* (1.16 - result.moisture * 0.45), 0.1, 3.5)
+	return result
