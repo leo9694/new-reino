@@ -34,6 +34,8 @@ static func select_candidate(key: Vector2i, cell: Population.Cell, book: Populat
 	for id: int in ids:
 		var cohort: Population.Cohort = cell.residents[id]
 		var species: Genome = book.by_id[id]
+		if cohort.last_germination < 0 or cell.last_day - cohort.last_germination >= species.life_days:
+			continue
 		if not species.functional_type in [Genome.Type.TREE, Genome.Type.SHRUB, Genome.Type.FLOWER,
 				Genome.Type.HERB, Genome.Type.SUCCULENT, Genome.Type.EXOTIC]:
 			continue
@@ -44,7 +46,7 @@ static func select_candidate(key: Vector2i, cell: Population.Cell, book: Populat
 		winner = id
 	if best <= 0.20:
 		return null
-	return _recruit(key, cell, book.by_id[winner], cell.residents[winner], cell.last_day)
+	return _recruit(key, cell, book.by_id[winner], cell.residents[winner], cell.residents[winner].last_germination)
 
 
 static func _recruit(key: Vector2i, cell: Population.Cell, plant: Genome, cohort: Population.Cohort, born: int) -> Recruit:

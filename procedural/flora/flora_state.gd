@@ -31,7 +31,8 @@ static func cell_row(key: Vector2i, cell: Population.Cell) -> Array:
 	ids.sort()
 	for id: int in ids:
 		var cohort: Population.Cohort = cell.residents[id]
-		residents.append([id, PackedFloat64Array([cohort.juveniles, cohort.adults, cohort.old, cohort.seeds, cohort.biomass])])
+		residents.append([id, PackedFloat64Array([cohort.juveniles, cohort.adults, cohort.old, cohort.seeds, cohort.biomass]),
+				cohort.last_germination])
 	return [key, values, cell.soil.inundated, cell.pressure, cell.litter, residents]
 
 
@@ -60,7 +61,9 @@ static func restore(book: Catalog, data: Dictionary) -> Population:
 		cell.pressure = row[3]
 		cell.litter = row[4]
 		for entry in row[5]:
-			if not entry is Array or entry.size() != 2 or not entry[0] is int or not book.by_id.has(entry[0]) 					or not entry[1] is PackedFloat64Array or entry[1].size() != 5 or cell.residents.has(entry[0]):
+			if not entry is Array or entry.size() not in [2, 3] or not entry[0] is int or not book.by_id.has(entry[0]) 					or not entry[1] is PackedFloat64Array or entry[1].size() != 5 or cell.residents.has(entry[0]):
+				return null
+			if entry.size() == 3 and (not entry[2] is int or entry[2] < -1 or entry[2] > plot.day):
 				return null
 			for value: float in entry[1]:
 				if value < 0.0 or not is_finite(value):
@@ -71,6 +74,8 @@ static func restore(book: Catalog, data: Dictionary) -> Population:
 			cohort.old = entry[1][2]
 			cohort.seeds = entry[1][3]
 			cohort.biomass = entry[1][4]
+			if entry.size() == 3:
+				cohort.last_germination = entry[2]
 			cell.residents[entry[0]] = cohort
 	return plot if plot.cells.has(data.center) else null
 

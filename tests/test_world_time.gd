@@ -17,5 +17,14 @@ func _initialize() -> void:
 	good = good and clock.minute == 1440
 	var restored := Clock.new()
 	good = good and restored.restore(clock.snapshot()) and restored.snapshot() == clock.snapshot()
+	var slow := Clock.new()
+	var fast := Clock.new()
+	slow.speed = 60.0
+	fast.speed = 60.0
+	for step: int in range(300):
+		slow.tick(1.0 / 30.0)
+		for part: int in range(4):
+			fast.tick(1.0 / 120.0)
+	good = good and slow.minute == fast.minute and is_equal_approx(slow.hour(), fast.hour())
 	print("Tempo global: %d falhas." % int(not good))
 	quit(int(not good))

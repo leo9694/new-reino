@@ -96,6 +96,9 @@ func _check_new_position(ecology: Ecology, key: Vector2i) -> bool:
 	if Ecology.Recruits.select_candidate(key, cell, book) != null:
 		return false
 	cell.germinated = 1.0
+	if Ecology.Recruits.select_candidate(key, cell, book) != null:
+		return false
+	seedling.last_germination = cell.last_day
 	var first: Ecology.Recruits.Recruit = Ecology.Recruits.select_candidate(key, cell, book)
 	if first == null:
 		return false

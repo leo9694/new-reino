@@ -17,6 +17,7 @@ class Cohort:
 	var old: float
 	var seeds: float
 	var biomass: float
+	var last_germination: int = -1
 
 	func count() -> float:
 		return juveniles + adults + old
@@ -130,6 +131,8 @@ func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, 
 	var germinate: float = 0.0
 	if establish >= 0.15:
 		germinate = cohort.seeds * establish * (1.0 - exp(-0.025 * days))
+	if germinate >= 0.001:
+		cohort.last_germination = end_day
 	cohort.seeds = (cohort.seeds - germinate) * exp(-0.003 * days)
 	var stress: float = (1.0 - smoothstep(0.09, 0.46, stay)) * 0.012
 	var crowding: float = maxf(0.0, cell.pressure - 0.54) * (1.0 - species.competition) * 0.011
