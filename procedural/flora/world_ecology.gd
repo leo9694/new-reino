@@ -17,6 +17,7 @@ const MAX_CACHED: int = 81
 const MAX_SEED_DAYS: int = 24
 const CELL_FORMAT: int = Seed.FLORA_CELL_STATE_VERSION
 const WINDOW_HYSTERESIS_M: float = 2.0
+const REGION_CELLS: int = 8
 
 var population: Population
 var center := Vector2i(2147483647, 2147483647)
@@ -28,6 +29,7 @@ var unloaded: int
 var saves: int
 var storage: String
 var weather_for_cell: Callable
+var integrated_resources: bool
 var _window: Array[Vector2i] = []
 var _distant: Array[Vector2i] = []
 var _distant_cursor: int
@@ -80,6 +82,8 @@ func move(point: Vector2, available: Callable = Callable()) -> void:
 
 func update(target_day: int, rain: float, soil_at: Callable, refresh_water: Callable = Callable(),
 		budget_usec: int = BUDGET_USEC) -> void:
+	population.last_soil_usec = 0
+	population.last_resources_usec = 0
 	if _window.is_empty():
 		return
 	var started: int = Time.get_ticks_usec()
@@ -95,6 +99,8 @@ func update(target_day: int, rain: float, soil_at: Callable, refresh_water: Call
 				var soil: Soil = soil_at.call(key)
 				if soil == null:
 					continue
+				if integrated_resources:
+					soil.activate(Soil.center(key), population.catalog.world_seed)
 				population.add_cell(key, soil)
 				_founder_seed_bank(key)
 			changed = true
@@ -243,6 +249,8 @@ func _load_cell(key: Vector2i) -> bool:
 	if restored == null:
 		return false
 	var cell: Population.Cell = restored.cells[key]
+	if integrated_resources:
+		cell.soil.activate(Soil.center(key), population.catalog.world_seed)
 	cell.last_day = restored.day
 	var events: Vector3 = record.get("events", Vector3.ZERO)
 	cell.germinated = events.x
@@ -263,7 +271,7 @@ func _cell_record(key: Vector2i) -> Dictionary:
 	if storage.is_empty():
 		return {}
 	var record: Dictionary = State.load_snapshot(_cell_path(key))
-	if record.get("cell_format") not in [1, CELL_FORMAT] or record.get("center") != key \
+	if record.get("cell_format") not in [1, 2, CELL_FORMAT] or record.get("center") != key \
 			or record.get("format") != State.FORMAT or record.get("flora") != Seed.FLORA_VERSION \
 			or record.get("seed") != population.catalog.world_seed:
 		return {}
@@ -300,21 +308,41 @@ func flush() -> void:
 			push_warning("Falha ao salvar a célula ecológica %s." % str(key))
 
 
-func query_resource(key: Vector2i, kind: Resources.Kind) -> float:
+func query_resource(key: Vector2i, kind: Resources.Kind, species: int = 0) -> float:
 	var cell: Population.Cell = population.cells.get(key)
-	return Resources.available(cell, population.catalog, kind) if cell != null else 0.0
+	return Resources.stock(cell, population, kind, species) if cell != null else 0.0
 
 
-func consume_resource(key: Vector2i, kind: Resources.Kind, requested: float) -> float:
+func consume_resource(key: Vector2i, kind: Resources.Kind, requested: float, species: int = 0) -> float:
 	var cell: Population.Cell = population.cells.get(key)
 	if cell == null:
 		return 0.0
-	var removed: float = Resources.consume(cell, population.catalog, kind, requested)
+	var removed: float = Resources.harvest(cell, population, kind, requested, species)
 	if removed > 0.0:
 		population._update_cover(cell)
 		_dirty[key] = true
 		changed = true
 	return removed
+
+
+func region_resources(region: Vector2i, kind: Resources.Kind, species: int = 0) -> Dictionary:
+	var start: Vector2i = region * REGION_CELLS
+	var stocked: float = 0.0
+	var water_mm: float = 0.0
+	var known: int = 0
+	for y: int in range(REGION_CELLS):
+		for x: int in range(REGION_CELLS):
+			var key: Vector2i = start + Vector2i(x, y)
+			var cell: Population.Cell = population.cells.get(key)
+			if cell == null or cell.soil.bucket == null:
+				continue
+			known += 1
+			var liquid: Vector2 = cell.soil.bucket.liquid
+			water_mm += liquid.x + liquid.y
+			stocked += Resources.stock(cell, population, kind, species)
+	var area: float = Soil.CELL_METERS * Soil.CELL_METERS
+	return {"cells": known, "possible": REGION_CELLS * REGION_CELLS,
+			"available": stocked if kind == Resources.Kind.SEEDS else stocked * area, "water_liters": water_mm * area}
 
 
 func visual_state() -> Dictionary[Vector2i, PackedVector4Array]:

@@ -2,9 +2,10 @@ extends RefCounted
 ## Water in mm (L/m²), nutrients in g/m² and litter in kg dry matter/m².
 
 const Profile = preload("res://procedural/flora/soil_profile.gd")
+const Seed = preload("res://core/seeds/world_seed.gd")
 const NPK := Vector3(16.0, 2.4, 11.0)
 const NPK_BUFFER := Vector3(12.0, 3.0, 10.0)
-const FORMAT: int = 1
+const FORMAT: int = Seed.SOIL_RESOURCE_VERSION
 
 var profile: Profile
 var liquid: Vector2

@@ -31,9 +31,15 @@ static func cell_row(key: Vector2i, cell: Population.Cell) -> Array:
 	ids.sort()
 	for id: int in ids:
 		var cohort: Population.Cohort = cell.residents[id]
-		residents.append([id, PackedFloat64Array([cohort.juveniles, cohort.adults, cohort.old, cohort.seeds, cohort.biomass]),
-				cohort.last_germination])
-	return [key, values, cell.soil.inundated, cell.pressure, cell.litter, residents]
+		var entry: Array = [id, PackedFloat64Array([cohort.juveniles, cohort.adults, cohort.old, cohort.seeds, cohort.biomass]),
+				cohort.last_germination]
+		if not cohort.tissues.is_empty():
+			entry.append(cohort.tissues)
+		residents.append(entry)
+	var result: Array = [key, values, cell.soil.inundated, cell.pressure, cell.litter, residents]
+	if cell.soil.bucket != null:
+		result.append(cell.soil.bucket.snapshot())
+	return result
 
 
 static func restore(book: Catalog, data: Dictionary) -> Population:
@@ -46,7 +52,7 @@ static func restore(book: Catalog, data: Dictionary) -> Population:
 	plot.day = data.day
 	plot.abundance = clampf(float(data.get("abundance", 0.0)), 0.0, 1.0)
 	for row in rows:
-		if not row is Array or row.size() != 6 or not row[0] is Vector2i or plot.cells.has(row[0]) 				or not row[1] is PackedFloat64Array or row[1].size() != SOIL_PROPERTIES.size() 				or not row[2] is bool or not row[5] is Array or row[5].size() > book.species.size():
+		if not row is Array or row.size() not in [6, 7] or not row[0] is Vector2i or plot.cells.has(row[0]) 				or not row[1] is PackedFloat64Array or row[1].size() != SOIL_PROPERTIES.size() 				or not row[2] is bool or not row[5] is Array or row[5].size() > book.species.size():
 			return null
 		var soil := Soil.new()
 		for i: int in range(SOIL_PROPERTIES.size()):
@@ -54,6 +60,11 @@ static func restore(book: Catalog, data: Dictionary) -> Population:
 				return null
 			soil.set(SOIL_PROPERTIES[i], row[1][i])
 		soil.inundated = row[2]
+		if row.size() == 7:
+			soil.activate(Soil.center(row[0]), book.world_seed)
+			if not row[6] is Dictionary or not soil.bucket.restore(row[6]):
+				return null
+			soil.sync_indices()
 		plot.add_cell(row[0], soil, false)
 		var cell: Population.Cell = plot.cells[row[0]]
 		if not row[3] is float or not row[4] is float or not is_finite(row[3]) or not is_finite(row[4]) or minf(row[3], row[4]) < 0.0:
@@ -61,9 +72,9 @@ static func restore(book: Catalog, data: Dictionary) -> Population:
 		cell.pressure = row[3]
 		cell.litter = row[4]
 		for entry in row[5]:
-			if not entry is Array or entry.size() not in [2, 3] or not entry[0] is int or not book.by_id.has(entry[0]) 					or not entry[1] is PackedFloat64Array or entry[1].size() != 5 or cell.residents.has(entry[0]):
+			if not entry is Array or entry.size() not in [2, 3, 4] or not entry[0] is int or not book.by_id.has(entry[0]) 					or not entry[1] is PackedFloat64Array or entry[1].size() != 5 or cell.residents.has(entry[0]):
 				return null
-			if entry.size() == 3 and (not entry[2] is int or entry[2] < -1 or entry[2] > plot.day):
+			if entry.size() >= 3 and (not entry[2] is int or entry[2] < -1 or entry[2] > plot.day):
 				return null
 			for value: float in entry[1]:
 				if value < 0.0 or not is_finite(value):
@@ -74,8 +85,18 @@ static func restore(book: Catalog, data: Dictionary) -> Population:
 			cohort.old = entry[1][2]
 			cohort.seeds = entry[1][3]
 			cohort.biomass = entry[1][4]
-			if entry.size() == 3:
+			if entry.size() >= 3:
 				cohort.last_germination = entry[2]
+			if entry.size() == 4:
+				var tissues: Variant = entry[3]
+				if not tissues is PackedFloat32Array or tissues.size() != Population.ResourceProfile.LABELS.size():
+					return null
+				for tissue: float in tissues:
+					if not is_finite(tissue) or tissue < 0.0:
+						return null
+				if Population.ResourceProfile.sum(tissues) > cohort.biomass + 0.00001:
+					return null
+				cohort.tissues = tissues
 			cell.residents[entry[0]] = cohort
 	return plot if plot.cells.has(data.center) else null
 

@@ -503,6 +503,7 @@ func _open_clock(next: Settings) -> bool:
 		folder = world_store.path_for(next.world_id).path_join("flora")
 		world_store.select_world(next.world_id)
 	ecology = Ecology.new(next.world_seed, folder)
+	ecology.integrated_resources = true
 	climate_grid = Atmosphere.new(next, world_time.minute)
 	if _runtime.get("climate") is Dictionary:
 		climate_grid.restore(_runtime.climate)
