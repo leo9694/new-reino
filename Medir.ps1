@@ -15,12 +15,17 @@ param(
     [switch]$Biomas,
     [switch]$Hidrologia,
     [switch]$Fundacao,
-    [switch]$Clima
+    [switch]$Clima,
+    [string]$Relatorio
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'tools/Godot.ps1')
+. (Join-Path $PSScriptRoot 'tools/Relatorio.ps1')
 Assert-Godot
+if (-not $Relatorio) { $Relatorio = Join-Path $ProjectPath '.godot/stability/reports' }
+$options = @{ profile = $Perfil; resolution = '1280x720' }
+foreach ($key in $PSBoundParameters.Keys) { $options[$key] = [string]$PSBoundParameters[$key] }
 $log = Join-Path $env:TEMP "ProceduralWorld-benchmark-$PID.log"
 $script = if ($Referencia) { 'res://benchmarks/measure.gd' } else { 'res://benchmarks/measure_world.gd' }
 $arguments = @('--path', '.', '--audio-driver', 'Dummy', '--resolution', '1280x720', '--log-file', ('"{0}"' -f $log),
@@ -44,6 +49,9 @@ if ($Fundacao -and -not $Referencia) { $arguments += '--foundation' }
 if ($Clima -and -not $Referencia) { $arguments += '--climate' }
 $process = Start-Process -FilePath $GodotGui -WorkingDirectory $ProjectPath -ArgumentList $arguments -PassThru
 $peakWorkingSet = 0L
+$watch = [Diagnostics.Stopwatch]::StartNew()
+$passed = $false
+$output = @()
 try {
     $timeout = if ($Referencia) { 110 } elseif ($Fundacao -or $Clima) { 420 } else { 225 }
     $deadline = [DateTime]::UtcNow.AddSeconds($timeout)
@@ -58,15 +66,30 @@ try {
     if (-not $process.HasExited) {
         Stop-Process -InputObject $process
         [void]$process.WaitForExit(5000)
-        if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Encoding UTF8 }
+        if (Test-Path -LiteralPath $log) {
+            $output = @(Get-Content -LiteralPath $log -Encoding UTF8)
+            $output | ForEach-Object { Write-Host $_ }
+        }
         throw "Benchmark excedeu $timeout segundos."
     }
     $process.WaitForExit()
-    $output = Get-Content -LiteralPath $log -Encoding UTF8
+    $output = @(Get-Content -LiteralPath $log -Encoding UTF8)
     $output | ForEach-Object { Write-Host $_ }
     Write-Host ('Pico de RAM residente do processo (MiB): {0:F1}' -f ($peakWorkingSet / 1MB))
-    if ($process.ExitCode -ne 0 -or $output -match '(^|\s)(ERROR|SCRIPT ERROR):') { exit 1 }
+    $passed = $process.ExitCode -eq 0 -and -not ($output -match '(^|\s)(ERROR|SCRIPT ERROR):')
 } finally {
+    $scenarios = foreach ($line in $output) {
+        if ($line -notmatch '^(\S+) fps=') { continue }
+        $scenario = [ordered]@{ name = $Matches[1] }
+        foreach ($match in [regex]::Matches($line, '([\w]+)=(-?\d+(?:\.\d+)?)(?=\s|$)')) {
+            $scenario[$match.Groups[1].Value] = [double]::Parse($match.Groups[2].Value, [Globalization.CultureInfo]::InvariantCulture)
+        }
+        $scenario
+    }
+    $report = @{ name = $script; exitCode = $process.ExitCode; seconds = $watch.Elapsed.TotalSeconds
+        peakWorkingSetMiB = [math]::Round($peakWorkingSet / 1MB, 1); scenarios = @($scenarios); output = $output }
+    Write-StabilityReport -Directory $Relatorio -Kind 'benchmark' -Options $options -Results @($report) -Passed $passed
     if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue }
+    $process.Dispose()
 }
-exit 0
+exit [int](-not $passed)

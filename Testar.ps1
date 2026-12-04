@@ -2,6 +2,9 @@ param(
     [switch]$Grafico,
     [switch]$Rapido,
     [switch]$Hidrologia,
+    [switch]$Persistencia,
+    [switch]$Prolongado,
+    [string]$Relatorio,
     [long]$Seed,
     [ValidatePattern('^-?\d+,-?\d+$')]
     [string]$Chunk
@@ -9,7 +12,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'tools/Godot.ps1')
+. (Join-Path $PSScriptRoot 'tools/Relatorio.ps1')
 Assert-Godot
+if (-not $Relatorio) { $Relatorio = Join-Path $ProjectPath '.godot/stability/reports' }
+$results = [Collections.Generic.List[object]]::new()
+$options = @{}
+foreach ($key in $PSBoundParameters.Keys) { $options[$key] = [string]$PSBoundParameters[$key] }
 
 function Invoke-GodotTest {
     param([string]$Name, [switch]$Interactive, [string[]]$UserArguments)
@@ -23,6 +31,10 @@ function Invoke-GodotTest {
     } else {
         $arguments += @('--headless', '--fixed-fps', '60', '--max-fps', '0', '--quit-after', '10000')
         if ($Rapido) { $UserArguments += '--quick-tests' }
+        if ($Prolongado) {
+            $UserArguments += '--long-stability'
+            $timeout = 240000
+        }
         if ($UserArguments) { $arguments += @('--') + $UserArguments }
     }
     $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -44,12 +56,15 @@ function Invoke-GodotTest {
         $output = if (Test-Path -LiteralPath $log) { @(Get-Content -LiteralPath $log -Encoding UTF8) } else { @() }
         $output | ForEach-Object { Write-Host $_ }
         Write-Host ('{0} | {1:F2} s' -f $Name, $watch.Elapsed.TotalSeconds)
+        $passed = $finished -and $process.ExitCode -eq 0 -and
+            -not ($output -match '(^|\s)(?:SCRIPT )?ERROR:') -and
+            ($output -match '^[^:]+: (?:\d+ seeds, )?0 falhas\.$')
+        $results.Add(@{ name = $Name; seconds = $watch.Elapsed.TotalSeconds; exitCode = $process.ExitCode
+            passed = [bool]$passed; output = $output; arguments = $UserArguments })
         if (-not $finished) {
             throw "Tempo limite atingido em $Name."
         }
-        if ($process.ExitCode -ne 0 -or
-            ($output -match '(^|\s)(?:SCRIPT )?ERROR:') -or
-            -not ($output -match '^[^:]+: (?:\d+ seeds, )?0 falhas\.$')) {
+        if (-not $passed) {
             throw "Falha em $Name (Godot: $($process.ExitCode))."
         }
     } finally {
@@ -58,22 +73,34 @@ function Invoke-GodotTest {
     }
 }
 
+function Invoke-Validation {
 if ($Hidrologia) {
     $filter = @()
-    if ($PSBoundParameters.ContainsKey('Seed')) { $filter += "--seed=$Seed" }
-    if ($PSBoundParameters.ContainsKey('Chunk')) { $filter += "--chunk=$Chunk" }
+    if ($options.ContainsKey('Seed')) { $filter += "--seed=$Seed" }
+    if ($options.ContainsKey('Chunk')) { $filter += "--chunk=$Chunk" }
     Invoke-GodotTest -Name 'test_hydrology_audit.gd' -UserArguments $filter
     if ($Grafico) { Invoke-GodotTest -Name 'graphics_smoke.gd' -Interactive }
-    exit 0
+    return
 }
-if ($PSBoundParameters.ContainsKey('Seed') -or $PSBoundParameters.ContainsKey('Chunk')) {
+if ($options.ContainsKey('Seed') -or $options.ContainsKey('Chunk')) {
     throw 'Use -Hidrologia para escolher seed e chunk.'
 }
 
 $suite = [Diagnostics.Stopwatch]::StartNew()
 $tests = @(Get-ChildItem -LiteralPath (Join-Path $ProjectPath 'tests') -Filter 'test_*.gd' -File | Sort-Object Name)
+if ($Persistencia) { $tests = @($tests | Where-Object Name -In @('test_finite_streaming.gd', 'test_world_ecology.gd', 'test_world_geography.gd', 'test_world_time.gd')) }
+if ($Prolongado) { $tests = @($tests | Where-Object Name -In @('test_flora.gd', 'test_world_ecology.gd', 'test_climate_grid.gd')) }
 if ($tests.Count -eq 0) { throw 'Nenhum teste encontrado.' }
 foreach ($test in $tests) { Invoke-GodotTest -Name $test.Name }
 if ($Grafico) { Invoke-GodotTest -Name 'graphics_smoke.gd' -Interactive }
 Write-Host ('Suite concluida em {0:F2} s.' -f $suite.Elapsed.TotalSeconds)
+}
+
+$suitePassed = $false
+try {
+    Invoke-Validation
+    $suitePassed = $true
+} finally {
+    Write-StabilityReport -Directory $Relatorio -Kind 'testes' -Options $options -Results $results.ToArray() -Passed $suitePassed
+}
 exit 0
