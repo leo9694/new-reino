@@ -22,6 +22,7 @@ func _initialize() -> void:
 		_seed_transit(seed_value, plant)
 		_harvest_tiny_pool(seed_value, catalog, plant)
 		_depth_limit(seed_value, plant)
+		_consumption(seed_value, catalog, plant)
 		_connected_basins(seed_value, catalog, plant)
 	print("Ecologia integrada: %d seeds, %d falhas." % [Seeds.size(), _failures])
 	quit(int(_failures > 0))
@@ -88,6 +89,37 @@ func _depth_limit(seed_value: int, plant: Population.Genome) -> void:
 	var deep: float = bucket.uptake(10.0, 0.75)
 	_check(shallow == 0.0 and deep > 0.0 and bucket.deep_minerals.distance_to(
 			reserve - Soil.Bucket.NPK * deep) < 0.00001, seed_value, "profundidade limita acesso a NPK")
+
+
+func _consumption(seed_value: int, catalog: Population.Catalog, plant: Population.Genome) -> void:
+	var start := Population.new(catalog)
+	start.add_cell(CENTER, _soil(seed_value, CENTER, plant, 0.83), false)
+	var founder := Population.Cohort.new()
+	founder.adults = 3.0
+	founder.biomass = 0.70
+	founder.seeds = 1.0
+	start.cells[CENTER].residents[plant.id] = founder
+	var snapshot: Dictionary = Ecology.State.snapshot(start, CENTER)
+	var totals: Array[float] = []
+	for fraction: float in [0.04, 1.0]:
+		var world := Ecology.new(seed_value)
+		world.population = Ecology.State.restore(catalog, snapshot)
+		var before: Vector3 = _nutrients(world.population)
+		var collected: float = 0.0
+		for week: int in range(16):
+			world.population.step(7, 3.5)
+			var stock: float = world.query_resource(CENTER, Ecology.Resources.Kind.GRASS, plant.id)
+			collected += world.consume_resource(CENTER, Ecology.Resources.Kind.GRASS, stock * fraction, plant.id)
+		var remaining: float = world.query_resource(CENTER, Ecology.Resources.Kind.GRASS, plant.id)
+		var total: Vector3 = _nutrients(world.population) + Soil.Bucket.NPK * collected
+		_check(collected > 0.0 and before.distance_to(total) < NPK_TOLERANCE, seed_value, "coleta exporta NPK uma vez")
+		for week: int in range(4):
+			world.population.step(7, 3.5)
+		var regenerated: float = world.query_resource(CENTER, Ecology.Resources.Kind.GRASS, plant.id)
+		print("Consumo seed %d · retirada %.0f%% · coletado %.3f · restante %.3f · após quatro semanas %.3f kg/m²" % [
+			seed_value, fraction * 100.0, collected, remaining, regenerated])
+		totals.append(remaining)
+	_check(totals[0] > totals[1], seed_value, "coleta moderada preserva estoque em uso repetido")
 
 
 func _connected_basins(seed_value: int, catalog: Population.Catalog, plant: Population.Genome) -> void:
