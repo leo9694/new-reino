@@ -487,6 +487,7 @@ func _open_clock(next: Settings) -> bool:
 	_weather_minute = -1
 	_weather_point = Vector2.INF
 	stream.hydrology.regional_weather = climate_grid.sample
+	ecology.weather_for_cell = _plant_weather
 	laboratory.performance_lab.clock = world_time
 	laboratory.performance_lab.ecology = ecology
 	laboratory.time_lab.configure(world_time, ecology, _living_flora.visible_recruits)
@@ -521,7 +522,15 @@ func _ecology_step(_minute: int, _delta: float, budget: int) -> void:
 		return
 	ecology.move(global_flat(), stream.ecological_cell_available)
 	var rain: float = stream.hydrology.precipitation / maxf(0.35, stream.hydrology.evaporation)
-	ecology.update(world_time.day(), rain, stream.sample_ecology, stream.refresh_flora_water, budget)
+	@warning_ignore("integer_division")
+	var climate_day: int = (climate_grid.minute + 59) / TimeEngine.MINUTES_PER_DAY
+	ecology.update(mini(world_time.day(), climate_day), rain, stream.sample_ecology, stream.refresh_flora_water, budget)
+
+
+func _plant_weather(point: Vector2, soil: FloraSoil, day: int, days: int) -> Atmosphere.Weather:
+	@warning_ignore("integer_division")
+	var midpoint: int = maxi(0, day - 1 - days / 2)
+	return climate_grid.sample(point, midpoint * TimeEngine.MINUTES_PER_DAY + 900, soil.altitude, soil.shade, soil.bank_influence)
 
 
 func _project_ecology(_minute: int, delta: float, _budget: int) -> void:

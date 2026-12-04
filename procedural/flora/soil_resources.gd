@@ -3,6 +3,7 @@ extends RefCounted
 const Field = preload("res://procedural/terrain/world_field.gd")
 const Riverbed = preload("res://procedural/hydrology/riverbed_carving.gd")
 const CELL_METERS: float = 32.0
+const Weather = preload("res://procedural/biomes/weather_state.gd")
 
 var altitude: float
 var slope: float
@@ -20,6 +21,7 @@ var organic: float = 0.24
 var cover: float
 var shade: float
 var space: float = 1.0
+var current_weather: Weather
 
 
 static func center(key: Vector2i) -> Vector2:

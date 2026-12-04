@@ -5,6 +5,7 @@ const Population = preload("res://procedural/flora/flora_population.gd")
 const Soil = preload("res://procedural/flora/soil_resources.gd")
 const Genome = preload("res://procedural/flora/plant_genome.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
+const Phenology = preload("res://procedural/flora/plant_phenology.gd")
 
 class Recruit:
 	var species: Genome
@@ -15,6 +16,7 @@ class Recruit:
 	var age_fraction: float
 	var health: float
 	var stress: float
+	var season := Vector4.ONE
 
 
 static func select_candidate(key: Vector2i, cell: Population.Cell, book: Population.Catalog) -> Recruit:
@@ -62,4 +64,5 @@ static func _recruit(key: Vector2i, cell: Population.Cell, plant: Genome, cohort
 	result.age_fraction = clampf(float(cell.last_day - born) / plant.life_days, 0.0, 1.0)
 	result.health = clampf(cohort.biomass / maxf(plant.biomass * cohort.count(), 0.02), 0.10, 1.0)
 	result.stress = clampf(1.0 - cell.soil.water / maxf(plant.water, 0.04), 0.0, 1.0)
+	result.season = Phenology.response(plant, cell.soil.current_weather, cell.soil.water, rng.randf_range(-0.08, 0.08))
 	return result

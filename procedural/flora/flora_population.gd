@@ -6,6 +6,7 @@ const Genome = preload("res://procedural/flora/plant_genome.gd")
 const Soil = preload("res://procedural/flora/soil_resources.gd")
 const Habitat = preload("res://procedural/flora/habitat_suitability.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
+const Phenology = preload("res://procedural/flora/plant_phenology.gd")
 const DIRECTIONS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 const MIN_POPULATION: float = 0.006
 const COVER_POTENTIAL := [1.75, 2.0, 4.0, 2.5, 3.0, 1.5, 2.0, 1.5, 1.75, 1.5]
@@ -126,15 +127,20 @@ func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, 
 		end_day: int, arrivals: Dictionary[Vector2i, Dictionary]) -> void:
 	var stay: float = Habitat.score(species, cell.soil)
 	var establish: float = Habitat.score(species, cell.soil, true)
-	var mature: float = cohort.juveniles * (1.0 - exp(-species.growth * days / species.maturity_days))
+	var cycle: Vector4 = Phenology.response(species, cell.soil.current_weather, cell.soil.water)
+	var mature: float = cohort.juveniles * (1.0 - exp(-species.growth * days * cycle.x / species.maturity_days))
 	var senesce: float = cohort.adults * (1.0 - exp(-float(days) / (species.life_days * 0.68)))
 	var germinate: float = 0.0
 	if establish >= 0.15:
-		germinate = cohort.seeds * establish * (1.0 - exp(-0.025 * days))
+		germinate = cohort.seeds * establish * (1.0 - exp(-0.025 * days * cycle.x))
 	if germinate >= 0.001:
 		cohort.last_germination = end_day
 	cohort.seeds = (cohort.seeds - germinate) * exp(-0.003 * days)
 	var stress: float = (1.0 - smoothstep(0.09, 0.46, stay)) * 0.012
+	if cell.soil.current_weather != null:
+		var temperature: float = cell.soil.current_weather.temperature
+		var extreme: float = maxf(smoothstep(35.0, 49.0, temperature), 1.0 - smoothstep(-6.0, 1.0, temperature))
+		stress += extreme * (1.0 - species.drought_resistance * 0.7) * 0.024
 	var crowding: float = maxf(0.0, cell.pressure - 0.54) * (1.0 - species.competition) * 0.011
 	var survival: float = exp(-(stress + crowding) * days)
 	var before: float = cohort.count()
@@ -146,6 +152,7 @@ func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, 
 	cell.deaths += deaths
 	cell.litter += deaths * species.biomass * 0.0028
 	var target: float = (cohort.adults + 0.76 * cohort.old + 0.34 * cohort.juveniles) * species.biomass * stay
+	target *= lerpf(0.76, 1.0, cycle.x)
 	cohort.biomass = lerpf(cohort.biomass, target, 1.0 - exp(-float(days) / maxf(20.0, species.maturity_days * 0.23)))
 	if cohort.count() + cohort.seeds < MIN_POPULATION:
 		cell.residents.erase(species.id)
@@ -158,10 +165,16 @@ func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, 
 		var support: float = clampf(cell.soil.fertility * 0.50 + cell.soil.water * 0.68 + cell.soil.space * 0.19, 0.0, 1.0)
 		potential = lerpf(1.0, COVER_POTENTIAL[species.functional_type], minf(abundance, 1.0) * support)
 	var production: float = cohort.adults * species.reproduction * variation * establish * days * potential / 150.0
+	if cell.soil.current_weather != null:
+		production *= lerpf(0.08, 2.1, cycle.z) * cycle.x
 	cell.seeds_produced += production
 	var share: float = [0.39, 0.71, 0.075, 0.14, 0.12][species.dispersal]
 	_deposit(arrivals, key, species.id, production * (1.0 - share))
 	var direction: int = floori(_roll(species.id, key, end_day, "flora_direction") * DIRECTIONS.size())
+	if species.dispersal == Genome.Dispersal.WIND and cell.soil.current_weather != null:
+		var wind: Vector2 = cell.soil.current_weather.wind
+		if _roll(species.id, key, end_day, "flora_wind") < clampf(wind.length() * 0.08, 0.0, 0.88):
+			direction = (0 if wind.x >= 0.0 else 2) if absf(wind.x) >= absf(wind.y) else (1 if wind.y >= 0.0 else 3)
 	_deposit(arrivals, key + DIRECTIONS[direction], species.id, production * share)
 
 

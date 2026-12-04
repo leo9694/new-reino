@@ -44,3 +44,4 @@ var flower: int
 var fruit: int
 var pigment: Color
 var material: int
+var phenology := Vector4(0.30, 0.25, 0.5, 0.64)

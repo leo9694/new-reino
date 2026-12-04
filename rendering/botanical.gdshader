@@ -6,6 +6,7 @@ uniform bool textured = false;
 uniform bool silhouette = false;
 uniform float bark_roughness : hint_range(0.0, 1.0) = 0.82;
 uniform vec4 tissue_tint[11];
+uniform float seasonal_foliage = 1.0;
 
 varying flat float tissue;
 varying vec3 object_point;
@@ -19,6 +20,12 @@ void vertex() {
 
 void fragment() {
 	int layer = int(round(tissue));
+	if (layer == 0 && seasonal_foliage < 0.99) {
+		float patch = sin(object_point.x * 14.0 + object_point.y * 11.0) * cos(object_point.z * 16.0 - object_point.y * 9.0);
+		if (patch > seasonal_foliage) {
+			discard;
+		}
+	}
 	vec3 paint = COLOR.rgb;
 	if (textured) {
 		vec3 axis = abs(normalize(object_normal));

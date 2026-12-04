@@ -15,6 +15,8 @@ var blooming: bool
 var fruiting: bool
 var dead: bool
 var decomposition: float
+var seasonal_foliage: float = 1.0
+var fruit_ripeness: float = 0.5
 
 
 static func adult_in(plant: Genome, soil: Soil) -> RefCounted:
@@ -80,8 +82,10 @@ func pigments(plant: Genome) -> PackedColorArray:
 				base.s * (0.85 if woody else 0.73), base.v * (0.83 + dna.foliage * 0.29))
 		var color: Color = young.lerp(base, maturity).lerp(season, old * (0.44 if woody else 0.78))
 		color = color.lerp(season.darkened(0.23), strain * (0.28 if woody else 0.54))
+		if organ == Organ.LEAF:
+			color = color.lerp(season, (1.0 - seasonal_foliage) * 0.92)
 		if organ == Organ.FRUIT and fruiting:
-			color = color.lerp(dna.palette[Organ.PETAL], smoothstep(0.18, 0.52, age_fraction) * 0.45)
+			color = color.lerp(dna.palette[Organ.PETAL], smoothstep(0.18, 0.52, age_fraction) * lerpf(0.24, 0.66, fruit_ripeness))
 		if dead:
 			var litter: Color = dna.palette[Organ.ROOT].lerp(Color("#57485a"), dna.grain * 0.75)
 			color = color.lerp(litter, 0.65 + 0.27 * decomposition)

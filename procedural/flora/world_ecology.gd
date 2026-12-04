@@ -27,6 +27,7 @@ var changed: bool
 var unloaded: int
 var saves: int
 var storage: String
+var weather_for_cell: Callable
 var _window: Array[Vector2i] = []
 var _distant: Array[Vector2i] = []
 var _distant_cursor: int
@@ -152,6 +153,10 @@ func _step_cell(key: Vector2i, target_day: int, rain: float, stride: int, refres
 	var days: int = mini(age, stride - posmod(cell.last_day, stride))
 	if refresh_water.is_valid() and age <= 7:
 		refresh_water.call(key, cell.soil)
+	if weather_for_cell.is_valid():
+		var weather: Soil.Weather = weather_for_cell.call(Soil.center(key), cell.soil, cell.last_day + days, days)
+		cell.soil.current_weather = weather
+		rain = lerpf(weather.rain_factor(), weather.rain_mean * 3.0, 0.65) / maxf(0.35, weather.evaporation)
 	_receive_seeds(key, cell.last_day)
 	var arrivals: Dictionary[Vector2i, Dictionary] = {}
 	population.step_cell(key, cell.last_day, days, rain, arrivals)
