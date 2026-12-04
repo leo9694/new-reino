@@ -18,6 +18,7 @@ var lake_revision: int
 var saved_revision: int
 var updated_s: float
 var climate_runoff: float = 0.88
+var climate_groundwater: float = 0.88
 var heights := PackedFloat32Array()
 var aridity := PackedFloat32Array()
 var lake_levels := PackedFloat32Array()

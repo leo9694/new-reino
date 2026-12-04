@@ -11,6 +11,7 @@ const CHUNK_SIZE: int = Settings.CHUNK_SIZE
 const Field = preload("res://procedural/terrain/world_field.gd")
 const State = preload("res://procedural/flora/flora_state.gd")
 const AtmosphericWeather = preload("res://procedural/biomes/weather_state.gd")
+const Seed = preload("res://core/seeds/world_seed.gd")
 
 const SIM_STEP_SECONDS: float = 900.0
 const RUNOFF_RESPONSE_SECONDS: float = 420.0
@@ -197,17 +198,20 @@ func _simulate_region(region: Region, seconds: float) -> void:
 		diverted.resize(region.lakes.size())
 		var regional_runoff: float = runoff
 		var regional_evaporation: float = evaporation
+		var regional_groundwater: float = groundwater
 		if regional_weather.is_valid():
 			var point: Vector2 = (Vector2(region.key) + Vector2.ONE * 0.5) * Watershed.REGION_METERS
 			var atmospheric: AtmosphericWeather = regional_weather.call(point, _logical_minute)
-			var evaporation_factor: float = atmospheric.evaporation
-			region.climate_runoff = lerpf(region.climate_runoff, precipitation * atmospheric.rain_factor(), 1.0 - exp(-seconds / 9000.0))
+			var supply: float = precipitation * atmospheric.rain_factor()
+			region.climate_runoff = lerpf(region.climate_runoff, supply, 1.0 - exp(-seconds / 9000.0))
+			region.climate_groundwater = lerpf(region.climate_groundwater, supply, 1.0 - exp(-seconds / 18000.0))
 			regional_runoff = region.climate_runoff
-			regional_evaporation *= evaporation_factor
+			regional_groundwater = region.climate_groundwater
+			regional_evaporation *= atmospheric.evaporation
 		for id: int in region.lake_order:
 			var lake: Depressions.Lake = region.lakes[id]
 			var spring: float = region.baseflow[lake.spill]
-			var nominal: float = (region.discharge[lake.spill] - spring) * regional_runoff + spring * groundwater
+			var nominal: float = (region.discharge[lake.spill] - spring) * regional_runoff + spring * regional_groundwater
 			var inflow: float = maxf(0.0, nominal - diverted[id]) + transferred[id]
 			var evap: float = lake.area_m2 * lerpf(0.00000010, 0.0000018, lake.aridity) * regional_evaporation
 			var seep: float = lake.area_m2 * lerpf(0.00000012, 0.0000022, lake.aridity)
@@ -245,8 +249,8 @@ func _save_region(region: Region) -> void:
 	var volumes := PackedFloat64Array()
 	for lake: Depressions.Lake in region.lakes:
 		volumes.append(lake.volume_m3)
-	var status: Error = State.save(_region_path(region.key), {"format": 1, "side": region.side, "volumes": volumes,
-			"climate_runoff": region.climate_runoff,
+	var status: Error = State.save(_region_path(region.key), {"format": Seed.HYDROLOGY_RUNTIME_VERSION, "side": region.side, "volumes": volumes,
+			"climate_runoff": region.climate_runoff, "climate_groundwater": region.climate_groundwater,
 			"seconds": region.updated_s})
 	if status == OK:
 		region.saved_revision = region.lake_revision
@@ -260,7 +264,8 @@ func _restore_region(region: Region) -> void:
 		return
 	var data: Dictionary = State.load_snapshot(_region_path(region.key))
 	var volumes = data.get("volumes")
-	if data.get("format") != 1 or data.get("side") != region.side or not volumes is PackedFloat64Array or volumes.size() != region.lakes.size():
+	if data.get("format") not in [1, Seed.HYDROLOGY_RUNTIME_VERSION] or data.get("side") != region.side \
+			or not volumes is PackedFloat64Array or volumes.size() != region.lakes.size():
 		return
 	for id: int in range(volumes.size()):
 		if is_finite(volumes[id]):
@@ -268,7 +273,12 @@ func _restore_region(region: Region) -> void:
 	var forcing: float = float(data.get("climate_runoff", 0.88))
 	if is_finite(forcing):
 		region.climate_runoff = clampf(forcing, 0.0, 16.0)
-	_simulate_region(region, maxf(0.0, simulated_s - float(data.get("seconds", simulated_s))))
+	var baseflow: float = float(data.get("climate_groundwater", 0.88))
+	if is_finite(baseflow):
+		region.climate_groundwater = clampf(baseflow, 0.0, 16.0)
+	var saved_seconds: float = float(data.get("seconds", simulated_s))
+	if is_finite(saved_seconds):
+		_simulate_region(region, maxf(0.0, simulated_s - saved_seconds))
 
 
 func close() -> void:

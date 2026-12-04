@@ -19,6 +19,7 @@ const FLORA_VISUAL_VERSION: int = 2
 const FLORA_PHENOLOGY_VERSION: int = 1
 const FLORA_TISSUE_VERSION: int = 1
 const HYDROLOGY_VERSION: int = 1
+const HYDROLOGY_RUNTIME_VERSION: int = 2
 const HYDROLOGY_CHANNEL_VERSION: int = 3
 const HYDROLOGY_SECTION_VERSION: int = 3
 const MASK: int = 0xffffffff

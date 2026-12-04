@@ -8,6 +8,7 @@ const Hydro = preload("res://procedural/hydrology/hydrology_manager.gd")
 
 func _initialize() -> void:
 	var failures: int = int(not _regional_water())
+	failures += int(not _watershed_water_conservation())
 	for value: int in [1, 3, 19, 28491, 930758057]:
 		var settings := Grid.Field.Settings.new()
 		settings.world_seed = value
@@ -53,14 +54,26 @@ func _regional_water() -> bool:
 	var delayed: bool = hydro.runoff > 0.88 and hydro.runoff < 1.3
 	hydro.advance_logical(60)
 	hydro.settle_regions(100000)
+	var stationary: float = dry.volume_m3
+	var dry_region: Hydro.Region = hydro.cache.touch(Vector2i.ZERO)
+	dry.volume_m3 = 100.0
+	dry_region.climate_runoff = 0.88
+	dry_region.climate_groundwater = 0.88
+	hydro.groundwater = 6.0
+	hydro.runoff = 6.0
+	hydro._simulate_region(dry_region, 900.0)
+	hydro._simulate_region(dry_region, 2700.0)
+	var independent: bool = is_equal_approx(dry.volume_m3, stationary)
+	if not independent:
+		printerr("A posição do observador influenciou o volume hídrico regional.")
 	hydro.close()
-	return delayed and wet.volume_m3 > dry.volume_m3 and dry.volume_m3 >= 0.0
+	return delayed and wet.volume_m3 > dry.volume_m3 and dry.volume_m3 >= 0.0 and independent
 
 
 func _fixture_lake(hydro: Hydro, key: Vector2i) -> Hydro.Depressions.Lake:
 	var region := Hydro.Region.new()
 	region.key = key
-	region.baseflow = PackedFloat32Array([0.0])
+	region.baseflow = PackedFloat32Array([0.04])
 	region.discharge = PackedFloat32Array([0.16])
 	var lake := Hydro.Depressions.Lake.new()
 	lake.capacity_m3 = 4000.0
@@ -70,6 +83,19 @@ func _fixture_lake(hydro: Hydro, key: Vector2i) -> Hydro.Depressions.Lake:
 	region.lake_order.append(0)
 	hydro.cache.publish(region)
 	return lake
+
+
+func _watershed_water_conservation() -> bool:
+	var good: bool = true
+	for started: float in [0.0, 5.0, 19.0]:
+		for inflow: float in [0.0, 0.4, 2.0]:
+			var delta: float = 23.0
+			var net: Hydro.Balance.Balance = Hydro.Balance.step(started, 14.0, inflow, 0.18, 0.23, delta)
+			var accounted: float = net.volume + (net.evaporation + net.infiltration + net.overflow) * delta
+			good = good and is_equal_approx(accounted, started + inflow * delta) and net.volume >= 0.0 and net.volume <= 14.0
+	if not good:
+		printerr("O balanço do lago divergiu entre entrada, volume final e perdas.")
+	return good
 
 
 func _long_run(settings: Grid.Field.Settings) -> bool:
