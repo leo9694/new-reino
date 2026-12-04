@@ -518,10 +518,10 @@ func _apply_vegetation_densities() -> void:
 
 
 func update_world(settings: Settings, absolute: Vector2, altitude: float, version: int, flying: bool) -> void:
+	climate_lab.player = absolute
 	if Time.get_ticks_msec() < _next_update:
 		return
 	_player = absolute
-	climate_lab.player = absolute
 	geography_lab.player = absolute
 	_flora_lab.position_global = absolute
 	var active: Array[Vector2i] = stream.active_keys()

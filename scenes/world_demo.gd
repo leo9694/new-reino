@@ -29,6 +29,7 @@ const FieldGeography = preload("res://procedural/terrain/world_geography.gd")
 const TravelMap = preload("res://debug/travel_map.gd")
 const MiniMap = preload("res://debug/exploration_minimap.gd")
 const Atmosphere = preload("res://procedural/biomes/climate_grid.gd")
+const ClimateLab = preload("res://debug/climate_laboratory.gd")
 const Rain = preload("res://rendering/painterly_rain.gd")
 
 const REBASE_METERS: float = 1024.0
@@ -41,6 +42,8 @@ var settings := Settings.new()
 var world_time := TimeEngine.new()
 var climate_grid: Atmosphere
 var local_weather: Atmosphere.Weather
+var _preview_scenario: ClimateLab.Scenario = ClimateLab.Scenario.NATURAL
+var _preview_weather: Atmosphere.Weather
 var _weather_minute: int = -1
 var _weather_point := Vector2.INF
 var _rain := Rain.new()
@@ -105,6 +108,8 @@ func _ready() -> void:
 	geography.travel_requested.connect(locate_geography)
 	laboratory.geography_lab = geography
 	add_child(laboratory)
+	laboratory.climate_lab.preview_changed.connect(_set_weather_preview)
+	laboratory.climate_lab.travel_requested.connect(_travel_from_map)
 	laboratory.add_child(_minimap)
 	laboratory.add_child(_travel_map)
 	_travel_map.travel_requested.connect(_travel_from_map)
@@ -581,19 +586,30 @@ func _light_step(_minute: int, delta: float, _budget: int) -> void:
 		_update_atmosphere()
 
 
+func _set_weather_preview(scenario: ClimateLab.Scenario) -> void:
+	_preview_scenario = scenario
+	_preview_weather = null
+	_sun_refresh = 0.0
+
+
 func _project_weather() -> void:
 	if local_weather == null:
 		return
-	var rain: float = local_weather.rain
-	_cloud_cover = lerpf(_cloud_cover, local_weather.cloud, 0.13)
-	_weather_wind = _weather_wind.lerp(local_weather.wind, 0.16)
+	var weather: Atmosphere.Weather = local_weather
+	if _preview_scenario != ClimateLab.Scenario.NATURAL:
+		_preview_weather = climate_grid.sample(global_flat(), _weather_minute)
+		ClimateLab.apply_scenario(_preview_weather, _preview_scenario)
+		weather = _preview_weather
+	var rain: float = weather.rain
+	_cloud_cover = lerpf(_cloud_cover, weather.cloud, 0.13)
+	_weather_wind = _weather_wind.lerp(weather.wind, 0.16)
 	_wetness = lerpf(_wetness, smoothstep(0.04, 1.8, rain), 0.16 if rain > 0.065 else 0.035)
 	painted_sky.apply_weather(_cloud_cover, _weather_wind)
 	_rain.update_weather(rain, _weather_wind, 0.48 if stream.options.profile == Graphics.Profile.ULTRA else 1.0)
 	stream.painter.ground.set_shader_parameter(&"weather_wetness", _wetness)
 	stream.painter.grass.set_shader_parameter(&"weather_wind", _weather_wind.limit_length(18.0) * 0.06)
-	var cooling: float = 1.0 - smoothstep(8.0, 20.0, local_weather.temperature)
-	var dry: float = 1.0 - smoothstep(0.22, 0.58, local_weather.moisture)
+	var cooling: float = 1.0 - smoothstep(8.0, 20.0, weather.temperature)
+	var dry: float = 1.0 - smoothstep(0.22, 0.58, weather.moisture)
 	stream.painter.grass.set_shader_parameter(&"seasonal_undergrowth", maxf(cooling * 0.62, dry * 0.48))
 	stream.weather_ripples(smoothstep(0.09, 2.0, rain))
 
@@ -659,10 +675,15 @@ func _update_atmosphere() -> void:
 	environment.ambient_light_color = Color("#5975b8").lerp(environment.ambient_light_color, daylight)
 	environment.ambient_light_energy *= lerpf(0.36, 1.0, daylight)
 	environment.fog_light_color = Color("#25365b").lerp(environment.fog_light_color, daylight)
-	if local_weather != null:
-		var mist: float = smoothstep(0.60, 0.94, local_weather.moisture) * smoothstep(0.0, 0.74, _cloud_cover) * 0.42
-		if local_weather.event == Atmosphere.Weather.Event.MIST:
-			mist = maxf(mist, local_weather.intensity * 0.81)
+	var weather: Atmosphere.Weather = _preview_weather if _preview_weather != null else local_weather
+	if weather != null:
+		if weather.event == Atmosphere.Weather.Event.HEAT:
+			sun.light_color = sun.light_color.lerp(Color("#ffd09d"), weather.intensity * daylight * 0.45)
+		elif weather.event == Atmosphere.Weather.Event.COLD:
+			sun.light_color = sun.light_color.lerp(Color("#c8d8ff"), weather.intensity * daylight * 0.50)
+		var mist: float = smoothstep(0.60, 0.94, weather.moisture) * smoothstep(0.0, 0.74, _cloud_cover) * 0.42
+		if weather.event == Atmosphere.Weather.Event.MIST:
+			mist = maxf(mist, weather.intensity * 0.81)
 		sun.light_energy *= 1.0 - smoothstep(0.22, 0.95, _cloud_cover) * 0.69
 		environment.fog_density = lerpf(environment.fog_density, 0.99, mist)
 		environment.fog_depth_begin *= 1.0 - mist * 0.78

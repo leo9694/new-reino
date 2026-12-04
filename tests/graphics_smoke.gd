@@ -372,21 +372,65 @@ func _run() -> void:
 	check(_demo.world_time.minute > visible_minute, "o relógio avança com o laboratório aberto")
 	await _check_minimap()
 	await _check_travel_map()
-	var climate_lab = _demo.laboratory.climate_lab
+	var climate_lab: Demo.ClimateLab = _demo.laboratory.climate_lab
 	_demo.laboratory._panel.show()
 	tabs.current_tab = tabs.get_tab_idx_from_control(climate_lab.get_parent().get_parent().get_parent())
 	await process_frame
 	await process_frame
 	check(climate_lab._map.texture != null and climate_lab.grid == _demo.climate_grid, "F1 Clima usa a grade do mundo")
+	_demo.world_time.paused = true
 	var saved_minute: int = _demo.world_time.minute
-	var saved_precipitation: float = _demo.stream.hydrology.precipitation
-	climate_lab._scenario.select(2)
-	climate_lab._scenario.item_selected.emit(2)
-	await process_frame
-	check(_demo.world_time.minute <= saved_minute + 1 and _demo.stream.hydrology.precipitation == saved_precipitation,
-			"experimento de chuva não modifica o mundo")
+	var saved_weather: float = _demo.local_weather.rain
+	var storm: Demo.ClimateLab.Scenario = Demo.ClimateLab.Scenario.HEAVY_RAIN
+	climate_lab._scenario.select(storm)
+	climate_lab._scenario.item_selected.emit(storm)
+	climate_lab._preview.pressed.emit()
+	_demo._project_weather()
+	check(_demo._rain.visible and _demo._preview_weather.rain == 3.0, "prévia de chuva aparece no cenário")
+	check(_demo.world_time.minute == saved_minute and _demo.local_weather.rain == saved_weather,
+			"prévia mantém o relógio e o clima usados pela simulação")
+	climate_lab._reset_experiment()
+	_demo._project_weather()
+	check(_demo._preview_weather == null and _demo._rain.visible == (saved_weather >= 0.065),
+			"restaurar volta a renderizar o clima natural")
+	_check_climate_destinations(climate_lab)
 	print("Teste gráfico: %d falhas." % _failures)
 	quit(1 if _failures > 0 else 0)
+
+
+func _check_climate_destinations(lab: Demo.ClimateLab) -> void:
+	var start: Vector2 = _demo.global_flat()
+	var climate: Demo.Atmosphere = _demo.climate_grid
+	var minute: int = mini(_demo.world_time.minute, climate.minute + 59)
+	var destinations: Dictionary[int, Vector2] = {}
+	for index: int in range(climate.dimensions.x * climate.dimensions.y):
+		var point: Vector2 = climate.center(index)
+		var data: Demo.Atmosphere.Weather = climate.sample(point, minute)
+		for scenario: int in range(1, Demo.ClimateLab.SCENARIOS.size()):
+			if not Demo.ClimateLab.matches_scenario(data, scenario):
+				continue
+			if not destinations.has(scenario) or start.distance_squared_to(point) < start.distance_squared_to(destinations[scenario]):
+				destinations[scenario] = point
+	var found: bool = false
+	var confirmed_unavailable: bool = false
+	for scenario: int in range(1, Demo.ClimateLab.SCENARIOS.size()):
+		if not destinations.has(scenario):
+			lab._scenario.select(scenario)
+			lab._travel_event.pressed.emit()
+			confirmed_unavailable = lab._status.text.begins_with("Nenhuma região") and _demo.global_flat() == start
+			break
+	for scenario: int in destinations:
+		lab._scenario.select(scenario)
+		lab._travel_event.pressed.emit()
+		found = _demo.global_flat().is_equal_approx(destinations[scenario]) and lab._map.selection == destinations[scenario]
+		break
+	check(found, "atalho climático viaja para a região correspondente mais próxima")
+	check(confirmed_unavailable, "evento ausente mantém a posição e apresenta mensagem")
+	var marked: Vector2 = climate.center(0)
+	lab._map.selection = marked
+	lab._map.picked.emit(marked)
+	lab._travel_on_map.pressed.emit()
+	check(_demo.global_flat().is_equal_approx(marked), "botão do mapa climático viaja ao ponto marcado")
 
 
 func _check_minimap() -> void:
