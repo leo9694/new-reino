@@ -67,6 +67,7 @@ var _experiment_flora: Dictionary[Vector2i, PackedVector4Array] = {}
 var _world_flora: Dictionary[Vector2i, PackedVector4Array] = {}
 var _flora_preview_regions: Dictionary[Vector2i, Dictionary] = {}
 var _flora_preview_targets: Dictionary[Vector2i, bool] = {}
+var _flora_chunk_revisions: Dictionary[Vector2i, int] = {}
 var _flora_preview_revision: int
 var _flora_preview_density: Vector4
 
@@ -88,6 +89,7 @@ func configure(settings: Settings, retain_hydrology: bool = false) -> void:
 	_world_flora.clear()
 	_flora_preview_regions.clear()
 	_flora_preview_targets.clear()
+	_flora_chunk_revisions.clear()
 	for chunk: Chunk in chunks.values():
 		remove_child(chunk)
 		chunk.queue_free()
@@ -320,6 +322,8 @@ func graphics_changed() -> void:
 	if not density.is_equal_approx(_flora_preview_density):
 		_flora_preview_density = density
 		_flora_preview_revision += 1
+		for key: Vector2i in _flora_preview_regions:
+			_flora_chunk_revisions[key] = _flora_preview_revision
 
 
 func set_flora_preview(cells: Dictionary[Vector2i, PackedVector4Array], day: int) -> void:
@@ -336,18 +340,25 @@ func set_world_flora(cells: Dictionary[Vector2i, PackedVector4Array]) -> void:
 
 
 func _queue_flora_view() -> void:
-	_flora_preview_regions.clear()
+	var regions: Dictionary[Vector2i, Dictionary] = {}
 	var ratio: float = Job.SIZE / FloraSoil.CELL_METERS
 	var cells: Dictionary[Vector2i, PackedVector4Array] = _world_flora.duplicate()
 	cells.merge(_experiment_flora, true)
 	for cell: Vector2i in cells:
 		var key := Vector2i((Vector2(cell) / ratio).floor())
-		if not _flora_preview_regions.has(key):
+		if not regions.has(key):
 			var region: Dictionary[Vector2i, PackedVector4Array] = {}
-			_flora_preview_regions[key] = region
-		_flora_preview_regions[key][cell] = cells[cell]
-		_flora_preview_targets[key] = true
+			regions[key] = region
+		regions[key][cell] = cells[cell]
 	_flora_preview_revision += 1
+	for key: Vector2i in regions:
+		if regions[key] != _flora_preview_regions.get(key, {}):
+			_flora_chunk_revisions[key] = _flora_preview_revision
+			_flora_preview_targets[key] = true
+	for key: Vector2i in _flora_preview_regions:
+		if not regions.has(key):
+			_flora_chunk_revisions[key] = _flora_preview_revision
+	_flora_preview_regions = regions
 
 
 func sample_ecology(key: Vector2i) -> FloraSoil:
@@ -408,17 +419,20 @@ func _process_flora_preview(deadline: int) -> void:
 		if chunk == null:
 			if not active:
 				_flora_preview_targets.erase(key)
+				_flora_chunk_revisions.erase(key)
 			continue
 		if not chunk.pending.is_empty() or Time.get_ticks_usec() >= deadline:
 			continue
 		var cells: Dictionary[Vector2i, PackedVector4Array] = {}
 		if active:
 			cells = _flora_preview_regions[key]
-		if chunk.contacts != null and chunk.nature._preview_revision != _flora_preview_revision:
+		var revision: int = _flora_chunk_revisions[key]
+		if chunk.contacts != null and chunk.nature._preview_revision != revision:
 			chunk.contacts.set_instance_shader_parameter(&"flora_preview_bounds", _flora_contact_bounds(cells, key * ratio))
 		if chunk.nature.preview_step(cells, key * ratio, options, _nature, _chunk_gap(chunk),
-				_flora_preview_revision, deadline) and not active:
+				revision, deadline) and not active:
 			_flora_preview_targets.erase(key)
+			_flora_chunk_revisions.erase(key)
 
 
 static func _flora_contact_bounds(cells: Dictionary[Vector2i, PackedVector4Array], origin: Vector2i) -> Vector4:

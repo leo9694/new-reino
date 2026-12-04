@@ -10,6 +10,7 @@ const Phenology = preload("res://procedural/flora/plant_phenology.gd")
 const DIRECTIONS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 const MIN_POPULATION: float = 0.006
 const COVER_POTENTIAL := [1.75, 2.0, 4.0, 2.5, 3.0, 1.5, 2.0, 1.5, 1.75, 1.5]
+const RANGE_FREQUENCY: Array[float] = [0.39, 0.27, 0.14, 0.065, 0.025]
 
 
 class Cohort:
@@ -42,6 +43,8 @@ var catalog: Catalog
 var day: int
 var abundance: float
 var allow_external_seed: Callable
+var _founder_region := Vector2i(2147483647, 2147483647)
+var _regional_founders: Array[Genome] = []
 
 
 func _init(book: Catalog) -> void:
@@ -56,9 +59,16 @@ func add_cell(key: Vector2i, soil: Soil, established: bool = true) -> void:
 	cells[key] = cell
 	if not established:
 		return
-	for species: Genome in catalog.species:
+	var region := Vector2i((Vector2(key) / 8.0).floor())
+	if region != _founder_region:
+		_founder_region = region
+		_regional_founders.clear()
+		for species: Genome in catalog.species:
+			if _roll(species.id, region, 0, "flora_range") <= RANGE_FREQUENCY[species.rarity]:
+				_regional_founders.append(species)
+	for species: Genome in _regional_founders:
 		var fit: float = Habitat.score(species, soil, true)
-		var sample: float = founder_roll(species, key, fit)
+		var sample: float = _founder_at(species, key, fit)
 		if sample < 0.0:
 			continue
 		var cohort := Cohort.new()
@@ -74,8 +84,13 @@ static func founder_roll(species: Genome, key: Vector2i, fit: float) -> float:
 	if fit < 0.25:
 		return -1.0
 	var region := Vector2i((Vector2(key) / 8.0).floor())
-	var frequency: float = [0.39, 0.27, 0.14, 0.065, 0.025][species.rarity]
-	if _roll(species.id, region, 0, "flora_range") > frequency:
+	if _roll(species.id, region, 0, "flora_range") > RANGE_FREQUENCY[species.rarity]:
+		return -1.0
+	return _founder_at(species, key, fit)
+
+
+static func _founder_at(species: Genome, key: Vector2i, fit: float) -> float:
+	if fit < 0.25:
 		return -1.0
 	var sample: float = _roll(species.id, key, 0, "flora_founder")
 	return sample if sample <= fit * 0.76 else -1.0

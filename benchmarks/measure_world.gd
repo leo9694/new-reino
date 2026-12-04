@@ -850,6 +850,7 @@ func _snapshot(name: String) -> bool:
 
 func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, finish: Vector2 = Vector2.ZERO) -> void:
 	var samples := PackedFloat64Array()
+	var environment := PackedInt32Array()
 	var moving: bool = start != finish
 	var direction: Vector2 = (finish - start).normalized()
 	var climates: Dictionary[String, bool] = {}
@@ -875,6 +876,7 @@ func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, fini
 		var now: int = Time.get_ticks_usec()
 		elapsed = (now - begun) / 1000000.0
 		samples.append((now - previous) / 1000.0)
+		environment.append(_demo.scheduler.last_usec)
 		previous = now
 		if moving:
 			var point: Vector2 = start.lerp(finish, minf(elapsed / seconds, 1.0))
@@ -896,17 +898,29 @@ func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, fini
 			var absolute: Vector2 = _demo.global_flat()
 			climates[Climate.label(_demo.stream.field.climate.desert_weight(absolute.x, absolute.y))] = true
 	samples.sort()
+	environment.sort()
 	var worst: float = samples[-1]
 	print("%s fps=%.2f fps_pior=%.2f media_ms=%.2f p95_ms=%.2f p99_ms=%.2f max_ms=%.2f desenhos=%.1f primitivas=%.0f objetos=%.1f instancias=%.0f retidos=%d fila=%d sem_colisao=%d/%d biomas=%s" % [
 		label, samples.size() / elapsed, 1000.0 / worst, elapsed * 1000.0 / samples.size(),
 		samples[ceili(samples.size() * 0.95) - 1], samples[ceili(samples.size() * 0.99) - 1],
 		worst, total_draws / ticks, total_primitives / ticks, total_render_objects / ticks, float(total_instances) / ticks,
 		peak_retained, peak_pending, missed_ground, ticks, str(climates.keys())])
+	print("%s amostras=%d 1pc_low_fps=%.2f 01pc_low_fps=%.2f ambiente_p95_us=%d ambiente_p99_us=%d ambiente_pico_us=%d" % [
+			label, samples.size(), _slow_frame_fps(samples, 0.01), _slow_frame_fps(samples, 0.001) if samples.size() >= 1000 else 0.0,
+			environment[ceili(environment.size() * 0.95) - 1], environment[ceili(environment.size() * 0.99) - 1], environment[-1]])
 	if _paint or _fields or _materials or _hydrology or (_climate and label.begins_with("clima_")):
 		print("%s viewport_cpu_ms=%.3f viewport_gpu_ms=%.3f" % [label, render_cpu / ticks, render_gpu / ticks])
 	if _vegetation:
 		var visible: Vector2i = _visible_vegetation()
 		print("%s visiveis_estimados copas=%d secundarios=%d" % [label, visible.x, visible.y])
+
+
+static func _slow_frame_fps(sorted: PackedFloat64Array, fraction: float) -> float:
+	var count: int = ceili(sorted.size() * fraction)
+	var total: float = 0.0
+	for index: int in range(sorted.size() - count, sorted.size()):
+		total += sorted[index]
+	return 1000.0 * count / total
 
 
 func _visible_vegetation() -> Vector2i:

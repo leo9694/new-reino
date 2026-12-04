@@ -145,13 +145,18 @@ func _integrate(i: int) -> void:
 
 func _transport(i: int, cell: Vector2i) -> float:
 	var net: float = 0.0
-	for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-		var to: Vector2i = cell + d
-		if to.x < 0 or to.y < 0 or to.x >= dimensions.x or to.y >= dimensions.y:
-			continue
-		var n: int = to.y * dimensions.x + to.x
-		var direction := Vector2(d)
-		net += _air[n].x * maxf(0.0, -_wind[n].dot(direction)) - _air[i].x * maxf(0.0, _wind[i].dot(direction))
+	var water: float = _air[i].x
+	var wind: Vector2 = _wind[i]
+	if cell.x > 0:
+		net += _air[i - 1].x * maxf(0.0, _wind[i - 1].x) - water * maxf(0.0, -wind.x)
+	if cell.x + 1 < dimensions.x:
+		net += _air[i + 1].x * maxf(0.0, -_wind[i + 1].x) - water * maxf(0.0, wind.x)
+	if cell.y > 0:
+		var up: int = i - dimensions.x
+		net += _air[up].x * maxf(0.0, _wind[up].y) - water * maxf(0.0, -wind.y)
+	if cell.y + 1 < dimensions.y:
+		var down: int = i + dimensions.x
+		net += _air[down].x * maxf(0.0, -_wind[down].y) - water * maxf(0.0, wind.y)
 	return net * 0.16
 
 
