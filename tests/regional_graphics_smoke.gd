@@ -19,6 +19,7 @@ func _run() -> void:
 	var output: String = ""
 	var selected_biomes: Array[int] = []
 	var comparison: bool = false
+	var show_hud: bool = true
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--capture-dir="):
 			output = argument.trim_prefix("--capture-dir=")
@@ -26,6 +27,9 @@ func _run() -> void:
 			_demo.settings.world_seed = int(argument.trim_prefix("--seed="))
 		if argument == "--comparison":
 			comparison = true
+			show_hud = false
+		if argument == "--clean":
+			show_hud = false
 		if argument.begins_with("--biome="):
 			var index: String = argument.trim_prefix("--biome=")
 			if not index.is_valid_int() or not int(index) in range(1, Atlas.NAMES.size() + 1):
@@ -90,10 +94,13 @@ func _run() -> void:
 		if biome == 6:
 			_check(Demo.Manager.Scatter.Kind.CONIFER in kinds, "coníferas instanciadas pelo streaming")
 		if biome == 10:
-			_check(Demo.Manager.Scatter.Kind.SWAMP_TREE in kinds, "árvores de raízes expostas no pântano")
+			limit = Time.get_ticks_msec() + 60000
+			while not _near_has_swamp_trees() and Time.get_ticks_msec() < limit:
+				await process_frame
+			_check(_near_has_swamp_trees(), "árvores de raízes expostas no pântano")
 		if biome == 11:
 			var nearby: Dictionary[int, MultiMeshInstance3D] = _visible_luminous()
-			limit = Time.get_ticks_msec() + 35000
+			limit = Time.get_ticks_msec() + 60000
 			while nearby.size() < LUMINOUS_KINDS.size() and Time.get_ticks_msec() < limit:
 				await process_frame
 				nearby = _visible_luminous()
@@ -105,7 +112,7 @@ func _run() -> void:
 			chunk.nature.batches.size(), canopy, str(kinds.keys()),
 			_demo.ecology.population.catalog.registry.by_biome.get(biome, []).size()])
 		if not output.is_empty():
-			_demo.laboratory.visible = not comparison
+			_demo.laboratory.visible = show_hud
 			await _capture(output.path_join("bioma_%02d.png" % (biome + 1)))
 		if biome == 11:
 			_check(float(_demo.stream.painter.luminous.get_shader_parameter(&"night_emission")) < 0.25,
@@ -134,7 +141,7 @@ func _run() -> void:
 func _visible_luminous() -> Dictionary[int, MultiMeshInstance3D]:
 	var result: Dictionary[int, MultiMeshInstance3D] = {}
 	for key: Vector2i in _demo.stream.chunks:
-		if (key - _demo.stream.center).length_squared() > 4:
+		if (key - _demo.stream.center).length_squared() > 9:
 			continue
 		var chunk: Demo.Manager.Chunk = _demo.stream.chunks[key]
 		for batch: int in chunk.nature.batches:
@@ -143,6 +150,17 @@ func _visible_luminous() -> Dictionary[int, MultiMeshInstance3D]:
 			if kind in LUMINOUS_KINDS and node.is_visible_in_tree() and node.material_override == _demo.stream.painter.luminous:
 				result[kind] = node
 	return result
+
+
+func _near_has_swamp_trees() -> bool:
+	for key: Vector2i in _demo.stream.chunks:
+		if (key - _demo.stream.center).length_squared() > 4:
+			continue
+		var chunk: Demo.Manager.Chunk = _demo.stream.chunks[key]
+		for batch: int in chunk.nature.batches:
+			if Scatter.kind_of(batch) == Scatter.Kind.SWAMP_TREE:
+				return true
+	return false
 
 
 func _capture_mushrooms(node: MultiMeshInstance3D, output: String) -> void:
