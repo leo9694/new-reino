@@ -25,6 +25,11 @@ const SWATCHES := [
 const SHAPES: Array[int] = [0, 1, 2, 3, 0, 2]
 const GROUPS: Array[int] = [0, 1, 2, 2, 1, 0]
 const PROFILES: Array[int] = [PRISM, GLASS, ORE, GLASS, ORE, PRISM]
+# Height, breadth, stem divergence. Applied before the common family silhouette.
+const HABIT: Array[Vector3] = [Vector3(0.94, 1.03, 0.95), Vector3(1.20, 0.79, 0.71), Vector3(0.82, 1.19, 1.16),
+	Vector3(0.93, 0.93, 1.31), Vector3(1.36, 1.03, 0.86), Vector3(0.84, 1.15, 0.85), Vector3(1.06, 0.87, 0.69),
+	Vector3(1.15, 0.74, 1.27), Vector3(0.94, 1.12, 1.02), Vector3(0.79, 1.24, 0.84), Vector3(0.72, 1.11, 1.26),
+	Vector3(1.12, 0.94, 1.47)]
 
 
 @warning_ignore("integer_division")
@@ -47,6 +52,7 @@ static func generate(mesh: Builder, variant: int, tier: int) -> void:
 	var recipe: int = variant % RECIPES_PER_BIOME
 	var shape: int = SHAPES[recipe]
 	var group: int = GROUPS[recipe]
+	var habit: Vector3 = HABIT[biome]
 	var colors: PackedColorArray = palette(biome, recipe)
 	mesh.material_kind = 12 if biome in [1, 9] else 4
 	var bed: Color = Color("#685044") if biome in [1, 9] else Color("#434a59")
@@ -66,9 +72,9 @@ static func generate(mesh: Builder, variant: int, tier: int) -> void:
 		elif group == 2:
 			offset *= 0.63
 		var relative: float = 1.0 if index == 0 else 0.74 - index * 0.08
-		var height: float = [2.75, 1.19, 2.07, 3.12][shape] * relative
-		var width: float = [0.43, 0.84, 0.68, 0.40][shape] * lerpf(0.40, 1.0, relative)
-		var axis: Vector3 = (Vector3.UP + ray * (0.10 + spacing * (0.61 if group == 0 else 0.37))).normalized()
+		var height: float = [2.75, 1.19, 2.07, 3.12][shape] * relative * habit.x
+		var width: float = [0.43, 0.84, 0.68, 0.40][shape] * lerpf(0.40, 1.0, relative) * habit.y
+		var axis: Vector3 = (Vector3.UP + ray * ((0.10 + spacing * (0.61 if group == 0 else 0.37)) * habit.z)).normalized()
 		var phase: float = angle + float(biome % 3) * 0.37
 		var origin: Vector3 = offset - Vector3.UP * 0.26
 		var sides: int = [6, 5, 5 + index % 3, 5][shape] - int(tier == 2)

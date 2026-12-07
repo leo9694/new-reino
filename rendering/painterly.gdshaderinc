@@ -259,6 +259,9 @@ void fragment() {
 		paint *= mix(vec3(1.0), glaze, near_soil * soil_state.w);
 	}
 	bool crystal = object_kind == CRYSTAL || object_kind == CRYSTAL_GLASS || object_kind == CRYSTAL_ORE || object_kind == CRYSTAL_GLOW_GLASS;
+#ifdef PAINT_CRYSTAL_GLASS
+	ALPHA = 1.0;
+#endif
 	if (use_material_library && !terrain_surface && object_kind >= 0.0 && !crystal && -VERTEX.z < 37.0) {
 		float layer = object_kind == LUMINOUS_BARK ? BARK : floor(object_kind + 0.5);
 		if (object_kind == DECIDUOUS_LEAF || object_kind == LUMINOUS_GRASS) {
@@ -353,12 +356,8 @@ void fragment() {
 			EMISSION += mix(pigment, sheen, lace * 0.48) * (0.21 + heart + lace * 0.83 + edge * 0.12) * night_emission;
 		}
 #ifdef PAINT_CRYSTAL_GLASS
-		// Fine depth-writing stipple keeps the glass in the opaque queue with the solid facets.
-		float transmission = glass * (1.0 - smoothstep(17.0, 41.0, -VERTEX.z)) * (1.0 - edge * edge) * (1.0 - lace) * 0.29;
-		float grain = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
-		if (grain < transmission) {
-			discard;
-		}
+		float transmission = (1.0 - smoothstep(18.0, 43.0, -VERTEX.z)) * (1.0 - edge * edge) * (1.0 - lace);
+		ALPHA = 1.0 - glass * transmission * 0.23;
 #endif
 	}
 	if (luminous_plant && night_emission > 0.0 && !crystal) {

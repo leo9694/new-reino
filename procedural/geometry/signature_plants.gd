@@ -111,7 +111,7 @@ static func _spires(mesh: Builder, phase: float, tier: int, shade: Color, light:
 		for level: int in range(4 - tier):
 			var center: Vector3 = tip - Vector3.UP * level * 0.12
 			var leaf: Vector3 = _ray(phase + level * 2.4)
-			_petal(mesh, center, leaf, 0.17 + level * 0.025, 0.08, accent.darkened(level * 0.08))
+			_bell(mesh, center, leaf, 0.079 + level * 0.01, accent.darkened(level * 0.063), tier)
 
 
 static func _rosette(mesh: Builder, base: Vector3, phase: float, tier: int, size: float, shade: Color, light: Color) -> void:
@@ -128,8 +128,39 @@ static func _stem(mesh: Builder, a: Vector3, b: Vector3, bend: Vector3, width: f
 
 
 static func _petal(mesh: Builder, root: Vector3, ray: Vector3, reach: float, width: float, tint: Color) -> void:
-	Models._blade(mesh, root, root + (ray + Vector3.UP * 0.39) * reach * 0.56,
-			root + (ray + Vector3.UP * 0.13) * reach, ray, width, tint.darkened(0.22), tint, 1, true)
+	var axis: Vector3 = ray.cross(Vector3.UP) * width
+	var pad: Vector3 = root + ray * reach * 0.48 + Vector3.UP * reach * 0.22
+	var shoulder: Vector3 = root + ray * reach * 0.79 + Vector3.UP * reach * 0.14
+	var end: Vector3 = root + (ray + Vector3.UP * 0.08) * reach
+	for sign_value: float in [-1.0, 1.0]:
+		var edge: Vector3 = axis * sign_value
+		mesh.triangle(root, pad + edge * 0.78, pad, Vector3.UP, tint.darkened(0.22))
+		mesh.triangle(pad, pad + edge * 0.78, shoulder + edge * 0.54, Vector3.UP, tint.darkened(0.08))
+		mesh.triangle(pad, shoulder + edge * 0.54, end, Vector3.UP, tint.lightened(0.13))
+
+
+static func _bell(mesh: Builder, base: Vector3, ray: Vector3, size: float, tint: Color, tier: int) -> void:
+	var throat: Vector3 = base + ray * size * 0.72 + Vector3.DOWN * size * 0.44
+	var lip: Vector3 = throat + (ray + Vector3.DOWN) * size * 0.65
+	var side: Vector3 = ray.cross(Vector3.UP)
+	var up: Vector3 = (ray + Vector3.UP).normalized()
+	var sides: int = 6 - tier
+	for index: int in range(sides):
+		var a: float = TAU * index / sides
+		var b: float = TAU * (index + 1) / sides
+		var left: Vector3 = side * cos(a) + up * sin(a)
+		var right: Vector3 = side * cos(b) + up * sin(b)
+		var outward: Vector3 = left + right
+		var narrow_a: Vector3 = throat + left * size * 0.39
+		var narrow_b: Vector3 = throat + right * size * 0.39
+		var rim_a: Vector3 = lip + left * size * 0.91
+		var rim_b: Vector3 = lip + right * size * 0.91
+		if tier < 2:
+			mesh.triangle(base, narrow_a, narrow_b, outward, tint.darkened(0.31))
+			mesh.triangle(rim_a, narrow_a, narrow_b, outward, tint)
+		else:
+			narrow_b = base
+		mesh.triangle(rim_a, narrow_b, rim_b, outward, tint.lightened(0.17))
 
 
 static func _ray(angle: float) -> Vector3:
