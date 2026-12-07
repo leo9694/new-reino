@@ -530,6 +530,8 @@ func _open_clock(next: Settings) -> bool:
 	_weather_point = Vector2.INF
 	stream.hydrology.regional_weather = climate_grid.sample
 	ecology.weather_for_cell = _plant_weather
+	if next.regional_version > 0:
+		ecology.lake_supply = stream.supply_lake_bank
 	laboratory.performance_lab.clock = world_time
 	laboratory.performance_lab.climate = climate_grid
 	laboratory.performance_lab.ecology = ecology
@@ -640,7 +642,8 @@ func _project_weather(instant: bool = false) -> void:
 	var wetness: float = smoothstep(0.04, 1.8, rain)
 	_wetness = wetness if instant else lerpf(_wetness, wetness, 0.16 if weather.has_visible_rain() else 0.035)
 	painted_sky.apply_weather(_cloud_cover, _weather_wind)
-	_rain.update_weather(rain, _weather_wind, 0.48 if stream.options.profile == Graphics.Profile.ULTRA else 1.0)
+	var snow_fraction: float = 1.0 - smoothstep(-1.0, 2.0, weather.temperature) if settings.regional_version > 0 else 0.0
+	_rain.update_weather(rain, _weather_wind, 0.48 if stream.options.profile == Graphics.Profile.ULTRA else 1.0, snow_fraction)
 	if instant:
 		_rain.follow(explorer.camera)
 	stream.painter.ground.set_shader_parameter(&"weather_wetness", _wetness)

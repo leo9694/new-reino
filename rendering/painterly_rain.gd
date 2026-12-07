@@ -30,7 +30,7 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-func update_weather(rain: float, wind: Vector2, density: float) -> void:
+func update_weather(rain: float, wind: Vector2, density: float, snow: float = 0.0) -> void:
 	if multimesh == null:
 		return
 	visible = rain >= Weather.VISIBLE_RAIN
@@ -39,6 +39,7 @@ func update_weather(rain: float, wind: Vector2, density: float) -> void:
 		multimesh.visible_instance_count = roundi(lerpf(28.0, LIMIT, amount) * density)
 		_material.set_shader_parameter(&"wind", wind)
 		_material.set_shader_parameter(&"amount", amount)
+		_material.set_shader_parameter(&"snow_fraction", snow)
 
 
 func follow(camera: Camera3D) -> void:

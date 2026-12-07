@@ -22,6 +22,12 @@ class Lake:
 	var overflow_m3s: float
 	var downstream_lake: int = -1
 
+	func draw_capillary(requested_m3: float) -> float:
+		var available: float = maxf(0.0, volume_m3 - capacity_m3 * 0.12) * (1.0 - ice_cover)
+		var delivered: float = clampf(requested_m3, 0.0, available)
+		volume_m3 -= delivered
+		return delivered
+
 	func level_drop() -> float:
 		var fraction: float = clampf(volume_m3 / maxf(capacity_m3, 0.001), 0.0, 1.0)
 		return (level - bottom) * (1.0 - sqrt(fraction))

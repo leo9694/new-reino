@@ -31,6 +31,7 @@ var unloaded: int
 var saves: int
 var storage: String
 var weather_for_cell: Callable
+var lake_supply: Callable
 var integrated_resources: bool
 var _window: Array[Vector2i] = []
 var _distant: Array[Vector2i] = []
@@ -199,6 +200,8 @@ func _step_cell(key: Vector2i, target_day: int, rain: float, stride: int, refres
 	var days: int = mini(age, stride - posmod(cell.last_day, stride))
 	if refresh_water.is_valid() and age <= 7:
 		refresh_water.call(key, cell.soil)
+	if cell.soil.biome >= 0 and cell.soil.bucket != null and lake_supply.is_valid():
+		cell.soil.lake_supply_mm = lake_supply.call(key, cell.soil, days)
 	if weather_for_cell.is_valid():
 		var weather: Soil.Weather = weather_for_cell.call(Soil.center(key), cell.soil, cell.last_day + days, days)
 		cell.soil.current_weather = weather

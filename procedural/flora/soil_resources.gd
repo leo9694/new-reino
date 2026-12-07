@@ -26,6 +26,7 @@ var shade: float
 var space: float = 1.0
 var current_weather: Weather
 var bucket: Bucket
+var lake_supply_mm: float
 
 
 func activate(point: Vector2, seed: int) -> void:
@@ -51,7 +52,8 @@ func step_reservoirs(days: int, fallback_rain: float) -> void:
 		air = current_weather.temperature
 	if biome >= 0:
 		rain = bucket.seasonal_precipitation(rain, air, days)
-	bucket.rainfall(days, rain, demand, bank_influence, air)
+	bucket.rainfall(days, rain, demand, bank_influence, air, lake_supply_mm if biome >= 0 else -1.0)
+	lake_supply_mm = 0.0
 	bucket.decompose(days)
 	sync_indices()
 

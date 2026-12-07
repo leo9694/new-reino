@@ -45,9 +45,10 @@ func _init(soil: Profile, hydration: float, fertility: float, organic: float) ->
 	litter = Vector2(0.42, 0.68) * organic
 
 
-func rainfall(days: int, precipitation_mm: float, demand: float, bank: float, air_temperature: float) -> void:
+func rainfall(days: int, precipitation_mm: float, demand: float, bank: float, air_temperature: float,
+		capillary_mm: float = -1.0) -> void:
 	var incoming: float = maxf(0.0, precipitation_mm)
-	var capillary: float = bank * 0.26 * days
+	var capillary: float = bank * 0.26 * days if capillary_mm < 0.0 else capillary_mm
 	temperature = air_temperature
 	water_input += incoming + capillary
 	var infiltration: float = minf(incoming * (0.44 + profile.permeability * 0.49), profile.capacity.x * 0.45 * days)

@@ -402,6 +402,33 @@ func refresh_flora_water(key: Vector2i, soil: FloraSoil) -> void:
 	soil.inundated = soil.depth_m > 0.035
 
 
+func supply_lake_bank(key: Vector2i, soil: FloraSoil, days: int) -> float:
+	if soil.inundated or soil.bank_influence <= 0.05:
+		return 0.0
+	var point: Vector2 = FloraSoil.center(key)
+	var chunk_key := Vector2i((point / Job.SIZE).floor())
+	var chunk: Chunk = chunks.get(chunk_key)
+	if chunk == null or chunk.flora_water == null:
+		return 0.0
+	var region: Hydrology.Region = hydrology.cache.touch(Hydrology.Watershed.key_at(point))
+	if region == null:
+		return 0.0
+	var shore: Riverbed.Surface = chunk.flora_water.lake_at(point.x, point.y, soil.altitude)
+	if shore == null or not region.lakes.has(shore.lake) or shore.lake_footprint < -1.5:
+		return 0.0
+	var lake: Hydrology.Depressions.Lake = shore.lake
+	var above_water: float = soil.altitude - (lake.level - lake.level_drop())
+	var proximity: float = 1.0 - smoothstep(0.25, 2.4, above_water)
+	var requested: float = minf(soil.bank_influence * 0.26 * days * proximity,
+			maxf(0.0, soil.bucket.profile.field_capacity.y - soil.bucket.liquid.y))
+	const VOLUME_PER_MM: float = FloraSoil.CELL_METERS * FloraSoil.CELL_METERS / 1000.0
+	var supplied: float = lake.draw_capillary(requested * VOLUME_PER_MM) / VOLUME_PER_MM
+	if supplied > 0.0:
+		region.lake_revision += 1
+		hydrology.lake_epoch += 1
+	return supplied
+
+
 func recruit_height(point: Vector2) -> float:
 	var key := Vector2i((point / Job.SIZE).floor())
 	var chunk: Chunk = chunks.get(key)

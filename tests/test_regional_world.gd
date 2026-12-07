@@ -60,6 +60,15 @@ func _validate_snow() -> void:
 	var melted: float = bucket.seasonal_precipitation(4.0, 6.0, 4)
 	_check(is_equal_approx(melted + bucket.snow_mm, 34.0) and bucket.snow_mm > 0.0, "degelo conserva massa")
 	_check(Balance.ice_cover(Balance.ice_cover(0.0, -10.0, 144000.0), 8.0, 144000.0) == 0.0, "gelo derrete")
+	var lake := Ecology.Soil.Riverbed.Depressions.Lake.new()
+	lake.capacity_m3 = 10.0
+	lake.volume_m3 = 8.0
+	var delivered: float = lake.draw_capillary(2.0)
+	var before: float = bucket.water_input
+	const CUBIC_METRES_PER_MM: float = Ecology.Soil.CELL_METERS * Ecology.Soil.CELL_METERS / 1000.0
+	bucket.rainfall(1, 0.0, 1.0, 1.0, 12.0, delivered / CUBIC_METRES_PER_MM)
+	_check(is_equal_approx(lake.volume_m3 + (bucket.water_input - before) * CUBIC_METRES_PER_MM, 8.0),
+			"transferência volumétrica do lago para a margem")
 
 
 func _validate_store() -> void:
