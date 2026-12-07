@@ -48,3 +48,4 @@ O histórico da cena finita pode ser reproduzido pela tag `fase-02-base` ou pelo
 - **F** — visualização 3D e mapas botânicos, comparador regional e medições em exploração prolongada com ecologia ativa.
 - **Etapa 14** — catálogo comum aos dois biomas, linhagens, variedades herdadas, mapa potencial e população residente no laboratório. A expansão para outros biomas depende da validação de diversidade em regiões conectadas e dos custos de ativação regional. [Relatório da etapa](GLOBAL_FLORA.md)
 - **Estabilização 2.0** — balanços locais, regressão integrada e ensaios de escala antes da expansão. A autorização técnica para a etapa 15 depende dos critérios e evidências no [relatório de estabilidade 2.0](WORLD_STABILITY_2.md).
+- **Etapa 15, preparação** — atlas experimental de 12 perfis, com mapa de cinco seeds e ecótonos contínuos. A ativação no mundo segue o gate da fundação. [Atlas regional](REGIONAL_BIOMES.md)

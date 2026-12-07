@@ -54,3 +54,5 @@ O laboratório isola cenários de abundância e armazena coortes esparsas por c�
 `Catalog` gera as definições históricas e `Registry` indexa os mesmos objetos por espécie, gênero, bioma e faixas ambientais. A simulação e o laboratório principais compartilham o catálogo. A identidade da espécie segue nas coortes, no banco de sementes e nos recursos. As células ativas guardam as duas variedades em proporção no banco, com leitura dos registros anteriores. [Decisões e limites](GLOBAL_FLORA.md)
 
 A estabilização 2.0 detalha a [integração](SYSTEM_INTEGRATION.md), [propriedade de estados](DATA_OWNERSHIP.md) e [ordem dos passos](SIMULATION_PIPELINE.md). A projeção de flora prepara a janela em fatias e publica a visão após percorrê-la.
+
+O atlas regional experimental é uma derivação da receita, com geometria continental compartilhada e perfis contínuos. Seu único chamador está na suíte headless. [Atlas e contratos da expansão](REGIONAL_BIOMES.md)
