@@ -22,6 +22,7 @@ var ground: StaticBody3D
 var _edge: MeshInstance3D
 var _floating_batches: Array[MultiMeshInstance3D] = []
 var _aquatic_batches: Dictionary[int, Array] = {}
+var _ice_slots: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
 
 
 func publish(job: Job, material: Material, contact_material: Material, water_material: Material = null) -> void:
@@ -84,15 +85,24 @@ func update_lakes() -> void:
 	if water == null or _water_lakes.is_empty():
 		return
 	var slots: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
+	var frozen: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
 	for i: int in range(_water_lakes.size()):
 		@warning_ignore("integer_division")
 		var lane: int = i / 4
 		var values: Vector4 = slots[lane]
 		values[i % 4] = _water_lakes[i].level_drop()
 		slots[lane] = values
+		values = frozen[lane]
+		values[i % 4] = _water_lakes[i].ice_cover
+		frozen[lane] = values
 	water.set_instance_shader_parameter(&"lake_drop_a", slots[0])
 	water.set_instance_shader_parameter(&"lake_drop_b", slots[1])
 	water.set_instance_shader_parameter(&"lake_drop_c", slots[2])
+	if frozen != _ice_slots:
+		water.set_instance_shader_parameter(&"lake_ice_a", frozen[0])
+		water.set_instance_shader_parameter(&"lake_ice_b", frozen[1])
+		water.set_instance_shader_parameter(&"lake_ice_c", frozen[2])
+		_ice_slots = frozen
 
 
 func apply_shadows(options: Options, gap: float) -> void:

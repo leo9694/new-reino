@@ -9,6 +9,9 @@ uniform float losses = 1.0;
 instance uniform vec4 lake_drop_a;
 instance uniform vec4 lake_drop_b;
 instance uniform vec4 lake_drop_c;
+instance uniform vec4 lake_ice_a;
+instance uniform vec4 lake_ice_b;
+instance uniform vec4 lake_ice_c;
 instance uniform vec4 biome_water_nw;
 instance uniform vec4 biome_water_ne;
 instance uniform vec4 biome_water_sw;
@@ -28,11 +31,11 @@ uniform vec3 sky_reflection : source_color = vec3(0.59, 0.76, 0.87);
 uniform vec3 foam : source_color = vec3(0.87, 0.94, 0.89);
 
 varying vec3 world_point;
-uniform float regional_ice = 0.0;
 varying vec2 current;
 varying vec4 water_data;
 varying float wet_depth;
 varying flat float lake_mask;
+varying flat float ice_cover;
 varying vec4 biome_water;
 varying float water_glow;
 
@@ -50,13 +53,17 @@ void vertex() {
 	float supply = COLOR.g * weather + COLOR.r * groundwater - COLOR.b * 0.037 * losses;
 	float threshold = mix(0.006, 0.044, COLOR.b);
 	float drop = 0.0;
+	ice_cover = 0.0;
 	if (slot >= 0) {
 		if (slot < 4) {
 			drop = lake_drop_a[slot];
+			ice_cover = lake_ice_a[slot];
 		} else if (slot < 8) {
 			drop = lake_drop_b[slot - 4];
+			ice_cover = lake_ice_b[slot - 4];
 		} else {
 			drop = lake_drop_c[slot - 8];
+			ice_cover = lake_ice_c[slot - 8];
 		}
 	} else {
 		// For a wide channel with fixed slope, Manning gives Q proportional to h^(5/3).
@@ -69,7 +76,7 @@ void vertex() {
 	float angle_a = dot(world_point.xz, vec2(0.93, 0.52)) - TIME * (1.06 + speed * 0.13);
 	float angle_b = dot(world_point.xz, vec2(-0.42, 1.14)) + TIME * 0.84;
 	float motion = smoothstep(0.015, 0.28, depth) * (0.018 + min(speed, 4.0) * 0.003 + rain_ripples * 0.009)
-			* CUSTOM0.y * (1.0 - biome_water.w * 0.64);
+			* CUSTOM0.y * (1.0 - biome_water.w * 0.64) * (1.0 - ice_cover * 0.97);
 	float wave = (sin(angle_a) + 0.52 * sin(angle_b)) * motion;
 	wet_depth = UV2.y - drop + wave;
 	VERTEX.y += wave - drop;
@@ -136,9 +143,15 @@ void fragment() {
 		float glow = water_glow * (0.045 + (1.0 - sunlight) * (0.25 + shimmer * detail * 0.62));
 		ALBEDO += vec3(0.045, 0.73, 0.81) * glow;
 	}
-	if (lake_mask > 0.5 && regional_ice > 0.0) {
-		float veins = abs(sin(world_point.x * 0.73 + sin(world_point.z * 0.37) * 2.0));
-		vec3 ice = mix(vec3(0.37, 0.58, 0.72), vec3(0.72, 0.87, 0.94), smoothstep(0.68, 0.98, veins));
-		ALBEDO = mix(ALBEDO, ice * mix(0.50, 1.0, sunlight), regional_ice * 0.94);
+	if (ice_cover > 0.0) {
+		vec2 ice_uv = world_point.xz * 0.12;
+		vec2 grain = vec2(0.5);
+		if (detail > 0.01) {
+			grain = texture(pattern, ice_uv).gb;
+		}
+		float veins = (1.0 - smoothstep(0.012, 0.062, abs(grain.x - grain.y * 0.52 - 0.24))) * detail;
+		vec3 ice = mix(vec3(0.31, 0.54, 0.69), vec3(0.66, 0.80, 0.88), clamp(veins * 0.48 + grain.y * 0.37, 0.0, 1.0));
+		ALBEDO = mix(ALBEDO, ice * mix(0.50, 1.0, sunlight) * (FRONT_FACING ? 1.0 : 0.75), ice_cover * 0.94);
+		ALPHA = mix(ALPHA, 0.97 * edge, ice_cover);
 	}
 }

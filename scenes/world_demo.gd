@@ -828,13 +828,7 @@ func _update_atmosphere() -> void:
 	_rain.shade_at(daylight)
 	_distant_landscape.shade_at(daylight, twilight)
 	_ocean.shade_at(direction, daylight, twilight)
-	var ice: float = 0.0
-	if settings.regional_version > 0:
-		var region: Manager.Hydrology.Region = stream.hydrology.cache.touch(Manager.Hydrology.Watershed.key_at(global_flat()))
-		if region != null:
-			for lake: Manager.Hydrology.Depressions.Lake in region.lakes:
-				ice = maxf(ice, lake.ice_cover)
-	stream.shade_water(daylight, ice)
+	stream.shade_water(daylight)
 
 
 func apply_graphics(use_current_resolution: bool = false) -> void:

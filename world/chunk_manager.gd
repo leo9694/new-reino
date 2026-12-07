@@ -315,8 +315,7 @@ func nearest_aquatic_site(from: Vector2) -> Vector2:
 	return best
 
 
-func shade_water(daylight: float, ice: float = 0.0) -> void:
-	_water_material.set_shader_parameter(&"regional_ice", ice)
+func shade_water(daylight: float) -> void:
 	_water_material.set_shader_parameter(&"sunlight", daylight)
 
 
