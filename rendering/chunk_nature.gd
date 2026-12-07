@@ -104,7 +104,7 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 static func _density(options: Options, kind: int, variant: int) -> float:
 	match kind:
 		Scatter.Kind.FLOWER, Scatter.Kind.LUMINOUS_FLOWER: return options.flowers
-		Scatter.Kind.GRASS: return options.grass
+		Scatter.Kind.GRASS, Scatter.Kind.REEDS: return options.grass
 		Scatter.Kind.DRY: return options.grass if variant == 1 else options.shrubs
 		Scatter.Kind.SHRUB, Scatter.Kind.FERN, Scatter.Kind.MUSHROOM, Scatter.Kind.AGAVE, Scatter.Kind.PADDLE_CACTUS:
 			return options.shrubs
@@ -121,7 +121,7 @@ func preview_step(cells: Dictionary[Vector2i, PackedVector4Array], origin_cell: 
 		var batch: int = _preview_batches[_preview_cursor]
 		_preview_cursor += 1
 		var kind: int = Scatter.kind_of(batch)
-		if Scatter.is_rock(kind) or kind == Scatter.Kind.MUSHROOM:
+		if Scatter.is_rock(kind) or kind in [Scatter.Kind.MUSHROOM, Scatter.Kind.REEDS]:
 			continue
 		_preview_batch(batch, kind, cells, origin_cell, options)
 		_update_batch(batches[batch], bank, batch, options, gap)

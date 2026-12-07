@@ -20,6 +20,24 @@ const TREES: Array[Vector4] = [
 const LEAVES = Palette.LEAVES
 
 
+static func palm(mesh: Builder, variant: int, tier: int) -> void:
+	var height: float = 6.3 + variant * 1.45
+	var top := Vector3(-0.75 + variant * 1.7, height, 0.24)
+	mesh.material_kind = MaterialIds.Kind.BARK
+	mesh.tube(PackedVector3Array([Vector3.ZERO, top * 0.42 - Vector3.RIGHT * 0.31, top * 0.77, top]),
+			PackedFloat32Array([0.28, 0.21, 0.17, 0.15]), 7 - tier, Color("#9e8060"), 0.74, 0.08)
+	mesh.material_kind = MaterialIds.Kind.LEAF
+	var shade := Color("#428052")
+	var light := Color("#a9c36e")
+	for index: int in range(8 - tier):
+		var angle: float = index * 2.399
+		var ray := Vector3(cos(angle), 0.0, sin(angle))
+		var reach: float = 1.7 + (index % 3) * 0.43
+		var elbow: Vector3 = top + ray * reach * 0.46 + Vector3.UP * (0.68 - (index % 3) * 0.12)
+		var end: Vector3 = top + ray * reach - Vector3.UP * (0.25 + index % 2 * 0.40)
+		_blade(mesh, top, elbow, end, ray, 0.34 if tier < 2 else 0.26, shade, light, tier)
+
+
 static func regional_tree(mesh: Builder, kind: int, variant: int, tier: int) -> void:
 	# 0 conifer, 1 titan, 2 swamp tree, 3 luminous.
 	var height: float = [7.0, 27.0, 6.8, 6.3][kind] * (1.0 + variant * 0.14)

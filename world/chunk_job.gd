@@ -169,6 +169,9 @@ func _water_at(point: Vector2) -> float:
 	if water_volume == null:
 		return 0.0
 	if water_volume.flooded_at(point):
+		if _field.climate.atlas != null and _field.climate.atlas.region_at(_origin + point) == 10:
+			var depth: float = water_volume.depth_at(Vector3(point.x, surface_at(point).x, point.y), 1.0, 1.0, 1.0)
+			return -depth if depth > 0.03 else -1.0
 		return -1.0
 	var nearest: Vector2i = Vector2i((point / STEP).round()).clamp(Vector2i.ZERO, Vector2i(CELLS, CELLS))
 	return water_mesh.wet_ground[nearest.y * (CELLS + 1) + nearest.x]

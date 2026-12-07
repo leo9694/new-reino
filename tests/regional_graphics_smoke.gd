@@ -53,6 +53,14 @@ func _run() -> void:
 			kinds[kind] = true
 			if Demo.Manager.Scatter.is_canopy(kind):
 				canopy += chunk.nature.batches[batch].multimesh.instance_count
+		if biome == 4:
+			_check(Demo.Manager.Scatter.Kind.TITAN in kinds, "árvores monumentais instanciadas pelo streaming")
+		if biome == 6:
+			_check(Demo.Manager.Scatter.Kind.CONIFER in kinds, "coníferas instanciadas pelo streaming")
+		if biome == 10:
+			_check(Demo.Manager.Scatter.Kind.SWAMP_TREE in kinds, "árvores de raízes expostas no pântano")
+		if biome == 11:
+			_check(Demo.Manager.Scatter.Kind.LUMINOUS_TREE in kinds, "árvores luminescentes instanciadas pelo streaming")
 		print("Bioma %02d %s · %.0f,%.0f · solo %.1f m · lotes %d · copas %d · formas %s · associações %d" % [
 			biome + 1, Atlas.NAMES[biome], destination.x, destination.y, _demo.stream.field.height(destination.x, destination.y),
 			chunk.nature.batches.size(), canopy, str(kinds.keys()),
@@ -62,12 +70,15 @@ func _run() -> void:
 			if biome == 11:
 				_demo.world_time.advance(posmod(23 * 60 - _demo.world_time.minute, 1440))
 				_demo._update_atmosphere()
+				_check(float(_demo.stream.painter.luminous.get_shader_parameter(&"night_emission")) > 0.65,
+						"o céu noturno ativa emissão")
 				await _capture(output.path_join("bioma_12_noite.png"))
 			if biome == 8:
 				var weather: Demo.Atmosphere.Weather = _demo.local_weather
 				weather.temperature = -7.0
 				weather.rain = 1.0
 				_demo._project_weather(true)
+				_check(float(_demo._rain._material.get_shader_parameter(&"snow_fraction")) > 0.95, "nevasca usa flocos")
 				await _capture(output.path_join("bioma_09_nevasca_controlada.png"))
 	print("Biomas regionais em jogo: %d falhas." % _failures)
 	quit(int(_failures > 0))
