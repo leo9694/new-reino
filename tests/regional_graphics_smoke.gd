@@ -192,6 +192,10 @@ func _capture_signature(atlas: Atlas, biome: int, output: String) -> PhotoSubjec
 	var low: PhotoSubject = _find_subject(atlas, biome, [Scatter.Kind.SIGNATURE_GROUND])
 	_check(mineral != null, "cristal publicado em " + Atlas.NAMES[biome])
 	_check(flora != null and low != null, "flora assinatura publicada em " + Atlas.NAMES[biome])
+	if mineral != null and flora != null and low != null:
+		print("Galeria %02d · cristal %d · flora média %d · flora rasteira %d" % [biome + 1,
+				mineral.variant % Scatter.Crystals.RECIPES_PER_BIOME, flora.variant % Scatter.Signature.FORMS_PER_BIOME,
+				low.variant % Scatter.Signature.FORMS_PER_BIOME])
 	if mineral != null:
 		await _capture_subject(mineral, output.path_join("cristais_%02d.png" % (biome + 1)))
 	if flora != null:
@@ -232,7 +236,6 @@ func _find_subject(atlas: Atlas, biome: int, kinds: Array[int]) -> PhotoSubject:
 
 
 func _capture_subject(subject: PhotoSubject, path: String) -> void:
-	var original: Camera3D = root.get_camera_3d()
 	var bounds: AABB = subject.world_bounds
 	var target: Vector3 = bounds.get_center() + Vector3.UP * bounds.size.y * 0.03
 	var distance: float = maxf(bounds.size.x, maxf(bounds.size.y, bounds.size.z)) * 1.27
@@ -256,7 +259,7 @@ func _capture_subject(subject: PhotoSubject, path: String) -> void:
 	camera.fov = 53.0
 	camera.make_current()
 	await _capture(path)
-	original.make_current()
+	_demo.explorer.camera.make_current()
 	camera.queue_free()
 
 
@@ -377,6 +380,7 @@ func _capture_undergrowth(node: MultiMeshInstance3D, path: String, height: float
 	camera.look_at(target)
 	camera.make_current()
 	await _capture(path)
+	_demo.explorer.camera.make_current()
 	camera.queue_free()
 
 
