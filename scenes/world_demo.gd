@@ -73,7 +73,6 @@ var _distant_landscape := DistantLandscape.new()
 var _ocean := Ocean.new()
 var painted_sky := PaintedSky.new()
 var _water_environment: Environment
-var _air_background: Color
 var _submerged: bool
 var _water_sample_at: int
 var _pending_dive := Vector2.INF
@@ -319,13 +318,9 @@ func _update_camera_water() -> void:
 	var submerged: bool = depth > (0.022 if _submerged else 0.055)
 	if submerged != _submerged:
 		_submerged = submerged
-		if submerged:
-			_air_background = $Environment.environment.background_color
-		else:
-			$Environment.environment.background_color = _air_background
 		stream.set_camera_submerged(submerged)
 		_rain.set_submerged(submerged)
-		painted_sky.visible = not submerged
+		painted_sky.set_submerged(submerged)
 		_distant_landscape.visible = not submerged
 		_water_sample_at = 0
 	if submerged and _water_environment == null:
@@ -352,7 +347,7 @@ func _update_camera_water() -> void:
 			var haze: Color = habitat.tint.darkened(0.12 + dim * 0.47)
 			_water_environment.background_color = haze
 			_water_environment.fog_light_color = haze
-			$Environment.environment.background_color = haze
+			painted_sky.set_underwater_haze(haze)
 			_ocean.set_underwater_haze(haze)
 			_rain.update_underwater(habitat.turbidity, habitat.current)
 			_water_environment.fog_depth_end = lerpf(37.0, 8.0, habitat.turbidity)

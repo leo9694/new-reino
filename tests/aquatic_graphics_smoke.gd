@@ -8,6 +8,7 @@ var failures: int
 var output: String
 var coastal_only: bool
 var ocean_only: bool
+var ecotone_only: bool
 var biome_ids: PackedInt32Array
 
 
@@ -27,6 +28,7 @@ func _run() -> void:
 					biome_ids.append(int(id))
 		coastal_only = coastal_only or argument == "--coastal-only"
 		ocean_only = ocean_only or argument == "--ocean-only"
+		ecotone_only = ecotone_only or argument == "--ecotone-only"
 	if not output.is_empty():
 		DirAccess.make_dir_recursive_absolute(output)
 	root.add_child(demo)
@@ -40,6 +42,10 @@ func _run() -> void:
 	demo._update_atmosphere()
 	if ocean_only:
 		await _capture_ocean()
+		_finish()
+		return
+	if ecotone_only:
+		await _capture_triple(atlas)
 		_finish()
 		return
 	if not biome_ids.is_empty():
@@ -105,6 +111,49 @@ func _capture_ocean() -> void:
 			"perfil oceânico ligado à coluna marinha")
 	await _capture("oceano")
 	await _measure_water("oceano_submerso")
+
+
+func _capture_triple(atlas: Demo.Climate.Atlas) -> void:
+	var size: Vector2 = demo.stream.field.geography.half_extent
+	var target := Vector2.INF
+	var highest: float = 0.14
+	for z: int in range(-28, 29):
+		for x: int in range(-28, 29):
+			var point: Vector2 = Vector2(x + 0.33, z + 0.67) * size / 32.0
+			var weights: Vector3 = atlas.material_weights(point, atlas.material_regions(point))
+			if weights.z > highest and demo.stream.field.height(point.x, point.y) > Demo.Manager.Field.Geography.SEA_LEVEL + 8.0:
+				highest = weights.z
+				target = point
+	_check(target.is_finite(), "encontro terrestre de três biomas")
+	if not target.is_finite():
+		return
+	demo.locate_geography(target)
+	await _wait_ground()
+	print("Ecótono triplo · %s · influências %s" % [str(target), str(atlas.material_weights(target, atlas.material_regions(target)))])
+	await _capture("ecotono-triplo")
+	await _capture_crossing_river(atlas)
+
+
+func _capture_crossing_river(atlas: Demo.Climate.Atlas) -> void:
+	var nearest := Vector2.INF
+	var distance: float = INF
+	for basin: Demo.Manager.Hydrology.Region in demo.stream.hydrology.cache.regions():
+		for reach: Demo.Manager.Hydrology.Region.Rivers.Reach in basin.reaches:
+			if not reach.renderable or atlas.region_at(reach.a) == atlas.region_at(reach.b):
+				continue
+			var middle: Vector2 = (reach.a + reach.b) * 0.5
+			var diff: float = middle.distance_squared_to(demo.global_flat())
+			if diff < distance:
+				distance = diff
+				nearest = middle
+	if nearest.is_finite():
+		demo.locate_geography(nearest)
+		await _wait_ground()
+		demo.explorer.camera.rotation.x = -0.52
+		print("Rio em fronteira do atlas · %s" % str(nearest))
+		await _capture("rio-na-fronteira")
+	else:
+		print("Nenhum curso com fronteira entre os extremos da amostra publicada.")
 
 
 func _capture_biome(atlas: Demo.Climate.Atlas, biome: int) -> void:

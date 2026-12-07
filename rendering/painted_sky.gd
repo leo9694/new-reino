@@ -79,6 +79,18 @@ func apply_weather(cloud: float, wind: Vector2) -> void:
 		material.set_shader_parameter(&"weather_cover", cloud)
 
 
+func set_submerged(active: bool) -> void:
+	if cloud_layer == null:
+		return
+	cloud_layer.visible = not active
+	material_override.set_shader_parameter(&"submerged", active)
+
+
+func set_underwater_haze(color: Color) -> void:
+	if material_override != null:
+		material_override.set_shader_parameter(&"underwater_haze", color)
+
+
 func follow(camera: Camera3D, delta: float, anchor: Vector2i) -> void:
 	if cloud_layer == null:
 		return
