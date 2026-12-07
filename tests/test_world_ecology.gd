@@ -81,12 +81,58 @@ func _initialize() -> void:
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)
 	var failures: int = int(not good) + int(not _check_seasonal_cover()) + _check_long_evolution()
+	for seed_value: int in [28491, 63827, -1252060816]:
+		failures += int(not _check_rare_regional_reload(seed_value))
 	print("Ecologia do mundo: %d seeds, %d falhas." % [LONG_SEEDS.size(), failures])
 	quit(int(failures > 0))
 
 
 func _soil(key: Vector2i) -> Soil:
 	return Soil.sample(_field, key)
+
+
+func _check_rare_regional_reload(seed_value: int) -> bool:
+	var folder: String = "user://regional_rare_%d_%d" % [OS.get_process_id(), seed_value]
+	var ecology := Ecology.new(seed_value, folder, true)
+	var settings := Settings.new()
+	settings.world_seed = seed_value
+	settings.regional_version = Field.Seed.REGIONAL_LANDSCAPE_VERSION
+	var field := Field.new(settings)
+	var key := Vector2i((field.climate.atlas.destinations[11] / Soil.CELL_METERS).floor())
+	var species: Ecology.Population.Genome
+	for plant: Ecology.Population.Genome in ecology.population.catalog.species:
+		if plant.light_emission > 0.0 and plant.rarity >= Ecology.Population.Genome.Rarity.RARE:
+			species = plant
+			break
+	if species == null:
+		printerr("Catálogo sem espécie rara emissiva na seed ", seed_value)
+		return false
+	var soil: Soil = Soil.sample(field, key)
+	soil.activate(Soil.center(key), seed_value)
+	ecology.population.add_cell(key, soil, false)
+	var cell: Ecology.Population.Cell = ecology.population.cells[key]
+	var cohort := Ecology.Population.Cohort.new()
+	cohort.adults = 1.0
+	cohort.biomass = species.biomass
+	cohort.strain = Ecology.Recruits.Registry.variety(species, key)
+	cohort.seed_strain = cohort.strain
+	cell.residents[species.id] = cohort
+	cell.last_day = 365
+	var saved: bool = ecology._save_cell(key)
+	var reopened := Ecology.new(seed_value, folder, true)
+	var good: bool = saved and reopened._load_cell(key)
+	if good:
+		var copy: Ecology.Population.Cell = reopened.population.cells[key]
+		var genome: Ecology.Population.Genome = reopened.population.catalog.by_id[species.id]
+		good = copy.last_day == 365 and copy.residents.has(species.id) and copy.soil.biome == 11 \
+				and copy.residents[species.id].strain == cohort.strain and copy.residents[species.id].seed_strain == cohort.seed_strain \
+				and genome.visual.signature == species.visual.signature and genome.visual.form == species.visual.form
+	for file: String in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	DirAccess.remove_absolute(folder)
+	if not good:
+		printerr("Recarga regional da variedade rara na seed ", seed_value)
+	return good
 
 
 func _check_seasonal_cover() -> bool:

@@ -10,6 +10,12 @@ var _demo: Demo
 var _failures: int
 
 
+class PhotoSubject:
+	var world_bounds: AABB
+	var distance: float = INF
+	var variant: int
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -20,6 +26,7 @@ func _run() -> void:
 	var selected_biomes: Array[int] = []
 	var comparison: bool = false
 	var show_hud: bool = true
+	var signature_gallery: bool = false
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--capture-dir="):
 			output = argument.trim_prefix("--capture-dir=")
@@ -30,6 +37,8 @@ func _run() -> void:
 			show_hud = false
 		if argument == "--clean":
 			show_hud = false
+		if argument == "--signature-gallery":
+			signature_gallery = true
 		if argument.begins_with("--biome="):
 			var index: String = argument.trim_prefix("--biome=")
 			if not index.is_valid_int() or not int(index) in range(1, Atlas.NAMES.size() + 1):
@@ -116,6 +125,7 @@ func _run() -> void:
 			biome + 1, Atlas.NAMES[biome], destination.x, destination.y, _demo.stream.field.height(destination.x, destination.y),
 			chunk.nature.batches.size(), canopy, str(kinds.keys()),
 			_demo.ecology.population.catalog.registry.by_biome.get(biome, []).size()])
+		var mineral: PhotoSubject
 		if not output.is_empty():
 			limit = Time.get_ticks_msec() + 45000
 			while _demo.stream.busy() and Time.get_ticks_msec() < limit:
@@ -124,6 +134,8 @@ func _run() -> void:
 			await _capture(output.path_join("bioma_%02d.png" % (biome + 1)))
 			if palm != null:
 				await _capture_palm(palm, output)
+			if signature_gallery:
+				mineral = await _capture_signature(atlas, biome, output)
 		if biome == 11:
 			_verify_luminous_coverage(atlas)
 			_check(float(_demo.stream._water_material.get_shader_parameter(&"sunlight")) > 0.75,
@@ -148,6 +160,8 @@ func _run() -> void:
 				var grass: MultiMeshInstance3D = _visible_luminous().get(Scatter.Kind.LUMINOUS_GRASS)
 				if grass != null:
 					await _capture_undergrowth(grass, output.path_join("bioma_12_grama.png"), 0.29)
+				if mineral != null:
+					await _capture_subject(mineral, output.path_join("cristais_12_noite.png"))
 		if biome == 8:
 			var weather: Demo.Atmosphere.Weather = _demo.local_weather
 			weather.temperature = -7.0
@@ -156,8 +170,116 @@ func _run() -> void:
 			_check(float(_demo._rain._material.get_shader_parameter(&"snow_fraction")) > 0.95, "nevasca usa flocos")
 			if not output.is_empty():
 				await _capture(output.path_join("bioma_09_nevasca_controlada.png"))
+		if biome == 5 and signature_gallery and not output.is_empty():
+			await _capture_seasons(output)
+		if biome in [3, 9] and signature_gallery and not output.is_empty():
+			await _capture_other_region(atlas, biome, output)
 	print("Biomas regionais em jogo: %d falhas." % _failures)
 	quit(int(_failures > 0))
+
+
+func _capture_signature(atlas: Atlas, biome: int, output: String) -> PhotoSubject:
+	var mineral: PhotoSubject = _find_subject(atlas, biome, [Scatter.Kind.CRYSTAL])
+	var flora: PhotoSubject = _find_subject(atlas, biome, [Scatter.Kind.SIGNATURE_MID])
+	var low: PhotoSubject = _find_subject(atlas, biome, [Scatter.Kind.SIGNATURE_GROUND])
+	_check(mineral != null, "cristal publicado em " + Atlas.NAMES[biome])
+	_check(flora != null and low != null, "flora assinatura publicada em " + Atlas.NAMES[biome])
+	if mineral != null:
+		await _capture_subject(mineral, output.path_join("cristais_%02d.png" % (biome + 1)))
+	if flora != null:
+		await _capture_subject(flora, output.path_join("flora_%02d.png" % (biome + 1)))
+	if low != null:
+		await _capture_subject(low, output.path_join("rasteira_%02d.png" % (biome + 1)))
+	return mineral
+
+
+func _find_subject(atlas: Atlas, biome: int, kinds: Array[int]) -> PhotoSubject:
+	var best: PhotoSubject
+	var explorer: Vector3 = _demo.explorer.position
+	for key: Vector2i in _demo.stream.chunks:
+		var chunk: Demo.Manager.Chunk = _demo.stream.chunks[key]
+		var origin: Vector2 = Vector2(key) * Demo.Manager.Job.SIZE
+		for batch: int in chunk.nature.batches:
+			var kind: int = Scatter.kind_of(batch)
+			if kind not in kinds:
+				continue
+			var node: MultiMeshInstance3D = chunk.nature.batches[batch]
+			if not node.is_visible_in_tree():
+				continue
+			var variant: int = Scatter.variant_of(batch)
+			var instances: MultiMesh = node.multimesh
+			for i: int in range(instances.visible_instance_count):
+				var placement: Transform3D = instances.get_instance_transform(i)
+				var point: Vector3 = node.to_global(placement.origin)
+				var distance: float = explorer.distance_squared_to(point)
+				if best != null and distance >= best.distance:
+					continue
+				if atlas.region_at(origin + Vector2(placement.origin.x, placement.origin.z)) != biome:
+					continue
+				best = PhotoSubject.new()
+				best.distance = distance
+				best.variant = variant
+				best.world_bounds = node.global_transform * (placement * instances.mesh.get_aabb())
+	return best
+
+
+func _capture_subject(subject: PhotoSubject, path: String) -> void:
+	var original: Camera3D = root.get_camera_3d()
+	var bounds: AABB = subject.world_bounds
+	var target: Vector3 = bounds.get_center() + Vector3.UP * bounds.size.y * 0.03
+	var distance: float = maxf(bounds.size.x, maxf(bounds.size.y, bounds.size.z)) * 1.27
+	var origin: Vector2 = Vector2(_demo.stream.anchor) * Demo.Manager.Job.SIZE
+	var best: Vector3
+	var rise: float = INF
+	for direction: Vector3 in [Vector3(0.68, 0.38, 0.74), Vector3(-0.68, 0.38, 0.74),
+			Vector3(0.68, 0.38, -0.74), Vector3(-0.68, 0.38, -0.74)]:
+		var point: Vector3 = target + distance * direction
+		var plane: Vector2 = origin + Vector2(point.x, point.z)
+		var ground: float = _demo.stream.field.height(plane.x, plane.y)
+		var lift: float = maxf(0.0, ground - point.y + 0.28)
+		if lift < rise:
+			best = point + Vector3.UP * lift
+			rise = lift
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.position = best
+	camera.look_at(target)
+	camera.near = 0.035
+	camera.fov = 53.0
+	camera.make_current()
+	await _capture(path)
+	original.make_current()
+	camera.queue_free()
+
+
+func _capture_seasons(output: String) -> void:
+	var original: float = _demo.local_weather.annual
+	for index: int in range(4):
+		_demo.local_weather.annual = [0.10, 0.38, 0.65, 0.89][index]
+		_demo._project_weather(true)
+		await _capture(output.path_join("temperada_estacao_%d.png" % (index + 1)))
+	_demo.local_weather.annual = original
+	_demo._project_weather(true)
+
+
+func _capture_other_region(atlas: Atlas, biome: int, output: String) -> void:
+	var destination: Vector2 = atlas.destinations[biome]
+	var secondary: Vector2 = destination
+	for distance: float in [1350.0, 850.0, 500.0]:
+		for direction: Vector2 in [Vector2.RIGHT, Vector2.UP, Vector2.LEFT, Vector2.DOWN]:
+			var point: Vector2 = destination + direction * distance
+			if atlas.region_at(point) == biome and _demo.stream.field.height(point.x, point.y) > 0.0:
+				secondary = point
+				break
+		if secondary != destination:
+			break
+	if secondary == destination:
+		return
+	_demo.locate_geography(secondary)
+	var deadline: int = Time.get_ticks_msec() + 50000
+	while _demo.stream.busy() and Time.get_ticks_msec() < deadline:
+		await process_frame
+	await _capture(output.path_join("bioma_%02d_outra_regiao.png" % (biome + 1)))
 
 
 func _visible_luminous() -> Dictionary[int, MultiMeshInstance3D]:

@@ -22,7 +22,8 @@ func _initialize() -> void:
 	_validate_store()
 	_validate_regional_art()
 	if OS.get_cmdline_user_args().has("--long-stability"):
-		_audit_isolated_plots()
+		for seed_value: int in [28491, -1252060816, 63827]:
+			_audit_isolated_plots(seed_value)
 	print("Mundo regional: %d seeds, %d falhas." % [Seeds.size() + GENERATED_SEEDS, _failures])
 	quit(int(_failures > 0))
 
@@ -41,6 +42,7 @@ func _validate_regional_art() -> void:
 	_check(bright > 0 and bright < colony.get_width() * colony.get_height() / 2.0, "emissão ocupa manchas definidas")
 	var bank := NatureLibrary.new()
 	_validate_crystals(bank)
+	_validate_signature_plants(bank)
 	var settings := Field.Settings.new()
 	settings.world_seed = -1252060816
 	settings.regional_version = Atlas.VERSION
@@ -95,6 +97,32 @@ func _validate_crystals(bank: NatureLibrary) -> void:
 	print("Cristais: %d receitas verificadas em três LODs." % (Atlas.NAMES.size() * recipes))
 
 
+func _validate_signature_plants(bank: NatureLibrary) -> void:
+	var forms: int = NatureLibrary.Scatter.Signature.FORMS_PER_BIOME
+	for biome: int in range(Atlas.NAMES.size()):
+		for kind: int in [NatureLibrary.Scatter.Kind.SIGNATURE_MID, NatureLibrary.Scatter.Kind.SIGNATURE_GROUND]:
+			var silhouettes: Dictionary[AABB, bool] = {}
+			for form: int in range(forms):
+				var variant: int = biome * forms + form
+				var detailed: ArrayMesh = bank.mesh_for(kind, 0, variant)
+				var reduced: ArrayMesh = bank.mesh_for(kind, 2, variant)
+				var bounds: AABB = detailed.get_aabb()
+				var sides: PackedVector3Array = detailed.get_faces()
+				_check(bounds.size.y > 0.10 and sides.size() <= 1800 and reduced.get_faces().size() < sides.size(),
+						"silhueta e orçamento da assinatura %d/%d/%d" % [biome, kind, form])
+				for i: int in range(0, sides.size(), 3):
+					_check((sides[i + 1] - sides[i]).cross(sides[i + 2] - sides[i]).length_squared() > 1e-11,
+							"triângulo válido da assinatura %d/%d/%d" % [biome, kind, form])
+				silhouettes[bounds] = true
+			_check(silhouettes.size() == forms, "formas próprias em " + Atlas.NAMES[biome])
+	var observed: Dictionary[int, bool] = {}
+	for sample_id: int in range(256):
+		observed[NatureLibrary.Scatter.signature_form(0.55, sample_id * 7121)] = true
+	_check(observed.size() == forms and NatureLibrary.Scatter.signature_form(0.06, 0)
+			!= NatureLibrary.Scatter.signature_form(0.97, 0), "habitat altera a flora dominante e permite diversidade local")
+	print("Flora assinatura: %d receitas regionais de sub-bosque e solo verificadas em dois LODs." % (Atlas.NAMES.size() * forms * 2))
+
+
 func _validate_world(seed_value: int) -> void:
 	var settings := Field.Settings.new()
 	settings.world_seed = seed_value
@@ -130,8 +158,9 @@ func _validate_world(seed_value: int) -> void:
 		_check(restored != null and restored.cells[key].soil.biome == biome, "estado ecológico regional preservado")
 
 
-func _audit_isolated_plots() -> void:
+func _audit_isolated_plots(seed_value: int) -> void:
 	var settings := Field.Settings.new()
+	settings.world_seed = seed_value
 	settings.regional_version = Field.Seed.REGIONAL_LANDSCAPE_VERSION
 	var field := Field.new(settings)
 	var atmosphere := Climate.new(settings)
@@ -161,7 +190,13 @@ func _audit_isolated_plots() -> void:
 		_check(bucket.snow_mm >= 0.0 and bucket.snow_mm <= Ecology.Soil.Bucket.MAX_SNOW_WATER_MM
 				and is_equal_approx(bucket.snow_input, bucket.snow_mm + bucket.snow_melt + bucket.snow_export),
 				"balanço sazonal em " + Atlas.NAMES[index])
-		print("%s · coortes %d → %d · neve %.1f mm · cobertura %.1f%%" % [Atlas.NAMES[index],
+		_check(bucket.liquid.is_finite() and bucket.liquid == bucket.liquid.max(Vector2.ZERO)
+				and bucket.minerals.is_finite() and bucket.minerals == bucket.minerals.max(Vector3.ZERO),
+				"reservas válidas em " + Atlas.NAMES[index])
+		var restored: Ecology.Population = Ecology.State.restore(catalog, Ecology.State.snapshot(population, cells[index]))
+		_check(restored != null and restored.cells[cells[index]].soil.bucket.snapshot() == bucket.snapshot(),
+				"estoques regionais persistem após um século em " + Atlas.NAMES[index])
+		print("Seed %d · %s · coortes %d → %d · neve %.1f mm · cobertura %.1f%%" % [seed_value, Atlas.NAMES[index],
 			initial_counts[index], cell.residents.size(), bucket.snow_mm, cell.soil.cover * 100.0])
 
 
