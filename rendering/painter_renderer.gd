@@ -11,6 +11,7 @@ var foliage := ShaderMaterial.new()
 var grass := ShaderMaterial.new()
 var luminous := ShaderMaterial.new()
 var crystal_glass := ShaderMaterial.new()
+var aquatic := ShaderMaterial.new()
 var bank := preload("res://rendering/procedural_material_bank.gd").new()
 var library_enabled: bool = true
 var scales := PackedFloat32Array()
@@ -27,6 +28,8 @@ func _init() -> void:
 	grass.shader = foliage.shader
 	luminous.shader = foliage.shader
 	crystal_glass.shader = preload("res://rendering/painterly_crystal.gdshader")
+	aquatic.shader = foliage.shader
+	aquatic.set_shader_parameter(&"aquatic_motion", true)
 	luminous.set_shader_parameter(&"luminous_plant", true)
 	grass.set_shader_parameter(&"grass_motion", true)
 	ground.set_shader_parameter(&"terrain_surface", true)
@@ -73,7 +76,7 @@ func apply(look: Look, profile: Options.Profile) -> void:
 	ground.set_shader_parameter(&"detailed_brush", profile != Options.Profile.ULTRA)
 	ground.set_shader_parameter(&"micro_normals", profile != Options.Profile.ULTRA)
 	ground.set_shader_parameter(&"slope_projection", profile != Options.Profile.ULTRA)
-	for material: ShaderMaterial in [ground, solid, foliage, grass, luminous, crystal_glass]:
+	for material: ShaderMaterial in [ground, solid, foliage, grass, luminous, crystal_glass, aquatic]:
 		material.set_shader_parameter(&"strength", look.strength)
 		material.set_shader_parameter(&"softness", look.softness)
 		material.set_shader_parameter(&"warm_tint", look.sun_tint)

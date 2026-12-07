@@ -138,7 +138,9 @@ func _founders(region: Vector2i, soil: Soil) -> Array:
 			var suitable: Array[Genome] = []
 			var candidates: Array = catalog.registry.by_biome.get(soil.biome, []) if soil.biome >= 0 else \
 					catalog.registry.candidates(soil.temperature, soil.desert, soil.inundated)
-			if neighbors != 0:
+			if soil.biome >= 0 and soil.inundated:
+				candidates = catalog.registry.aquatic
+			elif neighbors != 0:
 				candidates = candidates.duplicate()
 				var seen: Dictionary[int, bool] = {}
 				for plant: Genome in candidates:

@@ -17,6 +17,7 @@ const Grid = preload("res://procedural/geometry/height_grid.gd")
 const Job = preload("res://world/chunk_job.gd")
 const Chunk = preload("res://world/terrain_chunk.gd")
 const FloraSoil = preload("res://procedural/flora/soil_resources.gd")
+const Aquatic = Job.Aquatic
 
 const BUDGET_USEC: int = 1800
 const NATURE_SLICE_USEC: int = 400
@@ -249,7 +250,8 @@ func camera_water_depth(position: Vector3) -> float:
 	var chunk: Chunk = chunks.get(logical_key(position))
 	if position.y < Field.Geography.SEA_LEVEL and chunk != null:
 		var flat := Vector2(position.x - chunk.position.x, position.z - chunk.position.z)
-		if chunk.surface_height(flat) < Field.Geography.SEA_LEVEL:
+		var ground: float = chunk.surface_height(flat)
+		if ground < Field.Geography.SEA_LEVEL and position.y >= ground - 0.07:
 			return Field.Geography.SEA_LEVEL - position.y
 	if chunk == null or chunk.water_volume == null:
 		return 0.0
@@ -262,6 +264,51 @@ func camera_water_depth(position: Vector3) -> float:
 
 func set_camera_submerged(submerged: bool) -> void:
 	_water_material.set_shader_parameter(&"camera_submerged", submerged)
+
+
+func aquatic_at(point: Vector2, temperature: float = 13.0, ice: float = 0.0) -> Aquatic.Sample:
+	var key := Vector2i((point / Job.SIZE).floor())
+	var chunk: Chunk = chunks.get(key)
+	if chunk == null:
+		return null
+	var local: Vector2 = point - Vector2(key) * Job.SIZE
+	var floor_height: float = chunk.surface_height(local)
+	var depth: float = camera_water_depth(Vector3(chunk.position.x + local.x, floor_height + 0.015, chunk.position.z + local.y))
+	var region: int = field.climate.atlas.region_at(point) if field.climate.atlas != null else int(field.climate.desert_weight(point.x, point.y) > 0.5)
+	var river: Riverbed.Surface = chunk.flora_water.river_at(point.x, point.y) if chunk.flora_water != null else null
+	var flow: float = smoothstep(0.01, 1.2, river.discharge) if river != null and river.margin > 0.0 else 0.0
+	var marine: bool = floor_height < Field.Geography.SEA_LEVEL
+	var slope: float = absf(chunk.surface_height(local + Vector2.RIGHT) - floor_height)
+	var shelf: float = smoothstep(0.0, 20.0, depth) if marine else 0.0
+	var sample: Aquatic.Sample = Aquatic.sample(region, depth, slope, flow < 0.04, marine, shelf,
+			flow, temperature, field.climate.humidity(point.x, point.y), ice)
+	if field.climate.atlas != null:
+		sample.tint = Aquatic.blended_tint(field.climate.atlas.influences_at(point), shelf, sample.tint)
+	return sample
+
+
+func nearest_aquatic_site(from: Vector2) -> Vector2:
+	var best := Vector2.INF
+	var proximity: float = INF
+	for key: Vector2i in chunks:
+		var chunk: Chunk = chunks[key]
+		if not chunk.visible:
+			continue
+		var origin: Vector2 = Vector2(key) * Job.SIZE
+		for z: int in range(4, Job.SIZE, 8):
+			for x: int in range(4, Job.SIZE, 8):
+				var point: Vector2 = origin + Vector2(x, z)
+				var distance_m: float = from.distance_squared_to(point)
+				if distance_m >= proximity:
+					continue
+				var height: float = chunk.surface_height(Vector2(x, z))
+				if height >= Field.Geography.SEA_LEVEL and chunk.water_volume == null:
+					continue
+				var depth: float = camera_water_depth(chunk.position + Vector3(x, height + 0.015, z))
+				if depth > 1.16:
+					best = point
+					proximity = distance_m
+	return best
 
 
 func shade_water(daylight: float, ice: float = 0.0) -> void:
@@ -384,7 +431,7 @@ func _queue_flora_view() -> void:
 
 func sample_ecology(key: Vector2i) -> FloraSoil:
 	var point: Vector2 = FloraSoil.center(key)
-	if field.geography.oceanward(point):
+	if not ecological_cell_available(key):
 		return null
 	var chunk_key := Vector2i((point / Job.SIZE).floor())
 	var chunk: Chunk = chunks.get(chunk_key)
@@ -399,18 +446,24 @@ func sample_ecology(key: Vector2i) -> FloraSoil:
 
 
 func ecological_cell_available(key: Vector2i) -> bool:
-	return not field.geography.oceanward(FloraSoil.center(key))
+	var point: Vector2 = FloraSoil.center(key)
+	return field.geography.contains(point) and (not field.geography.oceanward(point) or (field.uses_regional_landforms
+			and field.height(point.x, point.y) >= Field.Geography.SEA_LEVEL - 22.0))
 
 
 func refresh_flora_water(key: Vector2i, soil: FloraSoil) -> void:
 	var center_point: Vector2 = FloraSoil.center(key)
 	var chunk_key := Vector2i((center_point / Job.SIZE).floor())
 	var chunk: Chunk = chunks.get(chunk_key)
-	if chunk == null or chunk.water_volume == null:
+	if field.climate.atlas != null and soil.biome_weights.is_empty():
+		soil.biome_weights = field.climate.atlas.influences_at(center_point)
+	if chunk == null:
 		return
 	var point: Vector2 = center_point - Vector2(chunk_key) * Job.SIZE
-	soil.depth_m = maxf(Field.Geography.SEA_LEVEL - soil.altitude, chunk.water_volume.depth_at(Vector3(point.x, soil.altitude, point.y),
-			hydrology.runoff, hydrology.groundwater, hydrology.effective_evaporation()))
+	var floor_height: float = chunk.surface_height(point)
+	var fresh: float = chunk.water_volume.depth_at(Vector3(point.x, floor_height + 0.015, point.y),
+			hydrology.runoff, hydrology.groundwater, hydrology.effective_evaporation()) if chunk.water_volume != null else 0.0
+	soil.depth_m = maxf(0.0, maxf(Field.Geography.SEA_LEVEL - floor_height, fresh))
 	soil.inundated = soil.depth_m > 0.035
 
 
@@ -441,13 +494,18 @@ func supply_lake_bank(key: Vector2i, soil: FloraSoil, days: int) -> float:
 	return supplied
 
 
-func recruit_height(point: Vector2) -> float:
+func recruit_height(point: Vector2, aquatic_form: int = -1) -> float:
 	var key := Vector2i((point / Job.SIZE).floor())
 	var chunk: Chunk = chunks.get(key)
 	if chunk == null or not chunk.visible:
 		return NAN
 	var local: Vector2 = point - Vector2(key) * Job.SIZE
 	var height: float = chunk.surface_height(local)
+	if aquatic_form >= 0:
+		var depth: float = camera_water_depth(Vector3(chunk.position.x + local.x, height + 0.018, chunk.position.z + local.y))
+		if depth < 0.13:
+			return NAN
+		return height + depth if aquatic_form == Aquatic.Form.FLOATING else height
 	if height < Field.Geography.SEA_LEVEL:
 		return NAN
 	var slope: float = maxf(absf(chunk.surface_height(local + Vector2.RIGHT) - height),

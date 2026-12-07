@@ -88,6 +88,8 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 		range_end = 97.0
 	elif kind == Scatter.Kind.SIGNATURE_GROUND:
 		range_end = 37.0
+	elif kind == Scatter.Kind.AQUATIC:
+		range_end = 60.0
 	elif ground_cover:
 		range_end = 32.0 + 26.0 * limit
 	elif Scatter.is_biome_detail(kind):
@@ -105,7 +107,7 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 	node.visible = count > 0 and (rock or (options.vegetation and (canopy or options.secondary_vegetation)))
 	var small_caster: bool = Scatter.is_biome_detail(kind) and gap < options.near_detail + 18.0 \
 			and kind not in [Scatter.Kind.LUMINOUS_MUSHROOM, Scatter.Kind.LUMINOUS_FERN, Scatter.Kind.LUMINOUS_FLOWER,
-					Scatter.Kind.SIGNATURE_GROUND]
+				Scatter.Kind.SIGNATURE_GROUND, Scatter.Kind.AQUATIC]
 	var caster: bool = rock or canopy or small_caster or (kind == Scatter.Kind.SHRUB and options.shadow_quality >= Options.Profile.BALANCED)
 	node.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if options.dynamic_shadows() and gap < options.shadow_distance + 46.0 and caster
 			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
@@ -115,7 +117,7 @@ static func _density(options: Options, kind: int, variant: int) -> float:
 	match kind:
 		Scatter.Kind.FLOWER, Scatter.Kind.LUMINOUS_FLOWER, Scatter.Kind.GLACIAL_FLOWER: return options.flowers
 		Scatter.Kind.GRASS, Scatter.Kind.LUMINOUS_GRASS, Scatter.Kind.REEDS, Scatter.Kind.TALL_GRASS, Scatter.Kind.FLOATING_LEAF, \
-				Scatter.Kind.SIGNATURE_GROUND:
+				Scatter.Kind.SIGNATURE_GROUND, Scatter.Kind.AQUATIC:
 			return options.grass
 		Scatter.Kind.DRY: return options.grass if variant == 1 else options.shrubs
 		Scatter.Kind.SHRUB, Scatter.Kind.FERN, Scatter.Kind.MUSHROOM, Scatter.Kind.AGAVE, Scatter.Kind.PADDLE_CACTUS, \
@@ -135,7 +137,7 @@ func preview_step(cells: Dictionary[Vector2i, PackedVector4Array], origin_cell: 
 		_preview_cursor += 1
 		var kind: int = Scatter.kind_of(batch)
 		if Scatter.is_rock(kind) or kind in [Scatter.Kind.MUSHROOM, Scatter.Kind.LUMINOUS_MUSHROOM, Scatter.Kind.REEDS,
-				Scatter.Kind.FLOATING_LEAF]:
+				Scatter.Kind.FLOATING_LEAF, Scatter.Kind.AQUATIC]:
 			continue
 		_preview_batch(batch, kind, cells, origin_cell, options)
 		_update_batch(batches[batch], bank, batch, options, gap)
@@ -195,7 +197,9 @@ func apply_batch_material(batch: int, painter: Painter, enabled: bool) -> void:
 	var variant: int = Scatter.variant_of(batch)
 	var node: MultiMeshInstance3D = batches[batch]
 	var override: Material = null
-	if kind == Scatter.Kind.CRYSTAL and Scatter.Crystals.PROFILES[variant % Scatter.Crystals.RECIPES_PER_BIOME] == Scatter.Crystals.GLASS \
+	if kind == Scatter.Kind.AQUATIC:
+		override = painter.aquatic if enabled else null
+	elif kind == Scatter.Kind.CRYSTAL and Scatter.Crystals.PROFILES[variant % Scatter.Crystals.RECIPES_PER_BIOME] == Scatter.Crystals.GLASS \
 			and (enabled or Scatter.Crystals.biome_of(variant) == Scatter.Crystals.BIOME_COUNT - 1):
 		override = painter.crystal_glass
 	elif kind in [Scatter.Kind.LUMINOUS_TREE, Scatter.Kind.LUMINOUS_FLOWER, Scatter.Kind.LUMINOUS_FERN,

@@ -106,7 +106,7 @@ func update(delta: float, stream: Manager, bank: Botanical) -> void:
 		if _items.has(id):
 			continue
 		var candidate: Recruits.Recruit = _wanted[id]
-		var height: float = stream.recruit_height(candidate.point)
+		var height: float = stream.recruit_height(candidate.point, candidate.species.aquatic_form)
 		if not is_finite(height):
 			continue
 		var item := Exhibit.new()

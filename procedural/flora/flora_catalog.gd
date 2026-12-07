@@ -5,6 +5,7 @@ const Seed = preload("res://core/seeds/world_seed.gd")
 const Registry = preload("res://procedural/flora/genome_registry.gd")
 const Atlas = Registry.Atlas
 const Materials = preload("res://procedural/geometry/procedural_material_generator.gd").Kind
+const Aquatic = preload("res://procedural/biomes/aquatic_habitat.gd")
 
 const FOREST := [20, 15, 15, 20, 10, 5, 5, 5, 0, 5]
 const DESERT := [8, 18, 12, 14, 8, 2, 2, 4, 27, 5]
@@ -67,6 +68,8 @@ func _generate_regions() -> void:
 				plant.pigment = colors[hue]
 			plant.visual = Genome.Visual.derive(world_seed, plant.id, kind, 0, ordinal, plant.roots,
 					plant.leaf, plant.branching, plant.pigment)
+			if kind == Genome.Type.AQUATIC:
+				_aquatic_traits(plant, biome, ordinal)
 			if biome in [6, 8] and kind == Genome.Type.TREE:
 				plant.visual.form = Genome.Visual.Form.CONE
 			registry.register(plant)
@@ -117,9 +120,30 @@ func _generate(biome: int, counts: Array) -> void:
 	for type: int in range(mini(counts.size(), FAMILIES.size())):
 		for ordinal: int in range(maxi(0, int(counts[type]))):
 			var genome: Genome = _genome(biome, type, ordinal, ranks[index])
+			if registry.regional and type == Genome.Type.AQUATIC:
+				_aquatic_traits(genome, biome, ordinal)
 			if registry.register(genome):
 				species.append(genome)
 			index += 1
+
+
+func _aquatic_traits(plant: Genome, biome: int, ordinal: int) -> void:
+	var marine: bool = ordinal >= 50 if biome >= 2 else ordinal % 4 == 0
+	var forms: Array = Aquatic.COMMUNITIES[Aquatic.OCEAN_PROFILE if marine else biome]
+	plant.aquatic_form = forms[posmod(ordinal + (ordinal >> 3), forms.size())]
+	plant.aquatic_alga = plant.aquatic_form in [Aquatic.Form.FILAMENT, Aquatic.Form.BLADE, Aquatic.Form.KELP, Aquatic.Form.SPIRAL]
+	var shallow: bool = plant.aquatic_form in [Aquatic.Form.EMERGENT, Aquatic.Form.FLOATING, Aquatic.Form.FLOWER]
+	var depth: float = 1.35 if shallow else (17.0 if marine else 5.5 + plant.roots * 4.0)
+	plant.aquatic_traits = Vector4(depth, 0.87 if marine else 0.06, 0.64 if marine else 0.36,
+			0.26 if shallow else 0.46 + plant.roots * 0.44)
+	plant.slope_limit = minf(0.51, plant.slope_limit + 0.13)
+	if plant.aquatic_form == Aquatic.Form.KELP:
+		plant.height_m *= 2.8
+		plant.nutrients *= 1.08
+	if biome == 11 and not marine:
+		plant.light_emission = 0.57
+		plant.nutrients *= 1.14
+		plant.reproduction *= 0.89
 
 
 func _genome(biome: int, type: int, ordinal: int, rank: int) -> Genome:

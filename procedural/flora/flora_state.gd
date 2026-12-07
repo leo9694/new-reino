@@ -43,6 +43,8 @@ static func cell_row(key: Vector2i, cell: Population.Cell) -> Array:
 		var bucket: Dictionary = cell.soil.bucket.snapshot()
 		if cell.soil.biome >= 0:
 			bucket["biome"] = cell.soil.biome
+			if cell.soil.water_current > 0.0 or cell.soil.water_lake:
+				bucket["aquatic_flow"] = Vector2(cell.soil.water_current, float(cell.soil.water_lake))
 		result.append(bucket)
 	return result
 
@@ -76,6 +78,12 @@ static func restore(book: Catalog, data: Dictionary) -> Population:
 			if not soil.bucket.restore(row[6]):
 				return null
 			soil.sync_indices()
+			var flow: Variant = row[6].get("aquatic_flow", Vector2.ZERO)
+			if not flow is Vector2 or not flow.is_finite():
+				return null
+			soil.water_current = clampf(flow.x, 0.0, 1.0)
+			soil.water_lake = flow.y > 0.5
+			soil.update_aquatic(lerpf(0.0, 30.0, soil.temperature))
 		plot.add_cell(row[0], soil, false)
 		var cell: Population.Cell = plot.cells[row[0]]
 		if not row[3] is float or not row[4] is float or not is_finite(row[3]) or not is_finite(row[4]) or minf(row[3], row[4]) < 0.0:

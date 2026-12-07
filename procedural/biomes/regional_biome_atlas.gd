@@ -219,6 +219,26 @@ func neighbors(biome: int) -> int:
 	return _neighbors[biome]
 
 
+func nearest_boundary(from: Vector2) -> Vector2:
+	var nearest := Vector2.INF
+	var distance: float = INF
+	for y: int in range(GRID - 1):
+		for x: int in range(GRID - 1):
+			var index: int = y * GRID + x
+			for step: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+				if _regions[index] == _regions[index + step.y * GRID + step.x]:
+					continue
+				var grid: Vector2 = Vector2(x, y) + Vector2(step) * 0.5
+				var point: Vector2 = (grid * (2.0 / (GRID - 1)) - Vector2.ONE) * geography.half_extent
+				if geography.oceanward(point) or geography.surface(point, field_at(point).z) < Geography.SEA_LEVEL + 5.0:
+					continue
+				var offset: float = from.distance_squared_to(point)
+				if offset < distance:
+					distance = offset
+					nearest = point
+	return nearest
+
+
 func influences_at(point: Vector2) -> PackedFloat32Array:
 	var grid: Vector2 = _coordinates(point)
 	var cell := Vector2i(grid.floor())

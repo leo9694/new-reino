@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, specular_disabled, cull_disabled, fog_disabled;
+render_mode unshaded, specular_disabled, cull_disabled, fog_disabled, depth_draw_never;
 #include "res://rendering/sky_light.gdshaderinc"
 
 uniform vec2 world_offset;
@@ -22,4 +22,5 @@ void fragment() {
 	float sun = max(dot(ray, sun_direction), 0.0);
 	vec3 sky = mix(vec3(0.65, 0.79, 0.89), vec3(1.0, 0.92, 0.77), pow(sun, 12.0) * 0.19 + pow(sun, 70.0) * 0.16);
 	ALBEDO = mix(water_color, time_pigment(sky, 0.0), smoothstep(350.0, 2200.0, length(VERTEX)));
+	ALPHA = mix(0.50, 1.0, max(horizon * 0.79, smoothstep(32.0, 220.0, length(VERTEX))));
 }

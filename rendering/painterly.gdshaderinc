@@ -3,6 +3,8 @@ uniform bool detailed_brush = false;
 uniform bool micro_normals = false;
 uniform bool slope_projection = false;
 uniform bool grass_motion = false;
+uniform bool aquatic_motion = false;
+uniform vec2 aquatic_current = vec2(0.42, 0.19);
 uniform vec2 weather_wind = vec2(0.24, 0.13);
 uniform float weather_wetness = 0.0;
 uniform vec3 seasonal_canopy = vec3(1.0);
@@ -43,6 +45,7 @@ const float LUMINOUS_GRASS = 19.0;
 const float CRYSTAL_GLASS = 20.0;
 const float CRYSTAL_ORE = 21.0;
 const float CRYSTAL_GLOW_GLASS = 22.0;
+const float AQUATIC_GLOW = 23.0;
 uniform float strength = 0.87;
 uniform float softness = 0.57;
 uniform vec3 warm_tint : source_color = vec3(1.0, 0.95, 0.87);
@@ -59,6 +62,7 @@ varying vec4 ground_masks;
 varying flat float object_kind;
 varying flat float object_phase;
 varying vec4 biome_surface;
+varying vec2 aquatic_bed;
 
 vec3 surface_color(vec2 uv, float layer) {
 	return texture(material_colors, vec3(uv * material_scale[int(layer)], layer)).rgb;
@@ -170,6 +174,11 @@ void vertex() {
 	object_phase = fract(UV.y + MODEL_MATRIX[0].z * 0.71);
 	terrain_coord = VERTEX;
 	terrain_normal = NORMAL;
+	if (aquatic_motion) {
+		vec2 anchor = MODEL_MATRIX[3].xz;
+		float bend = sin(TIME * 1.17 + dot(anchor, vec2(0.18, 0.27)));
+		VERTEX.xz += aquatic_current * bend * min(2.2, VERTEX.y * VERTEX.y) * 0.12;
+	}
 	if (grass_motion) {
 		vec3 center = MODEL_MATRIX[3].xyz;
 		float distance_m = length(center.xz - CAMERA_POSITION_WORLD.xz);
@@ -185,6 +194,7 @@ void vertex() {
 	}
 	if (terrain_surface) {
 		biome_surface = CUSTOM0;
+		aquatic_bed = CUSTOM1.rg;
 		terrain_coord = vec3(UV.x, VERTEX.y * 0.0625, UV.y);
 		terrain_normal = NORMAL;
 		vec2 packed = floor(UV2 * 65535.0 + 0.5);
@@ -269,7 +279,7 @@ void fragment() {
 #endif
 	if (use_material_library && !terrain_surface && object_kind >= 0.0 && !crystal && -VERTEX.z < 37.0) {
 		float layer = object_kind == LUMINOUS_BARK ? BARK : floor(object_kind + 0.5);
-		if (object_kind == DECIDUOUS_LEAF || object_kind == LUMINOUS_GRASS) {
+		if (object_kind == DECIDUOUS_LEAF || object_kind == LUMINOUS_GRASS || object_kind == AQUATIC_GLOW) {
 			layer = LEAVES;
 		}
 		vec3 axis = abs(normalize(terrain_normal));
@@ -319,6 +329,22 @@ void fragment() {
 		ALBEDO = mix(ALBEDO, vec3(0.76, 0.86, 0.94), snow_mask * exposed * regional_snow);
 	}
 #ifdef PAINT_TERRAIN
+	if (aquatic_bed.x > 0.015) {
+		float silt = smoothstep(0.08, 0.34, aquatic_bed.y) * (1.0 - smoothstep(0.33, 0.49, aquatic_bed.y));
+		float stony = smoothstep(0.28, 0.52, aquatic_bed.y);
+		float submerged = smoothstep(0.015, 0.85, aquatic_bed.x);
+		float lit = exp(-aquatic_bed.x * (0.079 + silt * 0.18));
+		vec2 bed_uv = terrain_coord.xz * 1.34;
+		vec3 sand = vec3(0.74, 0.67, 0.50);
+		if (use_material_library && -VERTEX.z < 46.0) {
+			sand = surface_color(bed_uv, aquatic_bed.y > 0.48 ? SLATE : (aquatic_bed.y > 0.11 ? EARTH_SOIL : DESERT_SAND));
+		}
+		vec3 pigment_bed = mix(sand, vec3(0.29, 0.43, 0.48), stony * 0.42);
+		pigment_bed = mix(pigment_bed, ALBEDO * (0.79 + wash * 0.20), 0.60 + silt * 0.18);
+		float streak = sin(dot(bed_uv, vec2(2.9, 3.6)) + TIME * 0.52 + 1.7 * sin(bed_uv.y * 2.3 - TIME * 0.39));
+		float caustic = smoothstep(0.86, 1.0, streak) * lit * (1.0 - silt) * (1.0 - smoothstep(15.0, 43.0, -VERTEX.z));
+		ALBEDO = mix(ALBEDO, pigment_bed * (0.47 + 0.53 * lit) + vec3(0.10, 0.17, 0.13) * caustic, submerged * 0.79);
+	}
 	if (biome_style.x >= 0.0 && use_material_library && -VERTEX.z < 90.0) {
 		float fade = 1.0 - smoothstep(29.0, 90.0, -VERTEX.z);
 		float slope = smoothstep(0.76, 0.99, abs(normalize(terrain_normal)).y);
@@ -343,7 +369,8 @@ void fragment() {
 			material_sum += patch.rgb * weight;
 			coverage += weight;
 		}
-		ALBEDO = mix(ALBEDO, material_sum / max(0.001, coverage) * (1.0 - biome_surface.w * 0.37), fade * slope * coverage * 0.69);
+		float dry_face = 1.0 - smoothstep(0.03, 1.2, aquatic_bed.x);
+		ALBEDO = mix(ALBEDO, material_sum / max(0.001, coverage) * (1.0 - biome_surface.w * 0.37), fade * slope * coverage * 0.69 * dry_face);
 	}
 #endif
 	if (crystal && !terrain_surface) {
@@ -397,6 +424,11 @@ void fragment() {
 		float tip = smoothstep(0.16, 0.43, terrain_coord.y);
 		vec3 accent = mix(vec3(0.17, 0.92, 0.68), vec3(0.68, 0.40, 1.0), smoothstep(-0.05, 0.16, pigment.b - pigment.g));
 		EMISSION = accent * tip * night_emission * 0.64;
+	}
+	if (aquatic_motion && object_kind == AQUATIC_GLOW) {
+		float tip = smoothstep(0.02, 0.58, terrain_coord.y);
+		EMISSION = mix(vec3(0.13, 0.77, 0.69), vec3(0.51, 0.38, 0.93), object_phase)
+				* (0.11 + tip * 0.63) * (0.20 + night_emission * 0.80);
 	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

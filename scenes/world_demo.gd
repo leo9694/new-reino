@@ -74,6 +74,8 @@ var _ocean := Ocean.new()
 var painted_sky := PaintedSky.new()
 var _water_environment: Environment
 var _submerged: bool
+var _water_sample_at: int
+var _pending_dive := Vector2.INF
 var _flora_specimen: MeshInstance3D
 var _flora_point: Vector2
 var _flora_altitude: float
@@ -136,6 +138,8 @@ func _ready() -> void:
 	laboratory.region_requested.connect(locate_region)
 	laboratory.edges_requested.connect(stream.set_edges)
 	laboratory.water_travel_requested.connect(locate_water)
+	laboratory.dive_requested.connect(locate_dive)
+	laboratory.boundary_requested.connect(locate_geography)
 	laboratory.flora_travel_requested.connect(locate_flora)
 	laboratory.regional_lab.travel_requested.connect(locate_geography)
 	laboratory.sync_fields(settings)
@@ -304,19 +308,21 @@ func _process(delta: float) -> void:
 		waiting = false
 		explorer.set_physics_process(true)
 		laboratory.set_generating(false)
+	if _pending_dive.is_finite() and stream.ready_to_walk(explorer.position):
+		_finish_dive()
 	laboratory.update_world(settings, global_flat(), explorer.position.y, Seed.LANDSCAPE_VERSION, explorer.flying)
 
 
 func _update_camera_water() -> void:
 	var depth: float = stream.camera_water_depth(explorer.camera.global_position)
 	var submerged: bool = depth > (0.022 if _submerged else 0.055)
-	if submerged == _submerged:
-		return
-	_submerged = submerged
-	stream.set_camera_submerged(submerged)
-	painted_sky.visible = not submerged
-	_distant_landscape.visible = not submerged
-	if submerged:
+	if submerged != _submerged:
+		_submerged = submerged
+		stream.set_camera_submerged(submerged)
+		painted_sky.visible = not submerged
+		_distant_landscape.visible = not submerged
+		_water_sample_at = 0
+	if submerged and _water_environment == null:
 		_water_environment = $Environment.environment.duplicate()
 		_water_environment.background_mode = Environment.BG_COLOR
 		_water_environment.background_color = Color("#2a6377")
@@ -328,7 +334,22 @@ func _update_camera_water() -> void:
 		_water_environment.fog_depth_curve = 0.74
 		_water_environment.fog_light_color = Color("#3f7e90")
 		_water_environment.ambient_light_color = Color("#75b8bf")
-	explorer.camera.environment = _water_environment if submerged else null
+	if not submerged:
+		explorer.camera.environment = null
+		return
+	if Time.get_ticks_msec() >= _water_sample_at:
+		_water_sample_at = Time.get_ticks_msec() + 170
+		var temperature: float = local_weather.temperature if local_weather != null else 13.0
+		var habitat: Manager.Aquatic.Sample = stream.aquatic_at(global_flat(), temperature, 1.0 - smoothstep(-4.0, 1.0, temperature))
+		if habitat != null:
+			var dim: float = smoothstep(0.15, 23.0, depth)
+			_water_environment.background_color = habitat.tint.darkened(0.23 + dim * 0.41)
+			_water_environment.fog_light_color = habitat.tint.darkened(dim * 0.45)
+			_water_environment.fog_depth_end = lerpf(37.0, 8.0, habitat.turbidity)
+			_water_environment.ambient_light_color = habitat.tint.lightened(0.30 - dim * 0.24)
+			_water_environment.ambient_light_energy = lerpf(0.75, 0.22, dim)
+			stream.painter.aquatic.set_shader_parameter(&"aquatic_current", Vector2(0.2 + habitat.current, 0.13 + habitat.current * 0.39))
+	explorer.camera.environment = _water_environment
 
 
 func toggle_flight() -> void:
@@ -691,6 +712,29 @@ func locate_water(point: Vector2) -> void:
 	explorer.camera.rotation.x = -0.24
 
 
+func locate_dive(point: Vector2) -> void:
+	locate_geography(point)
+	_pending_dive = global_flat()
+
+
+func _finish_dive() -> void:
+	var target: Vector2 = _pending_dive
+	_pending_dive = Vector2.INF
+	var key := Vector2i((target / Job.SIZE).floor())
+	var chunk: Manager.Chunk = stream.chunks.get(key)
+	if chunk == null:
+		return
+	var habitat: Manager.Aquatic.Sample = stream.aquatic_at(target)
+	if habitat == null or habitat.depth < 0.55:
+		return
+	var local: Vector2 = target - Vector2(key) * Job.SIZE
+	var floor_height: float = chunk.surface_height(local)
+	var eye_clearance: float = clampf(habitat.depth * 0.55, 0.42, 3.2)
+	explorer.position.y = floor_height + eye_clearance - explorer.camera.position.y
+	explorer.camera.rotation.x = -0.12
+	explorer.reset_physics_interpolation()
+
+
 func _face_landscape() -> void:
 	var heading: Vector2 = stream.field.view_heading(global_flat())
 	explorer.rotation.y = atan2(-heading.x, -heading.y)
@@ -729,6 +773,7 @@ func _update_atmosphere() -> void:
 	var daylight: float = smoothstep(-0.17, 0.26, direction.y)
 	stream.painter.luminous.set_shader_parameter(&"night_emission", 1.0 - daylight)
 	stream.painter.crystal_glass.set_shader_parameter(&"night_emission", 1.0 - daylight)
+	stream.painter.aquatic.set_shader_parameter(&"night_emission", 1.0 - daylight)
 	stream.painter.grass.set_shader_parameter(&"night_emission", 1.0 - daylight)
 	stream.painter.ground.set_shader_parameter(&"night_emission", 1.0 - daylight)
 	_living_flora.set_night(1.0 - daylight)

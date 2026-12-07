@@ -41,7 +41,8 @@ static func representative_species(cell: Population.Cell, book: Population.Catal
 		var living: Population.Cohort = cell.residents.get(id)
 		if living != null and living.count() > 0.08:
 			var plant: Genome = book.by_id[id]
-			if cell.last_day - cell.representative_birth < plant.life_days:
+			if cell.last_day - cell.representative_birth < plant.life_days \
+					and ((plant.functional_type == Genome.Type.AQUATIC) == cell.soil.inundated):
 				return id
 	var best: float = 0.20
 	var winner: int = -1
@@ -50,10 +51,12 @@ static func representative_species(cell: Population.Cell, book: Population.Catal
 	for id: int in ids:
 		var cohort: Population.Cohort = cell.residents[id]
 		var species: Genome = book.by_id[id]
+		if (species.functional_type == Genome.Type.AQUATIC) != cell.soil.inundated:
+			continue
 		if cohort.last_germination < 0 or cell.last_day - cohort.last_germination >= species.life_days:
 			continue
 		if not species.functional_type in [Genome.Type.TREE, Genome.Type.SHRUB, Genome.Type.FLOWER,
-				Genome.Type.HERB, Genome.Type.SUCCULENT, Genome.Type.EXOTIC]:
+				Genome.Type.HERB, Genome.Type.SUCCULENT, Genome.Type.EXOTIC, Genome.Type.AQUATIC]:
 			continue
 		var weight: float = cohort.juveniles + 0.42 * cohort.adults + 0.18 * cohort.old
 		if weight <= best:

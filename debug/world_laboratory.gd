@@ -16,6 +16,8 @@ signal composition_requested(scale_variation: float, clustering: float)
 signal region_requested(region: Climate.Region)
 signal edges_requested(enabled: bool)
 signal water_travel_requested(point: Vector2)
+signal dive_requested(point: Vector2)
+signal boundary_requested(point: Vector2)
 signal flora_travel_requested(species: FloraLaboratory.Genome, point: Vector2, soil: FloraLaboratory.Soil)
 
 const Art = preload("res://core/configuration/art_settings.gd")
@@ -84,6 +86,9 @@ var soil_lab: ResourceLab
 var resources_lab: ResourceLab
 var ecology_lab: EcologyLab
 var regional_lab := RegionalLab.new()
+var _aquatic_report: Label
+var _aquatic_panel: VBoxContainer
+var _aquatic_status: Label
 var _width_km: OptionButton
 var _length_km: OptionButton
 
@@ -173,6 +178,13 @@ func _ready() -> void:
 	regional_button.pressed.connect(func() -> void: tabs.current_tab = regional_tab)
 	shortcuts.add_child(regional_button)
 	_tab(tabs, "Biomas").add_child(regional_lab)
+	_aquatic_panel = _tab(tabs, "Água e ecótonos")
+	var ecology_tab: int = tabs.get_tab_count() - 1
+	var aquatic_button := Button.new()
+	aquatic_button.text = "Água e ecótonos"
+	aquatic_button.pressed.connect(func() -> void: tabs.current_tab = ecology_tab)
+	shortcuts.add_child(aquatic_button)
+	_build_aquatic(_aquatic_panel)
 	time_lab = WorldTimeLaboratory.new()
 	_tab(tabs, "Tempo").add_child(time_lab)
 	_body = base
@@ -182,6 +194,78 @@ func _ready() -> void:
 	_sync_graphics()
 	get_viewport().size_changed.connect(_resize_tabs)
 	_resize_tabs()
+
+
+func _build_aquatic(panel: VBoxContainer) -> void:
+	_aquatic_report = Label.new()
+	_aquatic_report.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	panel.add_child(_aquatic_report)
+	_button("Mergulhar na água mais próxima", _near_dive, panel)
+	_button("Mergulhar no oceano", _ocean_dive, panel)
+	_button("Viajar à fronteira mais próxima", _travel_boundary, panel)
+	_aquatic_status = Label.new()
+	_aquatic_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	panel.add_child(_aquatic_status)
+
+
+func _near_dive() -> void:
+	var point: Vector2 = stream.nearest_aquatic_site(_player)
+	if point.is_finite():
+		dive_requested.emit(point)
+	else:
+		_aquatic_status.text = "Nenhuma coluna de água com profundidade suficiente nos chunks carregados."
+
+
+func _ocean_dive() -> void:
+	var direction: Vector2 = _player.normalized() if _player.length_squared() > 0.0 else Vector2.RIGHT
+	var limit: Vector2 = stream.field.geography.half_extent
+	var point: Vector2 = stream.field.geography.clamp_point(direction * limit * 1.19)
+	dive_requested.emit(point)
+
+
+func _travel_boundary() -> void:
+	if stream.field.climate.atlas == null:
+		_aquatic_status.text = "Use uma partida com o atlas regional para visitar os ecótonos."
+		return
+	var point: Vector2 = stream.field.climate.atlas.nearest_boundary(_player)
+	if point.is_finite():
+		boundary_requested.emit(point)
+	else:
+		_aquatic_status.text = "Nenhuma fronteira terrestre disponível no atlas."
+
+
+func _report_aquatic(point: Vector2) -> void:
+	if not _aquatic_panel.is_visible_in_tree():
+		return
+	var lines := PackedStringArray()
+	var atlas: Climate.Atlas = stream.field.climate.atlas
+	if atlas != null:
+		var weights: PackedFloat32Array = atlas.influences_at(point)
+		var dominant: float = 0.0
+		for i: int in range(weights.size()):
+			dominant = maxf(dominant, weights[i])
+			if weights[i] >= 0.025:
+				lines.append("%s · %.0f%%" % [atlas.NAMES[i], weights[i] * 100.0])
+		lines.append("Intensidade da transição %.0f%%" % ((1.0 - dominant) * 100.0))
+	var habitat: Manager.Aquatic.Sample = stream.aquatic_at(point)
+	if habitat != null:
+		lines.append("\n%s · %.2f m · %s" % [Manager.Aquatic.LABELS[habitat.water], habitat.depth, Manager.Aquatic.BEDS[habitat.bed]])
+		if habitat.depth > 0.035:
+			lines.append("Luz %.0f%% · turbidez %.0f%% · salinidade %.0f%%\nCorrenteza %.0f%% · oxigênio %.0f%%" % [
+					habitat.light * 100.0, habitat.turbidity * 100.0, habitat.salinity * 100.0,
+					habitat.current * 100.0, habitat.oxygen * 100.0])
+	var key := Vector2i((point / Manager.FloraSoil.CELL_METERS).floor())
+	if regional_lab.ecology != null:
+		var ecology := regional_lab.ecology
+		var cell = ecology.population.cells.get(key)
+		if cell != null:
+			for id: int in cell.residents:
+				var plant = ecology.population.catalog.by_id.get(id)
+				if plant != null and plant.aquatic_form >= 0 and cell.residents[id].biomass > 0.0:
+					lines.append("%s · %.3f kg/m²" % [plant.name, cell.residents[id].biomass])
+		if habitat != null and habitat.depth > 0.035:
+			lines.append("Biomassa comestível da célula %.3f kg/m²" % ecology.query_resource(key, ecology.Resources.Kind.EDIBLE))
+	_aquatic_report.text = "\n".join(lines)
 
 
 func _resource_lab(tabs: TabContainer, shortcuts: Control, title: String, biological: bool) -> ResourceLab:
@@ -578,6 +662,7 @@ func update_world(settings: Settings, absolute: Vector2, altitude: float, versio
 	_metrics.text = _metrics.text.replace("Perfil Leve", Options.PROFILE_NAMES[_options.profile])
 	_map.track(absolute, active)
 	_hydrology.refresh(absolute, settings.world_seed)
+	_report_aquatic(absolute)
 
 
 func _refresh_map() -> void:

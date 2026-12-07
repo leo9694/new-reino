@@ -115,6 +115,8 @@ var flow := PackedVector2Array()
 var lake_slots := PackedVector2Array()
 var lakes: Array[Depressions.Lake] = []
 var wet_ground := PackedFloat32Array()
+var bed_depth := PackedFloat32Array()
+var bed_current := PackedFloat32Array()
 var _rivers: Array[Sample] = []
 var _lake_footprints: Array[Riverbed.Surface] = []
 var _row: int
@@ -133,6 +135,8 @@ func _init(grid: Grid, patch: Riverbed, origin: Vector2, cells: int) -> void:
 	if patch.has_lakes(Vector2i((origin / Settings.CHUNK_SIZE).floor())):
 		_lake_footprints.resize(grid.vertices.size())
 	wet_ground.resize(grid.vertices.size())
+	bed_depth.resize(grid.vertices.size())
+	bed_current.resize(grid.vertices.size())
 	_cell_ranges.resize(cells * cells + 1)
 
 
@@ -165,6 +169,9 @@ func _sample_row(start: int, stride: int) -> void:
 		if river != null:
 			_rivers[i] = _sample(point, river, river.margin)
 			wet_ground[i] = smoothstep(-2.2, 0.38, river.margin) * smoothstep(0.001, 0.06, river.discharge)
+			if river.margin > 0.0:
+				bed_depth[i] = maxf(0.0, river.level - point.y)
+				bed_current[i] = smoothstep(0.01, 1.2, river.discharge)
 
 		if not _lake_footprints.is_empty():
 			var lake: Riverbed.Surface = _patch.lake_at(x, z, point.y)
@@ -172,6 +179,9 @@ func _sample_row(start: int, stride: int) -> void:
 			if lake != null:
 				var damp: float = minf(lake.margin, lake.lake_footprint)
 				wet_ground[i] = maxf(wet_ground[i], smoothstep(-0.50, 0.38, damp) * 0.80)
+				if damp > 0.0 and lake.level - point.y > bed_depth[i]:
+					bed_depth[i] = lake.level - point.y
+					bed_current[i] = 0.0
 
 
 func _emit(a: int, b: int, c: int) -> void:

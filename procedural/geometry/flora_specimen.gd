@@ -3,6 +3,7 @@ extends RefCounted
 const Genome = preload("res://procedural/flora/plant_genome.gd")
 const DNA = preload("res://procedural/flora/visual_genome.gd")
 const Builder = preload("res://procedural/geometry/natural_mesh.gd")
+const AquaticModels = preload("res://procedural/geometry/submerged_models.gd")
 const Art = preload("res://core/configuration/art_settings.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
 const MaterialIds = preload("res://procedural/geometry/procedural_material_generator.gd").Kind
@@ -70,6 +71,12 @@ static func generate_data(plant: Genome, look: Art, tier: int,
 			_succulent(mesh, dna, phase, detail, maturity)
 		Genome.Type.VINE:
 			_vine(mesh, dna, phase, detail, maturity)
+		Genome.Type.AQUATIC:
+			if plant.aquatic_form >= 0:
+				var profile: int = AquaticModels.Habitat.OCEAN_PROFILE if plant.aquatic_traits.y > 0.5 else plant.biome
+				AquaticModels.generate(mesh, profile * AquaticModels.Habitat.FORM_COUNT + plant.aquatic_form, detail, Organ.AQUATIC)
+			else:
+				_ground(mesh, dna, plant.functional_type, phase, detail, maturity)
 		Genome.Type.EXOTIC:
 			if dna.form == Form.SCULPTED:
 				_woody(mesh, dna, false, phase, detail, maturity, bloom, fruiting, strain)

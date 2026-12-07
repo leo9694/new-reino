@@ -7,6 +7,7 @@ const Models = preload("res://procedural/geometry/vegetation_models.gd")
 const Regional = preload("res://procedural/geometry/regional_vegetation_models.gd")
 const Scatter = preload("res://procedural/biomes/scatter.gd")
 const Rocks = preload("res://procedural/geometry/rock_models.gd")
+const Submerged = preload("res://procedural/geometry/submerged_models.gd")
 const MaterialIds = preload("res://procedural/geometry/procedural_material_generator.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
 
@@ -95,6 +96,9 @@ func _generate(kind: int, tier: int, variant: int) -> ArrayMesh:
 			Regional.tree(paint, 3 + kind - Scatter.Kind.SWAMP_TREE, variant, tier)
 		Scatter.Kind.SIGNATURE_MID, Scatter.Kind.SIGNATURE_GROUND:
 			Scatter.Signature.generate(paint, kind == Scatter.Kind.SIGNATURE_MID, variant, tier)
+			material = _two_sided
+		Scatter.Kind.AQUATIC:
+			Submerged.generate(paint, variant, tier)
 			material = _two_sided
 		Scatter.Kind.CRYSTAL:
 			Scatter.Crystals.generate(paint, variant, tier)

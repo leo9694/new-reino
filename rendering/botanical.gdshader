@@ -42,7 +42,7 @@ void fragment() {
 	}
 	paint *= tissue_tint[layer].rgb;
 	ALBEDO = silhouette ? vec3(0.065, 0.073, 0.087) : clamp(paint, 0.0, 1.0);
-	if (!silhouette && emission_strength > 0.0 && (layer == 0 || layer == 4 || layer == 5)) {
+	if (!silhouette && emission_strength > 0.0 && (layer == 0 || layer == 4 || layer == 5 || layer == 10)) {
 		float vein = pow(0.5 + 0.5 * sin(object_point.x * 18.0 + object_point.y * 24.0), 8.0);
 		EMISSION = vec3(0.23, 0.75, 1.0) * emission_strength * (layer == 0 ? vein * 0.34 : 0.75);
 	}

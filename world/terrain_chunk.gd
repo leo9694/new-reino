@@ -21,6 +21,7 @@ var heights: PackedFloat32Array
 var ground: StaticBody3D
 var _edge: MeshInstance3D
 var _floating_batches: Array[MultiMeshInstance3D] = []
+var _aquatic_batches: Dictionary[int, Array] = {}
 
 
 func publish(job: Job, material: Material, contact_material: Material, water_material: Material = null) -> void:
@@ -37,6 +38,9 @@ func publish(job: Job, material: Material, contact_material: Material, water_mat
 	if job.biome_recipes.x >= 0:
 		arrays[Mesh.ARRAY_CUSTOM0] = job.biome_surface
 		flags = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	if not job.aquatic_bed.is_empty():
+		arrays[Mesh.ARRAY_CUSTOM1] = job.aquatic_bed
+		flags |= Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
 	heights = job.grid.collision_heights
@@ -143,11 +147,32 @@ func grow(bank: Library, options: Options, gap: float) -> int:
 	nature.create(self, bank, batch, groups[batch], options, gap)
 	if Job.Scatter.kind_of(batch) == Job.Scatter.Kind.FLOATING_LEAF:
 		_floating_batches.append(nature.batches[batch])
+	elif Job.Scatter.kind_of(batch) == Job.Scatter.Kind.AQUATIC:
+		_aquatic_batches[batch] = groups[batch]
 	groups.erase(batch)
 	return batch
 
 
 func float_leaves(rain: float, groundwater: float, losses: float) -> void:
+	for key: int in _aquatic_batches:
+		var batch: MultiMesh = nature.batches[key].multimesh
+		if not nature.batches[key].visible:
+			continue
+		var floating: bool = Job.Scatter.variant_of(key) % Job.Aquatic.FORM_COUNT == Job.Aquatic.Form.FLOATING
+		for i: int in range(batch.visible_instance_count):
+			var placement: Job.Scatter.Placement = _aquatic_batches[key][i]
+			var transform_at: Transform3D = placement.transform
+			var flat := Vector2(transform_at.origin.x, transform_at.origin.z)
+			var bed: float = surface_height(flat)
+			var depth: float = Job.Field.Geography.SEA_LEVEL - bed
+			if depth <= 0.0 and water_volume != null:
+				depth = water_volume.depth_at(Vector3(flat.x, bed + 0.018, flat.y), rain, groundwater, losses)
+			if depth < 0.10:
+				transform_at.origin.y = bed - 6.0
+			elif floating:
+				transform_at.origin.y = bed + depth + 0.018
+			if absf(batch.get_instance_transform(i).origin.y - transform_at.origin.y) > 0.009:
+				batch.set_instance_transform(i, transform_at)
 	if _floating_batches.is_empty() or water_volume == null:
 		return
 	for node: MultiMeshInstance3D in _floating_batches:

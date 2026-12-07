@@ -21,6 +21,7 @@ var maximum_species: int
 var by_id: Dictionary[int, Genome] = {}
 var by_genus: Dictionary[int, Array] = {}
 var by_biome: Dictionary[int, Array] = {}
+var aquatic: Array[Genome] = []
 var family_traits: Dictionary[int, Vector4] = {}
 var genus_traits: Dictionary[int, Vector4] = {}
 var _habitat_bins: Dictionary[int, Array] = {}
@@ -70,6 +71,8 @@ func register(plant: Genome) -> bool:
 			if difference < tolerance and (plant.functional_type != Genome.Type.AQUATIC or candidate.y > 0.49):
 				plant.biome_affinities[biome] = lerpf(0.87, 0.48, difference / tolerance)
 	by_id[plant.id] = plant
+	if plant.functional_type == Genome.Type.AQUATIC:
+		aquatic.append(plant)
 	_append(by_genus, plant.genus_id, plant)
 	for biome: int in range(BIOME_CAPACITY):
 		if plant.biome_affinities[biome] > 0.0:

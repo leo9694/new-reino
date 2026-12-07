@@ -11,6 +11,7 @@ const Field = preload("res://procedural/terrain/world_field.gd")
 const Scatter = preload("res://procedural/biomes/scatter.gd")
 const Palette = preload("res://rendering/world_palette.gd")
 const Biomes = preload("res://procedural/geometry/biome_materials.gd")
+const Aquatic = preload("res://procedural/biomes/aquatic_habitat.gd")
 
 const SIZE: int = Settings.CHUNK_SIZE
 const CELLS: int = 32
@@ -24,6 +25,7 @@ var colors := PackedColorArray()
 var paint_uv := PackedVector2Array()
 var uv := PackedVector2Array()
 var biome_surface := PackedFloat32Array()
+var aquatic_bed := PackedFloat32Array()
 var water_style := PackedVector4Array()
 var water_glow := Vector4.ZERO
 var biome_recipes := Vector3i(-1, -1, -1)
@@ -63,6 +65,8 @@ func _init(field: Field, key: Vector2i, topology: PackedInt32Array, amplitude: f
 	if field.climate.atlas != null:
 		biome_recipes = field.climate.atlas.material_regions(_origin + Vector2.ONE * SIZE * 0.5)
 		biome_surface.resize(grid.vertices.size() * 4)
+		if _coastal or riverbed != null:
+			aquatic_bed.resize(grid.vertices.size() * 2)
 		if riverbed != null:
 			for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
 				var weights: PackedFloat32Array = field.climate.atlas.influences_at(_origin + corner * SIZE)
@@ -113,6 +117,17 @@ func advance(deadline: int) -> bool:
 		if _coastal:
 			var beach: float = 1.0 - smoothstep(0.2, 4.8, absf(vertex.y - Field.Geography.SEA_LEVEL))
 			paint = paint.lerp(Color("#bfa885"), beach * (1.0 - smoothstep(0.08, 0.26, env.slope)) * 0.78)
+		if not aquatic_bed.is_empty():
+			var sea_depth: float = maxf(0.0, Field.Geography.SEA_LEVEL - vertex.y) if _coastal else 0.0
+			var depth: float = maxf(sea_depth, water_mesh.bed_depth[_cursor] if water_mesh != null else 0.0)
+			var current: float = water_mesh.bed_current[_cursor] if water_mesh != null else 0.0
+			if depth > 0.0:
+				var habitat: Aquatic.Sample = Aquatic.sample(env.biome, depth, env.slope, current < 0.01,
+						sea_depth > 0.0, smoothstep(0.0, 26.0, sea_depth), current, env.temperature, env.humidity)
+				var sediment: Color = Aquatic.BOTTOM_TINTS[habitat.profile]
+				paint = paint.lerp(sediment, smoothstep(0.01, 0.78, depth) * 0.84)
+				aquatic_bed[_cursor * 2] = depth
+				aquatic_bed[_cursor * 2 + 1] = float(habitat.bed) * 0.25
 		var rg: int = roundi(paint.r * 255.0) * 256 + roundi(paint.g * 255.0)
 		var bd: int = roundi(paint.b * 255.0) * 256 + roundi(env.desert * 255.0)
 		paint_uv[_cursor] = Vector2(float(rg), float(bd)) / 65535.0
@@ -152,7 +167,7 @@ func _project_contacts(deadline: int) -> bool:
 
 func _distribute(deadline: int) -> bool:
 	if _field.geography.oceanward(_origin + Vector2.ONE * SIZE * 0.5):
-		return true
+		_band = maxi(_band, 3)
 	var moisture: Callable = _water_at if water_volume != null or _coastal else Callable()
 	while _band < 3 and Time.get_ticks_usec() < deadline:
 		var width: int = SIZE >> (3 - _band)
@@ -163,7 +178,19 @@ func _distribute(deadline: int) -> bool:
 		if _candidate == width * width:
 			_candidate = 0
 			_band += 1
-	return _band >= 3
+	if _band < 3:
+		return false
+	if aquatic_bed.is_empty():
+		return true
+	const STRIDE: int = 8
+	const WIDTH: int = SIZE / STRIDE
+	while _candidate < WIDTH * WIDTH and Time.get_ticks_usec() < deadline:
+		@warning_ignore("integer_division")
+		var cell := Vector2i(_candidate % WIDTH, _candidate / WIDTH)
+		_flora.aquatic_candidate(_key * WIDTH + cell, Vector2(cell) * STRIDE, _origin, _field, surface_at,
+				water_volume, riverbed, groups)
+		_candidate += 1
+	return _candidate == WIDTH * WIDTH
 
 
 func surface_at(point: Vector2) -> Vector2:

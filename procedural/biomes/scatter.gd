@@ -8,15 +8,18 @@ const Math = preload("res://core/mathematics/world_math.gd")
 const NoiseFactory = preload("res://procedural/noise/natural_noise.gd")
 const Crystals = preload("res://procedural/geometry/crystal_models.gd")
 const Signature = preload("res://procedural/geometry/signature_plants.gd")
+const Aquatic = preload("res://procedural/biomes/aquatic_habitat.gd")
+const WaterMesh = preload("res://procedural/hydrology/water_mesh_generator.gd")
 
 enum Kind { TREE, CACTUS, SHRUB, DRY, GRASS, FLOWER, FOREST_ROCK, DESERT_ROCK, FERN, MUSHROOM, AGAVE, PADDLE_CACTUS,
 	CONIFER, TITAN, SWAMP_TREE, LUMINOUS_TREE, LUMINOUS_FLOWER, PALM, REEDS, LUMINOUS_MUSHROOM, LUMINOUS_FERN,
 	CRYSTAL, EQUATORIAL_TREE, TEMPERATE_TREE, SAVANNA_TREE, FLOATING_LEAF, GLACIAL_FLOWER, TALL_GRASS, TROPICAL_TREE,
-	LUMINOUS_GRASS, SIGNATURE_MID, SIGNATURE_GROUND }
+	LUMINOUS_GRASS, SIGNATURE_MID, SIGNATURE_GROUND, AQUATIC }
 
 const VARIANTS: Array[int] = [5, 3, 2, 2, 2, 5, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 2, 2, 2, 2,
 	Crystals.BIOME_COUNT * Crystals.RECIPES_PER_BIOME, 3, 3, 3, 2, 2, 2, 3, 2,
-	Crystals.BIOME_COUNT * Signature.FORMS_PER_BIOME, Crystals.BIOME_COUNT * Signature.FORMS_PER_BIOME]
+	Crystals.BIOME_COUNT * Signature.FORMS_PER_BIOME, Crystals.BIOME_COUNT * Signature.FORMS_PER_BIOME,
+	(Aquatic.OCEAN_PROFILE + 1) * Aquatic.FORM_COUNT]
 const LEGACY_KIND_COUNT: int = Kind.CONIFER
 const CELL_CATEGORIES: Array[String] = ["canopy", "undergrowth", "ground_cover"]
 
@@ -65,6 +68,7 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 	var point: Vector2 = Vector2(key) * Settings.CHUNK_SIZE + local
 	var geometry: Vector2 = surface.call(local)
 	var climate := field.climate.sample(point.x, point.y, geometry.x, geometry.y)
+	var geographic_biome: int = climate.biome
 	if climate.biome >= 0:
 		var selection: float = float(Seed.derive_at(_ecotone_seed, cell + Vector2i(4903, 9727) * band)) / 4294967296.0
 		climate.biome = field.climate.atlas.select_flora(point, climate.biome, selection, climate.slope, climate.humidity)
@@ -107,7 +111,7 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 	if climate.biome >= 2:
 		kind = _regional_kind(climate, band, roll, patch, kind)
 	var fill_grass: bool = kind == Kind.GRASS
-	if band == 2 and climate.biome == 11 and kind in [Kind.GRASS, Kind.DRY]:
+	if band == 2 and (climate.biome == 11 or geographic_biome == 11) and kind in [Kind.GRASS, Kind.DRY]:
 		kind = Kind.LUMINOUS_GRASS
 	if band == 2 and not desert and path < 0.42 and climate.slope < 0.13 and climate.biome not in [7, 8, 11]:
 		_add_wildflowers(groups, cell, local, point, patch, growth, kind == Kind.FLOWER,
@@ -120,7 +124,7 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 		kind = _biome_detail(point, roll, patch, climate)
 		if kind < 0:
 			return
-		if climate.biome == 11 and kind == Kind.MUSHROOM:
+		if (climate.biome == 11 or geographic_biome == 11) and kind == Kind.MUSHROOM:
 			kind = Kind.LUMINOUS_MUSHROOM
 		version = Seed.BIOME_DETAIL_VERSION
 		category = "biome_detail"
@@ -169,6 +173,51 @@ static func crystal_variant(biome: int, province: int, rarity: int, humidity: fl
 	var common: int = (province + int(humidity > 0.57) + int(exposure > 0.33)) % 4
 	var recipe: int = 5 if rarity < 6 else (4 if rarity < 18 else common)
 	return biome * Crystals.RECIPES_PER_BIOME + recipe
+
+
+func aquatic_candidate(cell: Vector2i, corner: Vector2, origin: Vector2, field: Field, surface: Callable,
+		volume: WaterMesh.Volume, bed: WaterMesh.Riverbed, groups: Dictionary[int, Array]) -> void:
+	var rng: RandomNumberGenerator = Seed.generator(_seed, "aquatic_cover", cell, Seed.AQUATIC_HABITAT_VERSION)
+	var rank: float = rng.randf()
+	if rank > 0.79:
+		return
+	var local: Vector2 = corner + Vector2(rng.randf_range(0.8, 7.2), rng.randf_range(0.8, 7.2))
+	var geometry: Vector2 = surface.call(local)
+	var salt: bool = geometry.x < Field.Geography.SEA_LEVEL
+	var depth: float = Field.Geography.SEA_LEVEL - geometry.x if salt else 0.0
+	if not salt and volume != null:
+		depth = volume.depth_at(Vector3(local.x, geometry.x, local.y), 1.0, 1.0, 1.0)
+	if depth < 0.17 or depth > 22.0 or geometry.y < 0.57:
+		return
+	var point: Vector2 = origin + local
+	var climate: Climate.Sample = field.climate.sample(point.x, point.y, geometry.x, geometry.y)
+	var biome: int = field.climate.atlas.select_flora(point, climate.biome, rng.randf(), climate.slope, climate.humidity)
+	var river: WaterMesh.Riverbed.Surface = bed.river_at(point.x, point.y) if bed != null and not salt else null
+	var current: float = smoothstep(0.01, 1.2, river.discharge) if river != null and river.margin > 0.0 else 0.0
+	var habitat: Aquatic.Sample = Aquatic.sample(biome, depth, climate.slope, current < 0.04, salt,
+			smoothstep(0.0, 20.0, depth), current, climate.temperature, climate.humidity)
+	if biome == 11 and depth > 0.9 and rank < 0.035:
+		var crystal: int = biome * Crystals.RECIPES_PER_BIOME + rng.randi_range(0, Crystals.RECIPES_PER_BIOME - 1)
+		_place(groups, Kind.CRYSTAL, crystal, local, geometry.x, minf(depth * 0.23, 0.76), rng)
+		return
+	if rank > habitat.density * 0.72:
+		return
+	var forms: Array = Aquatic.COMMUNITIES[habitat.profile]
+	var form: int = forms[rng.randi_range(0, forms.size() - 1)]
+	if form in [Aquatic.Form.FLOATING, Aquatic.Form.EMERGENT] and (depth > 0.76 or current > 0.40):
+		form = Aquatic.Form.STEM
+	if depth < 1.3 and form == Aquatic.Form.KELP:
+		form = Aquatic.Form.BLADE
+	var height: float = geometry.x
+	var scale_value: float = rng.randf_range(0.63, 1.23)
+	if form == Aquatic.Form.FLOATING:
+		height += depth - 0.025
+	elif form == Aquatic.Form.KELP:
+		scale_value = minf(scale_value * lerpf(1.25, 2.1, float(habitat.profile == 4)), depth * 0.32)
+	elif form != Aquatic.Form.EMERGENT:
+		scale_value = minf(scale_value, depth * 0.93)
+	var variant: int = habitat.profile * Aquatic.Form.size() + form
+	_place(groups, Kind.AQUATIC, variant, local, height, scale_value, rng)
 
 
 static func signature_habitat(climate: Climate.Sample, shade: float, bank: float) -> float:

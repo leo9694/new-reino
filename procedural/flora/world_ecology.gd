@@ -198,7 +198,7 @@ func _step_cell(key: Vector2i, target_day: int, rain: float, stride: int, refres
 	elif age > 30:
 		stride = 30
 	var days: int = mini(age, stride - posmod(cell.last_day, stride))
-	if refresh_water.is_valid() and age <= 7:
+	if refresh_water.is_valid() and (age <= 7 or cell.soil.biome >= 0):
 		refresh_water.call(key, cell.soil)
 	if cell.soil.biome >= 0 and cell.soil.bucket != null and lake_supply.is_valid():
 		cell.soil.lake_supply_mm = lake_supply.call(key, cell.soil, days)
@@ -212,7 +212,7 @@ func _step_cell(key: Vector2i, target_day: int, rain: float, stride: int, refres
 	for destination: Vector2i in arrivals:
 		_queue_seeds(destination, cell.last_day, arrivals[destination])
 	_receive_seeds(key, cell.last_day)
-	if not cell.soil.inundated:
+	if not cell.soil.inundated or cell.soil.biome >= 0:
 		var id: int = Recruits.representative_species(cell, population.catalog)
 		if id >= 0:
 			cell.representative_birth = Recruits.representative_birth(cell, population.catalog.by_id[id], cell.residents[id])
@@ -480,7 +480,7 @@ func recruits() -> Array[Recruits.Recruit]:
 		if _distance(key) > NEAR_RADIUS:
 			break
 		var cell: Population.Cell = population.cells.get(key)
-		if cell == null or cell.soil.inundated:
+		if cell == null or (cell.soil.inundated and cell.soil.biome < 0):
 			continue
 		var candidate: Recruits.Recruit = Recruits.select_candidate(key, cell, population.catalog)
 		if candidate != null:
