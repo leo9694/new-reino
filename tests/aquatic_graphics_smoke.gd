@@ -37,6 +37,8 @@ func _run() -> void:
 	demo.world_time.advance(posmod(12 * 60 - demo.world_time.minute, 1440))
 	demo._update_atmosphere()
 	if not biome_ids.is_empty():
+		demo.stream.options.radius = 2
+		demo.stream.graphics_changed()
 		for biome: int in biome_ids:
 			await _capture_biome(atlas, biome)
 		_finish()
@@ -174,7 +176,8 @@ func _focus_submerged_flora(required: bool = true) -> void:
 func _wait_ground() -> void:
 	var deadline: int = Time.get_ticks_msec() + 55000
 	await process_frame
-	while (demo.waiting or demo.stream.chunks.size() < 20 or demo.stream.pending_count() > 7) and Time.get_ticks_msec() < deadline:
+	var minimum: int = 15 if demo.stream.radius == 2 else 20
+	while (demo.waiting or demo.stream.chunks.size() < minimum or demo.stream.pending_count() > 7) and Time.get_ticks_msec() < deadline:
 		await process_frame
 	_check(demo.stream.ready_to_walk(demo.explorer.position), "terreno publicado em %s" % str(demo.global_flat()))
 

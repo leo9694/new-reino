@@ -36,3 +36,7 @@ func shade_at(direction: Vector3, daylight: float, twilight: float) -> void:
 	_material.set_shader_parameter(&"sun_direction", direction)
 	_material.set_shader_parameter(&"daylight", daylight)
 	_material.set_shader_parameter(&"twilight", twilight)
+
+
+func set_underwater_haze(color: Color) -> void:
+	_material.set_shader_parameter(&"underwater_haze", color)

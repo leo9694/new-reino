@@ -3,6 +3,7 @@ render_mode unshaded, specular_disabled, cull_disabled, fog_disabled, depth_draw
 #include "res://rendering/sky_light.gdshaderinc"
 
 uniform vec2 world_offset;
+uniform vec3 underwater_haze : source_color = vec3(0.04, 0.11, 0.17);
 varying vec2 water_point;
 
 void vertex() {
@@ -25,6 +26,7 @@ void fragment() {
 	ALPHA = mix(0.50, 1.0, max(horizon * 0.79, smoothstep(32.0, 220.0, length(VERTEX))));
 	if (!FRONT_FACING) {
 		ALBEDO = mix(deep * 0.65, pale * 0.68, (1.0 - horizon) * (0.55 + brush * 0.34));
-		ALPHA = mix(0.98, 0.72, (1.0 - horizon) * daylight);
+		ALBEDO = mix(ALBEDO, underwater_haze, smoothstep(48.0, 150.0, length(VERTEX)));
+		ALPHA = mix(0.99, 0.76, (1.0 - horizon) * daylight);
 	}
 }

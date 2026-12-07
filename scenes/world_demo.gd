@@ -343,8 +343,10 @@ func _update_camera_water() -> void:
 		var habitat: Manager.Aquatic.Sample = stream.aquatic_at(global_flat(), temperature)
 		if habitat != null:
 			var dim: float = smoothstep(0.15, 23.0, depth)
-			_water_environment.background_color = habitat.tint.darkened(0.23 + dim * 0.41)
-			_water_environment.fog_light_color = habitat.tint.darkened(dim * 0.45)
+			var haze: Color = habitat.tint.darkened(0.12 + dim * 0.47)
+			_water_environment.background_color = haze
+			_water_environment.fog_light_color = haze
+			_ocean.set_underwater_haze(haze)
 			_water_environment.fog_depth_end = lerpf(37.0, 8.0, habitat.turbidity)
 			_water_environment.ambient_light_color = habitat.tint.lightened(0.30 - dim * 0.24)
 			_water_environment.ambient_light_energy = lerpf(0.75, 0.22, dim)
