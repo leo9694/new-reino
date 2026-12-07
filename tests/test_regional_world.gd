@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_validate_snow()
 	_validate_store()
 	_validate_regional_art()
+	_validate_fantasy_costs()
 	if OS.get_cmdline_user_args().has("--long-stability"):
 		for seed_value: int in [28491, -1252060816, 63827]:
 			_audit_isolated_plots(seed_value)
@@ -121,6 +122,33 @@ func _validate_signature_plants(bank: NatureLibrary) -> void:
 	_check(observed.size() == forms and NatureLibrary.Scatter.signature_form(0.06, 0)
 			!= NatureLibrary.Scatter.signature_form(0.97, 0), "habitat altera a flora dominante e permite diversidade local")
 	print("Flora assinatura: %d receitas regionais de sub-bosque e solo verificadas em dois LODs." % (Atlas.NAMES.size() * forms * 2))
+
+
+func _validate_fantasy_costs() -> void:
+	const Catalog = Ecology.Population.Catalog
+	const Genome = Ecology.Population.Genome
+	var checked: int = 0
+	for seed_value: int in [28491, -1252060816, 63827]:
+		var book := Catalog.new(seed_value, Catalog.FOREST, Catalog.DESERT, true)
+		for biome: int in [4, 11]:
+			for ordinal: int in range(80):
+				var index: int = 200 + (biome - 2) * 80 + ordinal
+				var plant: Genome = book.species[index]
+				var kind: int = plant.functional_type
+				var query: bool = kind in [Genome.Type.TREE, Genome.Type.FLOWER]
+				query = query or (kind == Genome.Type.HERB if biome == 4 else kind == Genome.Type.EXOTIC)
+				if not query:
+					continue
+				var base: Genome = book._genome(0, kind, (biome - 1) * 80 + ordinal, plant.rarity)
+				if biome == 4:
+					_check(is_equal_approx(plant.nutrients, base.nutrients * 1.15)
+							and is_equal_approx(plant.biomass, base.biomass * 1.5), "custo dos tecidos em plantas gigantes")
+				else:
+					_check(plant.light_emission > 0.0 and is_equal_approx(plant.nutrients, base.nutrients * 1.18)
+							and is_equal_approx(plant.reproduction, base.reproduction * 0.87), "custo da emissão na definição ecológica")
+				checked += 1
+	_check(checked > 100, "cobertura de custos dos traços fantásticos")
+	print("Flora fantástica: custos dos traços verificados em %d genomas." % checked)
 
 
 func _validate_world(seed_value: int) -> void:
