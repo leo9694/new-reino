@@ -12,7 +12,8 @@ uniform sampler2DArray material_colors : source_color, repeat_enable, filter_lin
 uniform sampler2DArray material_surfaces : repeat_enable, filter_linear_mipmap;
 #ifdef PAINT_TERRAIN
 uniform sampler2DArray biome_colors : source_color, repeat_enable, filter_linear_mipmap;
-instance uniform vec2 biome_style = vec2(-1.0, 1.0);
+instance uniform vec3 biome_style = vec3(-1.0);
+const float BIOME_SCALE[12] = { 1.50, 1.00, 1.25, 1.75, 1.00, 1.50, 1.25, 1.25, 2.00, 1.00, 0.75, 1.25 };
 #endif
 uniform float annual_phase = 0.0;
 uniform bool use_material_library = false;
@@ -57,7 +58,7 @@ varying vec3 terrain_normal;
 varying vec4 ground_masks;
 varying flat float object_kind;
 varying flat float object_phase;
-varying vec2 biome_surface;
+varying vec4 biome_surface;
 
 vec3 surface_color(vec2 uv, float layer) {
 	return texture(material_colors, vec3(uv * material_scale[int(layer)], layer)).rgb;
@@ -183,7 +184,7 @@ void vertex() {
 		NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.47));
 	}
 	if (terrain_surface) {
-		biome_surface = CUSTOM0.rg;
+		biome_surface = CUSTOM0;
 		terrain_coord = vec3(UV.x, VERTEX.y * 0.0625, UV.y);
 		terrain_normal = NORMAL;
 		vec2 packed = floor(UV2 * 65535.0 + 0.5);
@@ -318,21 +319,31 @@ void fragment() {
 		ALBEDO = mix(ALBEDO, vec3(0.76, 0.86, 0.94), snow_mask * exposed * regional_snow);
 	}
 #ifdef PAINT_TERRAIN
-	if (biome_style.x >= 0.0 && biome_surface.x > 0.001 && use_material_library && -VERTEX.z < 90.0) {
-		vec2 uv = terrain_coord.xz * biome_style.y;
-		vec4 patch = texture(biome_colors, vec3(uv, biome_style.x));
-		float fade = (1.0 - smoothstep(29.0, 90.0, -VERTEX.z)) * biome_surface.x;
+	if (biome_style.x >= 0.0 && use_material_library && -VERTEX.z < 90.0) {
+		float fade = 1.0 - smoothstep(29.0, 90.0, -VERTEX.z);
 		float slope = smoothstep(0.76, 0.99, abs(normalize(terrain_normal)).y);
-		ALBEDO = mix(ALBEDO, patch.rgb * (1.0 - biome_surface.y * 0.37), fade * slope * 0.69);
-		if (biome_style.x == 5.0) {
-			float leaves = season_near(0.66) * fade * slope * 0.58;
-			ALBEDO = mix(ALBEDO, surface_color(uv * 2.0, LEAF_LITTER), leaves);
+		vec3 material_sum = vec3(0.0);
+		float coverage = 0.0;
+		for (int slot = 0; slot < 3; slot++) {
+			float recipe = biome_style[slot];
+			float weight = biome_surface[slot];
+			if (recipe < 0.0 || weight < 0.008) {
+				continue;
+			}
+			vec2 uv = terrain_coord.xz * BIOME_SCALE[int(recipe)];
+			vec4 patch = texture(biome_colors, vec3(uv, recipe));
+			if (recipe == 5.0) {
+				patch.rgb = mix(patch.rgb, surface_color(uv * 2.0, LEAF_LITTER), season_near(0.66) * 0.58);
+			}
+			if (recipe == 11.0) {
+				float colony = texture(biome_colors, vec3(uv * 0.25 + vec2(0.27, 0.61), recipe)).a;
+				EMISSION += vec3(0.13, 0.67, 0.77) * patch.a * smoothstep(0.11, 0.56, colony)
+						* fade * slope * weight * (0.06 + night_emission * 0.94);
+			}
+			material_sum += patch.rgb * weight;
+			coverage += weight;
 		}
-		if (biome_style.x == 11.0) {
-			float colony = texture(biome_colors, vec3(uv * 0.25 + vec2(0.27, 0.61), biome_style.x)).a;
-			EMISSION = vec3(0.13, 0.67, 0.77) * patch.a * smoothstep(0.11, 0.56, colony)
-					* fade * slope * (0.06 + night_emission * 0.94);
-		}
+		ALBEDO = mix(ALBEDO, material_sum / max(0.001, coverage) * (1.0 - biome_surface.w * 0.37), fade * slope * coverage * 0.69);
 	}
 #endif
 	if (crystal && !terrain_surface) {

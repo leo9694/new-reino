@@ -20,6 +20,10 @@ static func score(species: Genome, soil: Soil, establishment: bool = false, glob
 		biome_fit = Registry.biome_fit(species, soil.desert)
 		if soil.biome >= 0 and species.biome_affinities.size() > soil.biome:
 			biome_fit = species.biome_affinities[soil.biome]
+			if soil.biome_weights.size() == species.biome_affinities.size():
+				biome_fit = 0.0
+				for id: int in range(soil.biome_weights.size()):
+					biome_fit += soil.biome_weights[id] * species.biome_affinities[id]
 		var local_type: int = Registry.ecotype(soil.desert, soil.bank_influence)
 		optimum += (species.ancestry.x - 0.5) * 0.025 + (0.018 if local_type == 1 else 0.0)
 		need *= lerpf(0.95, 1.05, species.ancestry.y) * (0.94 if local_type == 1 else 1.0)

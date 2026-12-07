@@ -26,7 +26,7 @@ var uv := PackedVector2Array()
 var biome_surface := PackedFloat32Array()
 var water_style := PackedVector4Array()
 var water_glow := Vector4.ZERO
-var biome_recipe: int = -1
+var biome_recipes := Vector3i(-1, -1, -1)
 var groups: Dictionary[int, Array] = {}
 var work_usec: int
 var contacts := ContactPatch.new()
@@ -61,11 +61,11 @@ func _init(field: Field, key: Vector2i, topology: PackedInt32Array, amplitude: f
 	paint_uv.resize(colors.size())
 	uv.resize(grid.vertices.size())
 	if field.climate.atlas != null:
-		biome_recipe = field.climate.atlas.region_at(_origin + Vector2.ONE * SIZE * 0.5)
-		biome_surface.resize(grid.vertices.size() * 2)
+		biome_recipes = field.climate.atlas.material_regions(_origin + Vector2.ONE * SIZE * 0.5)
+		biome_surface.resize(grid.vertices.size() * 4)
 		if riverbed != null:
 			for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
-				var weights: PackedFloat32Array = field.climate.atlas.weights(_origin + corner * SIZE)
+				var weights: PackedFloat32Array = field.climate.atlas.influences_at(_origin + corner * SIZE)
 				water_glow[water_style.size()] = weights[11]
 				water_style.append(Biomes.water_style(weights))
 
@@ -98,15 +98,15 @@ func advance(deadline: int) -> bool:
 		colors[_cursor] = terrain_color
 		var paint: Color = Palette.painted_ground(env, grid.tint[_cursor], _amplitude, grid.normals[_cursor], _art, trail)
 		if env.biome >= 0:
-			var regional: Color = env.pigment.lerp(Color("#a8b4c5"), smoothstep(0.15, 0.34, env.slope) * 0.55)
-			var soil: Color = Biomes.DARK[env.biome].lerp(Biomes.LIGHT[env.biome], grid.tint[_cursor])
+			var point: Vector2 = _origin + Vector2(vertex.x, vertex.z)
+			var regional: Color = _field.climate.atlas.ecotone_pigment_at(point).lerp(Color("#a8b4c5"), smoothstep(0.15, 0.34, env.slope) * 0.55)
+			var weights: Vector3 = _field.climate.atlas.material_weights(point, biome_recipes)
 			var moisture: float = water_mesh.wet_ground[_cursor] if water_mesh != null else 0.0
-			var weight: float = _field.climate.atlas.coverage_at(_origin + Vector2(vertex.x, vertex.z), biome_recipe)
-			var blend: float = smoothstep(0.55, 0.94, weight)
-			biome_surface[_cursor * 2] = blend
-			biome_surface[_cursor * 2 + 1] = clampf(moisture, 0.0, 1.0)
-			paint = paint.lerp(regional, 0.37).lerp(soil.darkened(moisture * 0.31),
-					blend * (1.0 - smoothstep(0.09, 0.35, env.slope)) * 0.62)
+			biome_surface[_cursor * 4] = weights.x
+			biome_surface[_cursor * 4 + 1] = weights.y
+			biome_surface[_cursor * 4 + 2] = weights.z
+			biome_surface[_cursor * 4 + 3] = clampf(moisture, 0.0, 1.0)
+			paint = paint.lerp(regional.darkened(moisture * 0.12), 0.58 - smoothstep(0.09, 0.35, env.slope) * 0.21)
 			paint = Color(clampf(paint.r, 0.0, 1.0), clampf(paint.g, 0.0, 1.0), clampf(paint.b, 0.0, 1.0))
 		if water_mesh != null:
 			paint = Palette.wet_bank(paint, env, water_mesh.wet_ground[_cursor])

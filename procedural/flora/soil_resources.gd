@@ -12,6 +12,7 @@ var slope: float
 var temperature: float
 var desert: float
 var biome: int = -1
+var biome_weights := PackedFloat32Array()
 var humidity: float
 var inundated: bool
 var depth_m: float
@@ -91,6 +92,8 @@ static func sample_at(field: Field, point: Vector2, riverbed: Riverbed = null) -
 	result.temperature = climate.temperature
 	result.desert = climate.desert
 	result.biome = climate.biome
+	if result.biome >= 0:
+		result.biome_weights = field.climate.atlas.influences_at(point)
 	result.humidity = climate.humidity
 	result.retention = clampf(0.44 + climate.humidity * 0.37 - climate.slope * 0.47, 0.20, 0.86)
 	result.fertility = clampf(0.23 + 0.43 * climate.humidity + 0.12 * climate.growth

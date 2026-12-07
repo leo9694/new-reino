@@ -34,9 +34,9 @@ func publish(job: Job, material: Material, contact_material: Material, water_mat
 	arrays[Mesh.ARRAY_TEX_UV] = job.uv
 	arrays[Mesh.ARRAY_TEX_UV2] = job.paint_uv
 	var flags: int = 0
-	if job.biome_recipe >= 0:
+	if job.biome_recipes.x >= 0:
 		arrays[Mesh.ARRAY_CUSTOM0] = job.biome_surface
-		flags = Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		flags = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
 	heights = job.grid.collision_heights
@@ -45,8 +45,8 @@ func publish(job: Job, material: Material, contact_material: Material, water_mat
 	terrain = MeshInstance3D.new()
 	terrain.mesh = mesh
 	terrain.material_override = material
-	if job.biome_recipe >= 0:
-		terrain.set_instance_shader_parameter(&"biome_style", Vector2(job.biome_recipe, Job.Biomes.SCALE[job.biome_recipe]))
+	if job.biome_recipes.x >= 0:
+		terrain.set_instance_shader_parameter(&"biome_style", Vector3(job.biome_recipes))
 	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(terrain)
 	if job.water_mesh != null and water_material != null:

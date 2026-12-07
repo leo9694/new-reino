@@ -124,6 +124,11 @@ func _founders(region: Vector2i, soil: Soil) -> Array:
 		var dry: int = clampi(floori(soil.desert * Catalog.Registry.ARIDITY_BINS), 0, Catalog.Registry.ARIDITY_BINS - 1)
 		var bin: int = (heat * Catalog.Registry.ARIDITY_BINS + dry) * 2 + int(soil.inundated)
 		bin += (soil.biome + 1) * Catalog.Registry.TEMPERATURE_BINS * Catalog.Registry.ARIDITY_BINS * 2
+		var neighbors: int = 0
+		for id: int in range(soil.biome_weights.size()):
+			if id != soil.biome and soil.biome_weights[id] >= 0.14:
+				neighbors |= 1 << id
+		bin |= neighbors << 12
 		if not _indexed_regions.has(region):
 			if _indexed_regions.size() >= MAX_INDEXED_REGIONS:
 				_indexed_regions.erase(_indexed_regions.keys()[0])
@@ -133,6 +138,18 @@ func _founders(region: Vector2i, soil: Soil) -> Array:
 			var suitable: Array[Genome] = []
 			var candidates: Array = catalog.registry.by_biome.get(soil.biome, []) if soil.biome >= 0 else \
 					catalog.registry.candidates(soil.temperature, soil.desert, soil.inundated)
+			if neighbors != 0:
+				candidates = candidates.duplicate()
+				var seen: Dictionary[int, bool] = {}
+				for plant: Genome in candidates:
+					seen[plant.id] = true
+				for id: int in range(soil.biome_weights.size()):
+					if (neighbors & (1 << id)) == 0:
+						continue
+					for plant: Genome in catalog.registry.by_biome.get(id, []):
+						if not seen.has(plant.id):
+							candidates.append(plant)
+							seen[plant.id] = true
 			for plant: Genome in candidates:
 				if soil.biome >= 0 and ((plant.functional_type == Genome.Type.AQUATIC) != soil.inundated
 						or absf(plant.temperature.x - soil.temperature) > plant.temperature.y + 0.16):

@@ -31,6 +31,7 @@ var _blooms: FastNoiseLite
 var _geology: FastNoiseLite
 var _seed: int
 var _regional_signature_seed: int
+var _ecotone_seed: int
 var _scale_variation: float
 var _clustering: float
 
@@ -38,6 +39,7 @@ var _clustering: float
 func _init(world_seed: int, tree_scale_variation: float = 0.72, clustering: float = 0.70) -> void:
 	_seed = world_seed
 	_regional_signature_seed = Seed.category_key(world_seed, "regional_signature", Seed.REGIONAL_SIGNATURE_VERSION)
+	_ecotone_seed = Seed.category_key(world_seed, "ecotone_flora", Seed.ECOTONE_VERSION)
 	_scale_variation = clampf(tree_scale_variation, 0.0, 1.0)
 	_clustering = clampf(clustering, 0.0, 1.0)
 	# Keep the v2 noise fields so that decorative rocks keep their reserved cells.
@@ -63,6 +65,9 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 	var point: Vector2 = Vector2(key) * Settings.CHUNK_SIZE + local
 	var geometry: Vector2 = surface.call(local)
 	var climate := field.climate.sample(point.x, point.y, geometry.x, geometry.y)
+	if climate.biome >= 0:
+		var selection: float = float(Seed.derive_at(_ecotone_seed, cell + Vector2i(4903, 9727) * band)) / 4294967296.0
+		climate.biome = field.climate.atlas.select_flora(point, climate.biome, selection, climate.slope, climate.humidity)
 	var desert: bool = rng.randf() < climate.desert
 	var path: float = field.trail(point.x, point.y, climate.slope, climate.desert)
 	if path > 0.72:

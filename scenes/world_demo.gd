@@ -744,7 +744,7 @@ func _update_atmosphere() -> void:
 	if stream.field != null and stream.field.climate.atlas != null:
 		var atlas: Climate.Atlas = stream.field.climate.atlas
 		var point: Vector2 = global_flat()
-		var weights: PackedFloat32Array = atlas.weights(point)
+		var weights: PackedFloat32Array = atlas.influences_at(point)
 		var air_tint := Color(0.0, 0.0, 0.0, 0.0)
 		for biome: int in range(weights.size()):
 			air_tint += Manager.Job.Biomes.LIGHT[biome] * weights[biome]
