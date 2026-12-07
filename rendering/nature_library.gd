@@ -93,6 +93,9 @@ func _generate(kind: int, tier: int, variant: int) -> ArrayMesh:
 			Regional.fruit_tree(paint, variant, tier)
 		Scatter.Kind.SWAMP_TREE, Scatter.Kind.LUMINOUS_TREE:
 			Regional.tree(paint, 3 + kind - Scatter.Kind.SWAMP_TREE, variant, tier)
+		Scatter.Kind.SIGNATURE_MID, Scatter.Kind.SIGNATURE_GROUND:
+			Scatter.Signature.generate(paint, kind == Scatter.Kind.SIGNATURE_MID, variant, tier)
+			material = _two_sided
 		Scatter.Kind.CRYSTAL:
 			Scatter.Crystals.generate(paint, variant, tier)
 		Scatter.Kind.FERN, Scatter.Kind.LUMINOUS_FERN:

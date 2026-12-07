@@ -7,14 +7,16 @@ const Climate = preload("res://procedural/biomes/climate.gd")
 const Math = preload("res://core/mathematics/world_math.gd")
 const NoiseFactory = preload("res://procedural/noise/natural_noise.gd")
 const Crystals = preload("res://procedural/geometry/crystal_models.gd")
+const Signature = preload("res://procedural/geometry/signature_plants.gd")
 
 enum Kind { TREE, CACTUS, SHRUB, DRY, GRASS, FLOWER, FOREST_ROCK, DESERT_ROCK, FERN, MUSHROOM, AGAVE, PADDLE_CACTUS,
 	CONIFER, TITAN, SWAMP_TREE, LUMINOUS_TREE, LUMINOUS_FLOWER, PALM, REEDS, LUMINOUS_MUSHROOM, LUMINOUS_FERN,
 	CRYSTAL, EQUATORIAL_TREE, TEMPERATE_TREE, SAVANNA_TREE, FLOATING_LEAF, GLACIAL_FLOWER, TALL_GRASS, TROPICAL_TREE,
-	LUMINOUS_GRASS }
+	LUMINOUS_GRASS, SIGNATURE_MID, SIGNATURE_GROUND }
 
-const VARIANTS: Array[int] = [5, 3, 2, 2, 2, 5, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 3, 2, 2, 2, 2,
-	Crystals.BIOME_COUNT * Crystals.RECIPES_PER_BIOME, 2, 2, 2, 2, 2, 2, 2, 2]
+const VARIANTS: Array[int] = [5, 3, 2, 2, 2, 5, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 2, 2, 2, 2,
+	Crystals.BIOME_COUNT * Crystals.RECIPES_PER_BIOME, 3, 3, 3, 2, 2, 2, 3, 2,
+	Crystals.BIOME_COUNT * Signature.FORMS_PER_BIOME, Crystals.BIOME_COUNT * Signature.FORMS_PER_BIOME]
 const LEGACY_KIND_COUNT: int = Kind.CONIFER
 const CELL_CATEGORIES: Array[String] = ["canopy", "undergrowth", "ground_cover"]
 

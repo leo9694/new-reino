@@ -95,5 +95,8 @@ static func _recruit(key: Vector2i, cell: Population.Cell, plant: Genome, cohort
 		var fruit: float = cohort.tissues[Population.ResourceProfile.Kind.FRUIT] / scale
 		result.season.y *= smoothstep(0.0, 0.028, flower)
 		result.season.z *= smoothstep(0.0, 0.040, fruit)
+	else:
+		result.season.y = 0.0
+		result.season.z = 0.0
 	result.seasonal_tint = Phenology.canopy_tint(cell.soil.current_weather)
 	return result

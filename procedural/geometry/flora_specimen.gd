@@ -216,15 +216,31 @@ static func _woody(mesh: BotanicalMesh, dna: DNA, shrub: bool, phase: float, tie
 			if tier < 2 and maturity > 0.62 and i % 2 == 0:
 				if bloom and Organ.PETAL in dna.organs:
 					_blossom(mesh, dna, end + Vector3.UP * volume.y * 0.78, 0.105, 0.045, phase + i, tier)
-				if fruiting and (i + trunk) % 3 == 0:
-					_organ(mesh, Organ.FRUIT)
-					var fruit := Vector3(0.036, 0.05 + dna.fruit_profile * 0.016, 0.034)
-					_lobe(mesh, end + side * volume.x * 0.52 - Vector3.UP * volume.y * 0.70, fruit, phase,
-							dna.palette[Organ.FRUIT], 6, 3)
+				if fruiting and Organ.FRUIT in dna.organs and (i + trunk) % 3 == 0:
+					_fruit(mesh, dna, end + side * volume.x * 0.65 - Vector3.UP * volume.y * 0.70, phase + i)
 			if tier == 0 and dna.spines > 0:
 				_spine(mesh, start.lerp(end, 0.73), side.cross(Vector3.UP) * 0.13, dna)
 		_organ(mesh, Organ.LEAF)
 		_lobe(mesh, top, Vector3(crown, crown * 0.82, crown * 0.90), turn, leaves.lightened(0.07), 9 - tier, 4)
+
+
+static func _fruit(mesh: BotanicalMesh, dna: DNA, anchor: Vector3, phase: float) -> void:
+	_organ(mesh, Organ.FRUIT)
+	var pigment: Color = dna.palette[Organ.FRUIT]
+	var bottom: Vector3 = anchor + Vector3.DOWN * 0.083 + _axis(phase) * 0.024
+	mesh.tube(PackedVector3Array([anchor, bottom]), PackedFloat32Array([0.008, 0.005]), 4,
+			dna.palette[Organ.LEAF].darkened(0.25), 0.70)
+	match dna.fruit_profile:
+		0:
+			_lobe(mesh, bottom + Vector3.DOWN * 0.046, Vector3(0.066, 0.065, 0.052), phase, pigment, 7, 4)
+		1:
+			_lobe(mesh, bottom + Vector3.DOWN * 0.082, Vector3(0.060, 0.074, 0.056), phase, pigment, 7, 4)
+			_lobe(mesh, bottom + Vector3.DOWN * 0.023, Vector3(0.034, 0.042, 0.030), phase, pigment, 6, 3)
+		_:
+			for index: int in range(4):
+				var at: Vector3 = bottom + _axis(phase + index * 2.39) * (0.036 if index < 3 else 0.0)
+				at.y -= 0.04 + index * 0.014
+				_lobe(mesh, at, Vector3(0.031, 0.037, 0.032), phase, pigment.lightened(index * 0.035), 5, 3)
 
 
 static func _ground(mesh: BotanicalMesh, dna: DNA, kind: Genome.Type, phase: float, tier: int, maturity: float) -> void:

@@ -74,7 +74,7 @@ func request_mesh(plant: Genome, art: Art, tier: int, stage: int, bloom: bool, f
 
 
 static func _mesh_key(plant: Genome, art: Art, tier: int, stage: int, bloom: bool, fruit: bool, individual: int) -> String:
-	return "%d/%d/%d/%d/%d/%d/%d/%d" % [plant.id, Seed.FLORA_VISUAL_VERSION,
+	return "%d/%d/%d/%d/%d/%d/%d/%d/%d" % [plant.id, Seed.FLORA_VISUAL_VERSION, Seed.FLORA_ANATOMY_VERSION,
 			hash(art.paint_signature()), tier, stage, int(bloom), int(fruit), individual]
 
 

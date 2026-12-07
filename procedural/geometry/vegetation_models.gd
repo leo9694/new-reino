@@ -40,13 +40,13 @@ static func palm(mesh: Builder, variant: int, tier: int) -> void:
 
 
 static func titan_tree(mesh: Builder, variant: int, tier: int) -> void:
-	var height: float = 35.0 * (1.0 + variant * 0.14)
-	const SPAN: float = 9.0
+	var height: float = [35.0, 41.0, 32.0][variant]
+	var span: float = [9.0, 7.1, 10.8][variant]
 	const STEM: float = 1.35
-	var bend: float = 1.2 if variant == 0 else -1.2
+	var bend: float = [1.2, -2.2, 2.8][variant]
 	var shade := Color("#48714f")
 	var light := Color("#9fc573")
-	var count: int = 4 if tier < 2 else 3
+	var count: int = [4, 4, 5][variant] - int(tier == 2)
 	var sides: int = 7 if tier == 0 else 5
 	mesh.material_kind = MaterialIds.Kind.BARK
 	mesh.tube(PackedVector3Array([Vector3.ZERO, Vector3(bend * 0.30, height * 0.37, 0.0),
@@ -54,21 +54,22 @@ static func titan_tree(mesh: Builder, variant: int, tier: int) -> void:
 			PackedFloat32Array([STEM * 1.22, STEM * 0.76, STEM * 0.43, STEM * 0.08]), sides, BARK, 0.65)
 	for i: int in range(6 if tier == 0 else 4):
 		var direction := Vector3(cos(i * TAU / 6.0), 0.0, sin(i * TAU / 6.0))
-		mesh.tube(PackedVector3Array([Vector3.UP * STEM * 2.6, direction * SPAN * 0.55 + Vector3.UP * STEM * 0.52,
-				direction * SPAN * 0.91 - Vector3.UP * STEM * 0.20]),
+		mesh.tube(PackedVector3Array([Vector3.UP * STEM * (3.6 if variant == 2 else 2.6), direction * span * 0.55 + Vector3.UP * STEM * 0.52,
+				direction * span * 0.91 - Vector3.UP * STEM * 0.20]),
 				PackedFloat32Array([STEM * 0.68, STEM * 0.42, STEM * 0.07]), sides, BARK.darkened(0.10), 0.57)
 	for i: int in range(count):
 		var angle: float = i * 2.40 + variant
 		var direction := Vector3(cos(angle), 0.0, sin(angle))
 		var layer: float = float(i) / (count - 1)
-		var center := Vector3(bend * 0.68, height * lerpf(0.62, 0.94, layer), 0.0)
-		var tip: Vector3 = center + direction * SPAN * lerpf(0.67, 0.22, layer)
+		var levels := Vector2(0.76, 0.96) if variant == 2 else Vector2(0.58 if variant == 1 else 0.62, 0.94)
+		var center := Vector3(bend * 0.68, height * lerpf(levels.x, levels.y, layer), 0.0)
+		var tip: Vector3 = center + direction * span * lerpf(0.67, 0.22, layer)
 		mesh.material_kind = MaterialIds.Kind.BARK
 		mesh.tube(PackedVector3Array([center - Vector3.UP * height * 0.20, center.lerp(tip, 0.52), tip]),
 				PackedFloat32Array([STEM * 0.56, STEM * 0.31, STEM * 0.13]), sides, BARK, 0.66)
 		mesh.material_kind = MaterialIds.Kind.LEAF
-		var radius: float = SPAN * lerpf(1.0, 0.56, layer)
-		_crown(mesh, tip, Vector3(radius, height * 0.16, radius * 0.89),
+		var radius: float = span * lerpf(1.0, 0.56, layer)
+		_crown(mesh, tip, Vector3(radius, height * [0.16, 0.19, 0.106][variant], radius * 0.89),
 				shade, light, angle, tier, i == 0)
 
 
