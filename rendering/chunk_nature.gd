@@ -86,6 +86,8 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 		range_end = 75.0 + 37.0 * options.radius
 	elif kind in [Scatter.Kind.GRASS, Scatter.Kind.LUMINOUS_GRASS]:
 		range_end = 97.0
+	elif kind == Scatter.Kind.SIGNATURE_GROUND:
+		range_end = 46.0
 	elif ground_cover:
 		range_end = 32.0 + 26.0 * limit
 	elif Scatter.is_biome_detail(kind):
@@ -111,11 +113,12 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 static func _density(options: Options, kind: int, variant: int) -> float:
 	match kind:
 		Scatter.Kind.FLOWER, Scatter.Kind.LUMINOUS_FLOWER, Scatter.Kind.GLACIAL_FLOWER: return options.flowers
-		Scatter.Kind.GRASS, Scatter.Kind.LUMINOUS_GRASS, Scatter.Kind.REEDS, Scatter.Kind.TALL_GRASS, Scatter.Kind.FLOATING_LEAF:
+		Scatter.Kind.GRASS, Scatter.Kind.LUMINOUS_GRASS, Scatter.Kind.REEDS, Scatter.Kind.TALL_GRASS, Scatter.Kind.FLOATING_LEAF, \
+				Scatter.Kind.SIGNATURE_GROUND:
 			return options.grass
 		Scatter.Kind.DRY: return options.grass if variant == 1 else options.shrubs
 		Scatter.Kind.SHRUB, Scatter.Kind.FERN, Scatter.Kind.MUSHROOM, Scatter.Kind.AGAVE, Scatter.Kind.PADDLE_CACTUS, \
-				Scatter.Kind.LUMINOUS_FERN, Scatter.Kind.LUMINOUS_MUSHROOM:
+				Scatter.Kind.LUMINOUS_FERN, Scatter.Kind.LUMINOUS_MUSHROOM, Scatter.Kind.SIGNATURE_MID:
 			return options.shrubs
 		_: return options.rocks if Scatter.is_rock(kind) else options.trees
 
@@ -152,6 +155,7 @@ func _preview_batch(batch: int, kind: int, cells: Dictionary[Vector2i, PackedVec
 	if original.size() != mesh.instance_count * PLANT_STRIDE:
 		return
 	var stock: int = roundi(_density(options, kind, Scatter.variant_of(batch)) * mesh.instance_count)
+	var ecological_kind: int = Scatter.ecological_kind(kind, Scatter.variant_of(batch))
 	var updated: PackedFloat32Array = original.duplicate()
 	var count: int = 0
 	for index: int in range(stock):
@@ -161,7 +165,7 @@ func _preview_batch(batch: int, kind: int, cells: Dictionary[Vector2i, PackedVec
 		var key: Vector2i = origin_cell + Vector2i(floori(x / Soil.CELL_METERS), floori(z / Soil.CELL_METERS))
 		var state := Vector4.ONE
 		if cells.has(key):
-			state = cells[key][Scatter.ecological_kind(kind)]
+			state = cells[key][ecological_kind]
 			var rank: int = hash(Vector4i(key.x, key.y, roundi(x * 4096.0), roundi(z * 4096.0))) & 65535
 			if rank >= state.x * 65536.0:
 				continue
@@ -187,7 +191,9 @@ func apply_materials(painter: Painter, enabled: bool) -> void:
 		var override: Material = null
 		if kind in [Scatter.Kind.LUMINOUS_TREE, Scatter.Kind.LUMINOUS_FLOWER, Scatter.Kind.LUMINOUS_FERN,
 				Scatter.Kind.LUMINOUS_MUSHROOM] or (kind == Scatter.Kind.CRYSTAL
-				and Scatter.Crystals.biome_of(Scatter.variant_of(batch)) == Scatter.Crystals.BIOME_COUNT - 1):
+				and Scatter.Crystals.biome_of(Scatter.variant_of(batch)) == Scatter.Crystals.BIOME_COUNT - 1) \
+				or (kind in [Scatter.Kind.SIGNATURE_MID, Scatter.Kind.SIGNATURE_GROUND]
+				and Scatter.Signature.biome_of(Scatter.variant_of(batch)) == 11):
 			override = painter.luminous
 		elif kind == Scatter.Kind.LUMINOUS_GRASS or (kind == Scatter.Kind.GRASS and enabled):
 			override = painter.grass

@@ -30,12 +30,14 @@ var _glades: FastNoiseLite
 var _blooms: FastNoiseLite
 var _geology: FastNoiseLite
 var _seed: int
+var _regional_signature_seed: int
 var _scale_variation: float
 var _clustering: float
 
 
 func _init(world_seed: int, tree_scale_variation: float = 0.72, clustering: float = 0.70) -> void:
 	_seed = world_seed
+	_regional_signature_seed = Seed.category_key(world_seed, "regional_signature", Seed.REGIONAL_SIGNATURE_VERSION)
 	_scale_variation = clampf(tree_scale_variation, 0.0, 1.0)
 	_clustering = clampf(clustering, 0.0, 1.0)
 	# Keep the v2 noise fields so that decorative rocks keep their reserved cells.
@@ -125,6 +127,15 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 	var variant: int = appearance.randi_range(0, VARIANTS[kind] - 1)
 	if kind == Kind.DRY:
 		variant = int(band == 2)
+	if climate.biome >= 0 and not kind in [Kind.REEDS, Kind.FLOATING_LEAF, Kind.LUMINOUS_GRASS]:
+		var habitat: float = signature_habitat(climate, patch, marsh)
+		var sample_id: int = Seed.derive_at(_regional_signature_seed, cell + Vector2i(71203, -52753) * band)
+		if band == 0 and VARIANTS[kind] == 3 and kind != Kind.CACTUS:
+			variant = posmod(int(habitat * 3.99) + int(sample_id % 100 < 18), VARIANTS[kind])
+		elif band > 0 and _signature_slot(kind, band, sample_id % 100, climate.biome):
+			kind = Kind.SIGNATURE_MID if band == 1 else Kind.SIGNATURE_GROUND
+			var form: int = signature_form(habitat, sample_id >> 8)
+			variant = climate.biome * Signature.FORMS_PER_BIOME + form
 	var size: float = _plant_size(kind, variant, patch, appearance)
 	if kind == Kind.TITAN and patch > 0.67 and appearance.randf() < 0.16:
 		size *= appearance.randf_range(1.68, 2.45)
@@ -137,6 +148,10 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 	var placement: Placement = _place(groups, kind, variant, local, geometry.x, size, appearance)
 	if climate.biome >= 2:
 		placement.tint = placement.tint.lerp(climate.pigment.lightened(0.30), 0.20)
+	if kind in [Kind.SIGNATURE_MID, Kind.SIGNATURE_GROUND]:
+		var wetness: float = clampf(climate.humidity + marsh * 0.30, 0.0, 1.0)
+		var ecotype: Color = Color(1.0, 0.88, 0.72).lerp(Color(0.68, 0.91, 0.94), wetness)
+		placement.tint = placement.tint.lerp(ecotype, 0.46)
 	if kind in [Kind.GRASS, Kind.LUMINOUS_GRASS]:
 		var ground: Color = pigment_at.call(local)
 		var multiplier := Color(0.74 + ground.r * 0.32, 0.72 + ground.g * 0.39, 0.78 + ground.b * 0.52)
@@ -149,6 +164,30 @@ static func crystal_variant(biome: int, province: int, rarity: int, humidity: fl
 	var common: int = (province + int(humidity > 0.57) + int(exposure > 0.33)) % 4
 	var recipe: int = 5 if rarity < 6 else (4 if rarity < 18 else common)
 	return biome * Crystals.RECIPES_PER_BIOME + recipe
+
+
+static func signature_habitat(climate: Climate.Sample, shade: float, bank: float) -> float:
+	var shelter: float = climate.humidity * 0.26 + shade * 0.31 + climate.growth * 0.15
+	var basin: float = (1.0 - smoothstep(12.0, 85.0, climate.altitude)) * 0.13 + bank * 0.12
+	var exposure: float = climate.exposure * 0.10 + climate.slope * 0.12
+	return clampf(smoothstep(0.16, 0.70, shelter + basin - exposure), 0.0, 1.0)
+
+
+static func signature_form(habitat: float, sample_id: int) -> int:
+	var preferred: int = mini(floori(habitat * Signature.FORMS_PER_BIOME), Signature.FORMS_PER_BIOME - 1)
+	if sample_id % 100 < 60:
+		return [2, 3, 1, 0][preferred]
+	return (sample_id >> 7) % Signature.FORMS_PER_BIOME
+
+
+static func _signature_slot(kind: int, band: int, chance: int, biome: int) -> bool:
+	if band == 1:
+		if kind in [Kind.LUMINOUS_MUSHROOM, Kind.LUMINOUS_FERN]:
+			return chance < 24
+		return chance < (57 if biome in [4, 11] else 43)
+	if kind == Kind.LUMINOUS_FLOWER:
+		return chance < 8
+	return chance < (16 if kind in [Kind.DRY, Kind.GLACIAL_FLOWER] else 6)
 
 
 static func _regional_kind(climate: Climate.Sample, band: int, roll: float, patch: float, fallback: int) -> int:
@@ -389,7 +428,11 @@ static func is_canopy(kind: int) -> bool:
 			Kind.PALM, Kind.EQUATORIAL_TREE, Kind.TEMPERATE_TREE, Kind.SAVANNA_TREE, Kind.TROPICAL_TREE]
 
 
-static func ecological_kind(kind: int) -> int:
+static func ecological_kind(kind: int, variant: int = 0) -> int:
+	if kind == Kind.SIGNATURE_MID:
+		return [Kind.FERN, Kind.FLOWER, Kind.SHRUB, Kind.SHRUB][variant % Signature.FORMS_PER_BIOME]
+	if kind == Kind.SIGNATURE_GROUND:
+		return Kind.FLOWER if variant % Signature.FORMS_PER_BIOME == 3 else Kind.GRASS
 	if kind == Kind.LUMINOUS_FERN:
 		return Kind.FERN
 	if kind >= Kind.CONIFER:
