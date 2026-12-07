@@ -61,18 +61,18 @@ A regressão headless incluiu clima, hidrologia, materiais, flora, persistência
 
 ## Desempenho
 
-`./Medir.ps1 -Perfil Leve -Luminescencia -Seed -1252060816`. Câmera fixa às 23h em XZ (2000, -6000), 10 segundos após o streaming, raio 3, sombras ligadas e 1280 × 720. Godot 4.7.2 Compatibility, Intel Core i5-1235U, Intel UHD Graphics e 16 GB. Builds `df486a3` e `7bf509f`.
+`./Medir.ps1 -Perfil Leve -Luminescencia -Seed -1252060816`. Câmera fixa às 23h em XZ (2000, -6000), 10 segundos após o streaming, raio 3, sombras ligadas e 1280 × 720. Godot 4.7.2 Compatibility, Intel Core i5-1235U, Intel UHD Graphics e 16 GB. Builds `df486a3` e `8c3fff6`.
 
 | Medida | Antes | Depois |
 | --- | ---: | ---: |
-| FPS médio | 118,62 | 119,81 |
-| 1% low | 67,37 FPS | 85,57 FPS |
+| FPS médio | 118,62 | 117,92 |
+| 1% low | 67,37 FPS | 61,10 FPS |
 | Frame time p95 | 9,48 ms | 9,13 ms |
-| Frame time p99 | 13,93 ms | 9,61 ms |
-| Geração média de 49 chunks | 93,95 ms | 83,08 ms |
-| Pico de RAM residente | 521,9 MiB | 541,9 MiB |
+| Frame time p99 | 13,93 ms | 14,11 ms |
+| Geração média de 49 chunks | 93,95 ms | 184,91 ms |
+| Pico de RAM residente | 521,9 MiB | 532,6 MiB |
 
-A primeira medição da reformulação encontrou o limite de parâmetros por instância do Compatibility. As copas sazonais passaram a usar os dados da malha, e os parâmetros de bioma ficaram restritos ao material de terreno. Os números descrevem a cena noturna depois do streaming. A travessia prolongada e o custo isolado dos outros biomas seguem sem medição nesta revisão.
+A primeira medição da reformulação encontrou o limite de parâmetros por instância do Compatibility. As copas sazonais passaram a usar os dados da malha, e os parâmetros de bioma ficaram restritos ao material de terreno. A sessão final carregou a área em 45,96 s, com quadros isolados abaixo de 60 FPS durante a medição de 10 segundos. Outra execução apresentou quatro chunks pendentes após 60 s. A geração e a espera após escalas longas de teleporte são gargalos desta revisão. A travessia prolongada e o custo isolado dos outros biomas seguem sem medição.
 
 ## Limites da revisão
 
