@@ -15,8 +15,9 @@ const SAND := Color("#c9a477")
 const STONE := Color("#a3a9b6")
 
 
-static func bake(settings: Field.Settings, keys: Array[Vector2i]) -> Dictionary[Vector2i, Image]:
-	var field := Field.new(settings)
+static func bake(settings: Field.Settings, keys: Array[Vector2i],
+		atlas: Field.Climate.Atlas = null) -> Dictionary[Vector2i, Image]:
+	var field := Field.new(settings, atlas)
 	var images: Dictionary[Vector2i, Image] = {}
 	for key: Vector2i in keys:
 		images[key] = _tile(field, key)
@@ -56,6 +57,8 @@ static func _tile(field: Field, key: Vector2i) -> Image:
 static func _land(field: Field, point: Vector2, height: float, normal: Vector3) -> Color:
 	var climate: Field.Climate.Sample = field.climate.sample(point.x, point.y, height, normal.y)
 	var ground: Color = GRASS.lerp(GROVE, climate.growth).lerp(SAND, climate.desert)
+	if climate.biome >= 0:
+		ground = ground.lerp(climate.pigment, 0.75)
 	var exposed: float = maxf(smoothstep(0.035, 0.23, climate.slope), smoothstep(20.0, 56.0, height) * 0.7)
 	ground = ground.lerp(STONE, exposed)
 	ground = BEACH.lerp(ground, smoothstep(Field.Geography.SEA_LEVEL, -39.0, height))

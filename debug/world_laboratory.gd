@@ -566,8 +566,11 @@ func update_world(settings: Settings, absolute: Vector2, altitude: float, versio
 			active.size() * Job.CELLS * Job.CELLS * 2, flying)
 	var climate := stream.field.climate.sample(absolute.x, absolute.y,
 			stream.field.height(absolute.x, absolute.y), 1.0)
+	var biome_name: String = Climate.Atlas.NAMES[climate.biome] if climate.biome >= 0 else Climate.label(climate.desert)
+	if climate.biome >= 0:
+		_hud.text += "\n" + biome_name
 	_state.text = "Preparando região…" if _generating else "%s  •  %s" % [
-		Climate.label(climate.desert), Options.PROFILE_NAMES[_options.profile]]
+		biome_name, Options.PROFILE_NAMES[_options.profile]]
 	_metrics.text += "\nMundo: %.1f, %.1f, %.1f m  •  Chunk %s\nTemperatura: %.0f%%  •  Umidade: %.0f%%\nFloresta / deserto: %.0f%% / %.0f%%\nChunks ativos / em fila: %d / %d\nInstâncias ativas: %d" % [
 		absolute.x, altitude, absolute.y, str(stream.center), climate.temperature * 100.0,
 		climate.humidity * 100.0, (1.0 - climate.desert) * 100.0, climate.desert * 100.0,

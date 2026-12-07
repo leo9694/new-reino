@@ -64,7 +64,7 @@ func _refresh() -> void:
 	_names.disabled = not enabled
 	_visit.disabled = not enabled
 	if not enabled:
-		_details.text = "Mundo com geração clássica. Use Seed aleatória ou Criar cópia para jogar com a geração regional."
+		_details.text = "Mundo com geração clássica. Use Seed aleatória ou Geografia → Reiniciar com a mesma seed para criar um mundo regional."
 		return
 	var atlas: Atlas = field.climate.atlas
 	var id: int = _names.selected

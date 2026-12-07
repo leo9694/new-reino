@@ -152,13 +152,13 @@ func settle_regions(budget_usec: int) -> void:
 func request(key: Vector2i) -> Region:
 	var data: Region = cache.touch(key)
 	if data == null and DisplayServer.get_name() == "headless":
-		data = Region.generate(_settings, key, grid_resolution)
+		data = Region.generate(_settings, key, grid_resolution, _field.climate.atlas)
 		_publish(data)
 		return data
 	if data == null and not _worker.is_started():
 		_worker_epoch = _epoch
 		_request = key
-		if _worker.start(Region.generate.bind(_settings, _request, grid_resolution), Thread.PRIORITY_LOW) != OK:
+		if _worker.start(Region.generate.bind(_settings, _request, grid_resolution, _field.climate.atlas), Thread.PRIORITY_LOW) != OK:
 			push_error("Não foi possível iniciar a geração hidrográfica.")
 	return data
 

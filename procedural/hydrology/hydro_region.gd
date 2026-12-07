@@ -37,9 +37,10 @@ var portals: Dictionary[Vector2, Rivers.Reach] = {}
 var lake_by_chunk: Dictionary[Vector2i, Array] = {}
 
 
-static func generate(settings: Settings, region_key: Vector2i, resolution: int = 128) -> RefCounted:
+static func generate(settings: Settings, region_key: Vector2i, resolution: int = 128,
+		atlas: Field.Climate.Atlas = null) -> RefCounted:
 	var started: int = Time.get_ticks_usec()
-	var field := Field.new(settings)
+	var field := Field.new(settings, atlas)
 	var watersheds := Watersheds.new(field, settings)
 	var region := new()
 	region.key = region_key

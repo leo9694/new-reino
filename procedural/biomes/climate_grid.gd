@@ -24,6 +24,7 @@ var balance := Vector4.ZERO
 var year_days: int = 360
 var latitude_scale: float
 var _base := PackedVector4Array() # Mean °C, habitat humidity, altitude, maritime influence.
+var _atlas: Field.Climate.Atlas
 var _wind := PackedVector2Array()
 var _air := PackedVector4Array() # Moisture, rain mm/h, cloud, trailing rain mm/h.
 var _next := PackedVector4Array()
@@ -46,6 +47,7 @@ func _init(settings: Field.Settings, instant: int = 720, resolution: int = DEFAU
 	cell_m = resolution if resolution in [2000, 4000, 8000] else DEFAULT_CELL
 	latitude_scale = clampf(fantasy_scale, 0.0, 1.5)
 	var field := Field.new(settings)
+	_atlas = field.climate.atlas
 	extent = field.geography.half_extent
 	events = Events.new(settings.world_seed, extent)
 	dimensions = Vector2i((extent * 2.0 / cell_m).ceil())
@@ -185,7 +187,7 @@ func sample(point: Vector2, instant: int, altitude: float = NAN, shade: float = 
 	var hour: float = posmod(instant, Clock.MINUTES_PER_DAY) / 60.0
 	var result := Weather.new()
 	result.annual = Seasons.progress(instant, year_days)
-	var latitude: float = clampf(point.y / extent.y, -1.0, 1.0) * latitude_scale
+	var latitude: float = (_atlas.latitude_at(point) if _atlas != null else clampf(point.y / extent.y, -1.0, 1.0)) * latitude_scale
 	var season_heat: float = Seasons.heat(result.annual)
 	result.daylight_hours = Seasons.day_length(result.annual, latitude)
 	var event_time: int = mini(instant, minute + STEP_MINUTES)

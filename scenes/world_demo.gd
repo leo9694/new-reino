@@ -198,7 +198,7 @@ func request_generation(next: Settings) -> void:
 		travel_to(stream.field.climate.locate(Climate.Region.FOREST, Vector2i.ZERO))
 		_face_landscape()
 	laboratory.world_changed(global_flat())
-	_minimap.configure(next, world_time)
+	_minimap.configure(next, world_time, stream.field.climate.atlas)
 	_track_minimap()
 
 

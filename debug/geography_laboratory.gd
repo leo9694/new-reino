@@ -39,7 +39,7 @@ func _ready() -> void:
 		if store != null:
 			_confirmation.popup_centered())
 	_confirmation.title = "Reiniciar mundo"
-	_confirmation.dialog_text = "Criar um mundo novo com esta geografia? O save atual ficará na lista."
+	_confirmation.dialog_text = "Criar um mundo regional de 12 biomas com a mesma seed? O save atual ficará na lista."
 	_confirmation.confirmed.connect(func() -> void: restart_requested.emit())
 	add_child(_confirmation)
 	add_child(_status)

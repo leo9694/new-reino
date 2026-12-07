@@ -146,6 +146,10 @@ func region_at(point: Vector2) -> int:
 	return _regions[cell.y * GRID + cell.x]
 
 
+func latitude_at(point: Vector2) -> float:
+	return clampf((point / geography.half_extent).rotated(_rotation).y, -1.0, 1.0)
+
+
 func field_at(point: Vector2) -> Vector4:
 	var grid: Vector2 = _coordinates(point)
 	var cell := Vector2i(grid.floor())

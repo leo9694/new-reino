@@ -20,13 +20,13 @@ var _trail_offset: float
 var _inland_safe: float
 
 
-func _init(settings: Settings) -> void:
+func _init(settings: Settings, regional_atlas: Climate.Atlas = null) -> void:
 	super(settings, false)
 	geography = Geography.new(settings)
 	_inland_safe = minf(geography.half_extent.x, geography.half_extent.y) * Geography.INLAND * 0.7071
 	climate = Climate.new(settings)
 	if settings.regional_version > 0:
-		climate.atlas = Climate.Atlas.new(settings)
+		climate.atlas = regional_atlas if regional_atlas != null else Climate.Atlas.new(settings)
 	_height_scale = settings.amplitude
 	var scale: float = settings.geography_scale
 	_continental = _noise(settings, "continental", 0.00155 / scale, 2)

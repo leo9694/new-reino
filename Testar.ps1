@@ -2,6 +2,7 @@ param(
     [ValidateSet('QUICK', 'INTEGRATION', 'ECOLOGY', 'PERFORMANCE', 'SCALE', 'FULL')]
     [string]$PerfilSuite,
     [switch]$Grafico,
+    [switch]$Regional,
     [switch]$CapturarGenoma,
     [switch]$Rapido,
     [switch]$Hidrologia,
@@ -115,6 +116,7 @@ function Invoke-Validation {
         foreach ($test in $tests) { Invoke-GodotTest -Name $test.Name }
     }
     if ($Grafico) { Invoke-GodotTest -Name 'graphics_smoke.gd' -Interactive }
+    if ($Regional) { Invoke-GodotTest -Name 'regional_graphics_smoke.gd' -Interactive }
     Write-Host ('Suite concluida em {0:F2} s.' -f $suite.Elapsed.TotalSeconds)
 }
 

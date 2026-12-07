@@ -47,7 +47,11 @@ func _ready() -> void:
 	set_process(false)
 
 
-func configure(settings: Relief.Field.Settings, clock: Clock) -> void:
+var _atlas: Relief.Field.Climate.Atlas
+
+
+func configure(settings: Relief.Field.Settings, clock: Clock, atlas: Relief.Field.Climate.Atlas = null) -> void:
+	_atlas = atlas
 	_water = Water.new()
 	_water_refresh_at = 0
 	_water_center = Vector2.INF
@@ -131,7 +135,7 @@ func _process(_delta: float) -> void:
 				break
 	if not pending.is_empty():
 		_working_revision = _revision
-		if _worker.start(Relief.bake.bind(Relief.Field.Settings.from_recipe(_recipe), pending), Thread.PRIORITY_LOW) != OK:
+		if _worker.start(Relief.bake.bind(Relief.Field.Settings.from_recipe(_recipe), pending, _atlas), Thread.PRIORITY_LOW) != OK:
 			_retry_at = Time.get_ticks_msec() + 1000
 	else:
 		set_process(false)
