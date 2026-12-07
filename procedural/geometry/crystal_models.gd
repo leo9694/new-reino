@@ -54,7 +54,7 @@ static func generate(mesh: Builder, variant: int, tier: int) -> void:
 	var group: int = GROUPS[recipe]
 	var habit: Vector3 = HABIT[biome]
 	var colors: PackedColorArray = palette(biome, recipe)
-	mesh.material_kind = 12 if biome in [1, 9] else 4
+	mesh.material_kind = 13 if biome in [1, 9] else 4
 	var bed: Color = Color("#685044") if biome in [1, 9] else Color("#434a59")
 	_shard(mesh, Vector3.DOWN * 0.65, Vector3.UP, Vector2(0.94, 1.03 if group == 1 else 0.87),
 			6 if tier == 0 else 5, 2, recipe * 0.7, PackedColorArray([bed.darkened(0.24), bed, bed.lightened(0.14)]), false)
@@ -76,7 +76,7 @@ static func generate(mesh: Builder, variant: int, tier: int) -> void:
 		var width: float = [0.43, 0.84, 0.68, 0.40][shape] * lerpf(0.40, 1.0, relative) * habit.y
 		var axis: Vector3 = (Vector3.UP + ray * ((0.10 + spacing * (0.61 if group == 0 else 0.37)) * habit.z)).normalized()
 		var phase: float = angle + float(biome % 3) * 0.37
-		var origin: Vector3 = offset - Vector3.UP * 0.26
+		var origin: Vector3 = offset - Vector3.UP * (0.26 + spacing * 0.24)
 		var sides: int = [6, 5, 5 + index % 3, 5][shape] - int(tier == 2)
 		_shard(mesh, origin, axis, Vector2(height, width), sides, shape, phase, colors, tier == 0)
 		if shape == 3 and index == 0:

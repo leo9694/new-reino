@@ -105,11 +105,12 @@ static func _spires(mesh: Builder, phase: float, tier: int, shade: Color, light:
 	for index: int in range(3 if tier < 2 else 2):
 		var ray: Vector3 = _ray(phase + index * 2.4)
 		var tip: Vector3 = ray * 0.24 + Vector3.UP * (0.80 + index * 0.18)
+		var bend: Vector3 = tip * 0.55 - ray * 0.06
 		mesh.material_kind = 17 if luminous else Kind.LEAF
-		_stem(mesh, Vector3.ZERO, tip, tip * 0.55 - ray * 0.06, 0.035, shade)
+		_stem(mesh, Vector3.ZERO, tip, bend, 0.035, shade)
 		mesh.material_kind = Kind.PETAL
 		for level: int in range(4 - tier):
-			var center: Vector3 = tip - Vector3.UP * level * 0.12
+			var center: Vector3 = tip.lerp(bend, clampf(level * 0.12 / (tip.y - bend.y), 0.0, 1.0))
 			var leaf: Vector3 = _ray(phase + level * 2.4)
 			_bell(mesh, center, leaf, 0.079 + level * 0.01, accent.darkened(level * 0.063), tier)
 
