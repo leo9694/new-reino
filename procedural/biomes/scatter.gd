@@ -7,9 +7,11 @@ const Climate = preload("res://procedural/biomes/climate.gd")
 const Math = preload("res://core/mathematics/world_math.gd")
 const NoiseFactory = preload("res://procedural/noise/natural_noise.gd")
 
-enum Kind { TREE, CACTUS, SHRUB, DRY, GRASS, FLOWER, FOREST_ROCK, DESERT_ROCK, FERN, MUSHROOM, AGAVE, PADDLE_CACTUS }
+enum Kind { TREE, CACTUS, SHRUB, DRY, GRASS, FLOWER, FOREST_ROCK, DESERT_ROCK, FERN, MUSHROOM, AGAVE, PADDLE_CACTUS,
+	CONIFER, TITAN, SWAMP_TREE, LUMINOUS_TREE, LUMINOUS_FLOWER }
 
-const VARIANTS: Array[int] = [5, 3, 2, 2, 2, 5, 2, 2, 2, 2, 2, 2]
+const VARIANTS: Array[int] = [5, 3, 2, 2, 2, 5, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 3]
+const LEGACY_KIND_COUNT: int = Kind.CONIFER
 const CELL_CATEGORIES: Array[String] = ["canopy", "undergrowth", "ground_cover"]
 
 class Placement:
@@ -76,7 +78,9 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 	var marsh: float = moisture * (1.0 - climate.desert)
 	var kind: int = _plant_kind(band, point, roll, desert, growth + marsh * 0.21, patch, climate.slope,
 			clampf(climate.humidity + marsh * 0.18, 0.0, 1.0), climate.desert)
-	if band == 2 and not desert and path < 0.42 and climate.slope < 0.13:
+	if climate.biome >= 2:
+		kind = _regional_kind(climate, band, roll, patch, kind)
+	if band == 2 and not desert and path < 0.42 and climate.slope < 0.13 and climate.biome not in [7, 8, 11]:
 		_add_wildflowers(groups, cell, local, point, patch, growth, kind == Kind.FLOWER,
 				field, surface, moisture_at)
 	var version: int = Seed.VEGETATION_VERSION if band == 0 else Seed.UNDERGROWTH_VERSION
@@ -96,13 +100,50 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 	if kind == Kind.DRY:
 		variant = int(band == 2)
 	var size: float = _plant_size(kind, variant, patch, appearance)
+	if climate.biome == 4 and kind in [Kind.FERN, Kind.FLOWER]:
+		size *= 3.3 if kind == Kind.FERN else 2.8
+	elif climate.biome == 2 and kind == Kind.TREE:
+		size *= 1.85
+	elif climate.biome in [7, 8] and not is_canopy(kind):
+		size *= 0.57
 	var placement: Placement = _place(groups, kind, variant, local, geometry.x, size, appearance)
+	if climate.biome >= 2:
+		placement.tint = placement.tint.lerp(climate.pigment.lightened(0.30), 0.36)
 	if kind == Kind.GRASS:
 		var ground: Color = pigment_at.call(local)
 		var multiplier := Color(0.74 + ground.r * 0.32, 0.72 + ground.g * 0.39, 0.78 + ground.b * 0.52)
 		placement.tint *= multiplier
 		if path < 0.40:
 			_fill_grass(groups, variant, local, point, size, patch, climate.desert, field, surface, appearance, multiplier, moisture_at)
+
+
+static func _regional_kind(climate: Climate.Sample, band: int, roll: float, patch: float, fallback: int) -> int:
+	var region: int = climate.biome
+	if climate.slope > 0.20:
+		return -1
+	if band == 0:
+		var canopy: float = [0.66, 0.51, 0.33, 0.46, 0.48, 0.0, 0.08, 0.21, 0.34, 0.41][region - 2]
+		if roll >= canopy * lerpf(0.30, 0.95, patch):
+			return -1
+		match region:
+			4: return Kind.TITAN
+			6, 8: return Kind.CONIFER
+			10: return Kind.SWAMP_TREE
+			11: return Kind.LUMINOUS_TREE
+			_: return Kind.TREE
+	if band == 1 and roll < lerpf(0.07, 0.25, patch):
+		match region:
+			2, 3, 4, 10: return Kind.FERN
+			6, 7, 8: return Kind.SHRUB if roll < 0.08 else -1
+			11: return Kind.MUSHROOM
+	if band == 2:
+		if region == 11 and roll < 0.19:
+			return Kind.LUMINOUS_FLOWER
+		if region in [7, 8]:
+			return Kind.DRY if roll < 0.12 else -1
+		if region == 9 and roll < 0.26:
+			return Kind.DRY
+	return fallback
 
 
 func _add_wildflowers(groups: Dictionary[int, Array], cell: Vector2i, local: Vector2, point: Vector2,
@@ -292,8 +333,14 @@ static func is_rock(kind: int) -> bool:
 
 
 static func is_biome_detail(kind: int) -> bool:
-	return kind >= Kind.FERN
+	return kind >= Kind.FERN and not is_canopy(kind)
 
 
 static func is_canopy(kind: int) -> bool:
-	return kind in [Kind.TREE, Kind.CACTUS]
+	return kind in [Kind.TREE, Kind.CACTUS, Kind.CONIFER, Kind.TITAN, Kind.SWAMP_TREE, Kind.LUMINOUS_TREE]
+
+
+static func ecological_kind(kind: int) -> int:
+	if kind >= Kind.CONIFER:
+		return Kind.FLOWER if kind == Kind.LUMINOUS_FLOWER else Kind.TREE
+	return kind

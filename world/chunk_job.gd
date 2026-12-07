@@ -84,6 +84,10 @@ func advance(deadline: int) -> bool:
 		terrain_color.a = float(roundi(moss * 3.0) * 64 + roundi(earth * 3.0) * 16 + roundi(substrate * 3.0) * 4 + roundi(trail * 3.0)) / 255.0
 		colors[_cursor] = terrain_color
 		var paint: Color = Palette.painted_ground(env, grid.tint[_cursor], _amplitude, grid.normals[_cursor], _art, trail)
+		if env.biome >= 0:
+			var regional: Color = env.pigment.lerp(Color("#a8b4c5"), smoothstep(0.15, 0.34, env.slope) * 0.55)
+			paint = paint.lerp(regional * lerpf(0.76, 1.15, grid.tint[_cursor]), 0.37)
+			paint = Color(clampf(paint.r, 0.0, 1.0), clampf(paint.g, 0.0, 1.0), clampf(paint.b, 0.0, 1.0))
 		if water_mesh != null:
 			paint = Palette.wet_bank(paint, env, water_mesh.wet_ground[_cursor])
 		if _coastal:

@@ -5,6 +5,7 @@ const GeographyLab = preload("res://debug/geography_laboratory.gd")
 const ClimateLab = preload("res://debug/climate_laboratory.gd")
 const ResourceLab = preload("res://debug/resource_laboratory.gd")
 const EcologyLab = preload("res://debug/ecological_integration_laboratory.gd")
+const RegionalLab = preload("res://debug/regional_biome_laboratory.gd")
 
 signal graphics_requested
 signal painter_requested
@@ -82,6 +83,7 @@ var climate_lab: ClimateLab
 var soil_lab: ResourceLab
 var resources_lab: ResourceLab
 var ecology_lab: EcologyLab
+var regional_lab := RegionalLab.new()
 var _width_km: OptionButton
 var _length_km: OptionButton
 
@@ -165,6 +167,12 @@ func _ready() -> void:
 	resources_lab = _resource_lab(tabs, shortcuts, "Recursos", true)
 	ecology_lab = EcologyLab.new()
 	_tab(tabs, "Ecologia").add_child(ecology_lab)
+	var regional_tab: int = tabs.get_tab_count()
+	var regional_button := Button.new()
+	regional_button.text = "Biomas"
+	regional_button.pressed.connect(func() -> void: tabs.current_tab = regional_tab)
+	shortcuts.add_child(regional_button)
+	_tab(tabs, "Biomas").add_child(regional_lab)
 	time_lab = WorldTimeLaboratory.new()
 	_tab(tabs, "Tempo").add_child(time_lab)
 	_body = base

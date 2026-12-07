@@ -260,7 +260,8 @@ func set_camera_submerged(submerged: bool) -> void:
 	_water_material.set_shader_parameter(&"camera_submerged", submerged)
 
 
-func shade_water(daylight: float) -> void:
+func shade_water(daylight: float, ice: float = 0.0) -> void:
+	_water_material.set_shader_parameter(&"regional_ice", ice)
 	_water_material.set_shader_parameter(&"sunlight", daylight)
 
 

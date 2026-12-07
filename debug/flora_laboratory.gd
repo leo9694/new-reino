@@ -64,7 +64,7 @@ func _ready() -> void:
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_status)
-	_biomes = _select(self, ["Todos os biomas", "Floresta baixa", "Deserto"])
+	_biomes = _select(self, ["Todos os biomas"] + Catalog.Atlas.NAMES)
 	var filters := HBoxContainer.new()
 	add_child(filters)
 	_families = _select(filters, ["Todas as famílias"] + Catalog.Registry.FAMILIES)

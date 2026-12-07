@@ -48,6 +48,18 @@ func _ready() -> void:
 	add_child(_caption)
 
 
+var _night: float
+
+
+func set_night(value: float) -> void:
+	if absf(value - _night) < 0.02:
+		return
+	_night = value
+	for item: Exhibit in _items.values():
+		if item.candidate.species.light_emission > 0.0:
+			item.material.set_shader_parameter(&"emission_strength", item.candidate.species.light_emission * _night)
+
+
 func select(candidates: Array[Recruits.Recruit]) -> void:
 	_wanted.clear()
 	for candidate: Recruits.Recruit in candidates:
@@ -102,6 +114,8 @@ func update(delta: float, stream: Manager, bank: Botanical) -> void:
 		item.height = height
 		item.phase = Vector4i(-1, -1, -1, -1)
 		item.material = bank.material(candidate.species)
+		if candidate.species.light_emission > 0.0:
+			item.material.set_shader_parameter(&"emission_strength", candidate.species.light_emission * _night)
 		item.node = MeshInstance3D.new()
 		item.node.hide()
 		item.node.scale = Vector3.ONE * 0.001

@@ -102,6 +102,22 @@ func locate(region: Region, around: Vector2i, allowed: Callable = Callable()) ->
 			var destination := Vector2i((point / Settings.CHUNK_SIZE).floor())
 			if not allowed.is_valid() or allowed.call(destination):
 				return destination
+	if atlas != null and region == Region.TRANSITION:
+		var forest: Vector2 = atlas.destinations[0]
+		var desert: Vector2 = atlas.destinations[1]
+		if forest.is_finite() and desert.is_finite():
+			var closest_transition := Vector2i((forest.lerp(desert, 0.5) / Settings.CHUNK_SIZE).floor())
+			var closest_error: float = INF
+			for index: int in range(1, 64):
+				var probe: Vector2 = forest.lerp(desert, float(index) / 64.0)
+				var key := Vector2i((probe / Settings.CHUNK_SIZE).floor())
+				if allowed.is_valid() and not allowed.call(key):
+					continue
+				var error: float = absf(desert_weight(probe.x, probe.y) - 0.5)
+				if error < closest_error:
+					closest_transition = key
+					closest_error = error
+			return closest_transition
 	var target: float = 0.5 if region == Region.TRANSITION else float(region)
 	var closest: Vector2i = around
 	var best: float = INF

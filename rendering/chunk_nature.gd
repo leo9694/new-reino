@@ -103,7 +103,7 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 
 static func _density(options: Options, kind: int, variant: int) -> float:
 	match kind:
-		Scatter.Kind.FLOWER: return options.flowers
+		Scatter.Kind.FLOWER, Scatter.Kind.LUMINOUS_FLOWER: return options.flowers
 		Scatter.Kind.GRASS: return options.grass
 		Scatter.Kind.DRY: return options.grass if variant == 1 else options.shrubs
 		Scatter.Kind.SHRUB, Scatter.Kind.FERN, Scatter.Kind.MUSHROOM, Scatter.Kind.AGAVE, Scatter.Kind.PADDLE_CACTUS:
@@ -151,7 +151,7 @@ func _preview_batch(batch: int, kind: int, cells: Dictionary[Vector2i, PackedVec
 		var key: Vector2i = origin_cell + Vector2i(floori(x / Soil.CELL_METERS), floori(z / Soil.CELL_METERS))
 		var state := Vector4.ONE
 		if cells.has(key):
-			state = cells[key][kind]
+			state = cells[key][Scatter.ecological_kind(kind)]
 			var rank: int = hash(Vector4i(key.x, key.y, roundi(x * 4096.0), roundi(z * 4096.0))) & 65535
 			if rank >= state.x * 65536.0:
 				continue
@@ -175,7 +175,9 @@ func apply_materials(painter: Painter, enabled: bool) -> void:
 		var kind: int = Scatter.kind_of(batch)
 		var blades: bool = kind in [Scatter.Kind.GRASS, Scatter.Kind.FLOWER, Scatter.Kind.DRY, Scatter.Kind.FERN, Scatter.Kind.AGAVE]
 		var override: Material = null
-		if kind == Scatter.Kind.GRASS and enabled:
+		if kind in [Scatter.Kind.LUMINOUS_TREE, Scatter.Kind.LUMINOUS_FLOWER]:
+			override = painter.luminous
+		elif kind == Scatter.Kind.GRASS and enabled:
 			override = painter.grass
 		elif enabled:
 			override = painter.foliage if blades else painter.solid

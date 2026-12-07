@@ -20,6 +20,47 @@ const TREES: Array[Vector4] = [
 const LEAVES = Palette.LEAVES
 
 
+static func regional_tree(mesh: Builder, kind: int, variant: int, tier: int) -> void:
+	# 0 conifer, 1 titan, 2 swamp tree, 3 luminous.
+	var height: float = [7.0, 27.0, 6.8, 6.3][kind] * (1.0 + variant * 0.14)
+	var span: float = [1.7, 9.0, 3.6, 3.2][kind]
+	var stem: float = [0.22, 1.35, 0.48, 0.29][kind]
+	var bend: float = [0.14, 1.2, 0.95, 0.8][kind] * (1.0 if variant == 0 else -1.0)
+	var shade: Color = [Color("#356862"), Color("#48714f"), Color("#52683e"), Color("#3a6593")][kind]
+	var light: Color = [Color("#80a38b"), Color("#9fc573"), Color("#b0b067"), Color("#8dcfd6")][kind]
+	var count: int = 4 if tier < 2 else 3
+	var sides: int = 7 if tier == 0 else 5
+	mesh.material_kind = MaterialIds.Kind.BARK
+	mesh.tube(PackedVector3Array([Vector3.ZERO, Vector3(bend * 0.30, height * 0.37, 0.0),
+			Vector3(bend, height * 0.73, 0.0), Vector3(bend * 0.63, height, 0.0)]),
+			PackedFloat32Array([stem * 1.22, stem * 0.76, stem * 0.43, stem * 0.08]), sides, BARK, 0.65)
+	if kind in [1, 2]:
+		for i: int in range(6 if tier == 0 else 4):
+			var direction := Vector3(cos(i * TAU / 6.0), 0.0, sin(i * TAU / 6.0))
+			mesh.tube(PackedVector3Array([Vector3.UP * stem * 2.6, direction * span * 0.55 + Vector3.UP * stem * 0.52,
+					direction * span * 0.91 - Vector3.UP * stem * 0.20]),
+					PackedFloat32Array([stem * 0.68, stem * 0.42, stem * 0.07]), sides, BARK.darkened(0.10), 0.57)
+	for i: int in range(count):
+		var angle: float = i * 2.40 + variant
+		var direction := Vector3(cos(angle), 0.0, sin(angle))
+		var layer: float = float(i) / (count - 1)
+		var center := Vector3(bend * 0.68, height * lerpf(0.43 if kind == 0 else 0.62, 0.94, layer), 0.0)
+		if kind != 0:
+			var tip: Vector3 = center + direction * span * lerpf(0.67, 0.22, layer)
+			mesh.material_kind = MaterialIds.Kind.BARK
+			mesh.tube(PackedVector3Array([center - Vector3.UP * height * 0.20, center.lerp(tip, 0.52), tip]),
+					PackedFloat32Array([stem * 0.56, stem * 0.31, stem * 0.13]), sides, BARK, 0.66)
+			center = tip
+		mesh.material_kind = MaterialIds.Kind.LEAF
+		var radius: float = span * lerpf(1.0, 0.35 if kind == 0 else 0.56, layer)
+		_crown(mesh, center, Vector3(radius, height * (0.13 if kind == 0 else 0.11), radius * 0.89),
+				shade, light, angle, tier, false)
+		if kind == 3:
+			mesh.material_kind = MaterialIds.Kind.PETAL
+			var bud: Vector3 = center + direction * radius * 0.60 - Vector3.UP * height * 0.054
+			_crown(mesh, bud, Vector3.ONE * 0.24, Color("#379fcc"), Color("#8bfbf0"), angle, tier, false)
+
+
 static func tree(mesh: Builder, variant: int, tier: int) -> void:
 	mesh.material_kind = MaterialIds.Kind.BARK
 	var form: Vector4 = TREES[variant]

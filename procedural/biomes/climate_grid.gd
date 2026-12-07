@@ -69,6 +69,8 @@ func _init(settings: Field.Settings, instant: int = 720, resolution: int = DEFAU
 		var maritime: float = maxf(ocean, smoothstep(0.59, 1.08, (p / extent).length()) * 0.58)
 		var virtual_latitude: float = p.y / extent.y * latitude_scale
 		var heat: float = 13.0 + field.climate.baseline_heat(p.x, p.y) * 15.0 - altitude * 0.038 - virtual_latitude * 2.8
+		if field.climate.atlas != null:
+			heat = -10.0 + field.climate.baseline_heat(p.x, p.y) * 43.0 - maxf(0.0, altitude) * 0.025
 		_base[index] = Vector4(heat, humidity, altitude, maritime)
 		var origin: Vector2 = p / cell_m
 		_wind[index] = Vector2(0.69, -0.23).rotated(_forcing.get_noise_2d(origin.x, origin.y) + clampf((right - left) * 0.004, -0.35, 0.35))

@@ -28,6 +28,8 @@ static func build_travel_map(settings: Settings) -> Image:
 				var grass: Color = Color("#a1b77e").lerp(Color("#416e54"), climate.growth)
 				var sand: Color = Color("#d7b98b").lerp(Color("#af906b"), climate.growth * 0.8)
 				var ground: Color = grass.lerp(sand, climate.desert)
+				if climate.biome >= 0:
+					ground = climate.pigment
 				ground = ground.lerp(Color("#a7aebe"), smoothstep(18.0, 48.0, height) * 0.7)
 				color = Color("#e1d1a1").lerp(ground, smoothstep(Field.Geography.SEA_LEVEL, -39.0, height))
 			image.set_pixel(x, y, color)
@@ -65,7 +67,8 @@ static func build(settings: Settings) -> RefCounted:
 			var dz: float = heights[mini(SIDE - 1, y + 1) * SIDE + x] - heights[maxi(0, y - 1) * SIDE + x]
 			result.maps[2].set_pixelv(pixel, terrain.lightened(clampf((dz - dx) * 0.011, -0.48, 0.48)))
 			var desert: float = field.climate.desert_weight(p.x, p.y)
-			result.maps[3].set_pixelv(pixel, Color("#3f9970").lerp(Color("#d9a363"), desert) if not sea else blue)
+			var biome_color: Color = field.climate.atlas.pigment_at(p) if field.climate.atlas != null else Color("#3f9970").lerp(Color("#d9a363"), desert)
+			result.maps[3].set_pixelv(pixel, biome_color if not sea else blue)
 			result.maps[4].set_pixelv(pixel, terrain.darkened(0.31) if not sea else blue)
 			var region := Vector2i((p / Field.Geography.ECO_METERS).floor())
 			var tile: float = float(posmod(region.x + region.y, 2)) * 0.19

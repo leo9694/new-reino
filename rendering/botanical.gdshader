@@ -7,6 +7,7 @@ uniform bool silhouette = false;
 uniform float bark_roughness : hint_range(0.0, 1.0) = 0.82;
 uniform vec4 tissue_tint[11];
 uniform float seasonal_foliage = 1.0;
+uniform float emission_strength = 0.0;
 
 varying flat float tissue;
 varying vec3 object_point;
@@ -41,6 +42,10 @@ void fragment() {
 	}
 	paint *= tissue_tint[layer].rgb;
 	ALBEDO = silhouette ? vec3(0.065, 0.073, 0.087) : clamp(paint, 0.0, 1.0);
+	if (!silhouette && emission_strength > 0.0 && (layer == 0 || layer == 4 || layer == 5)) {
+		float vein = pow(0.5 + 0.5 * sin(object_point.x * 18.0 + object_point.y * 24.0), 8.0);
+		EMISSION = vec3(0.23, 0.75, 1.0) * emission_strength * (layer == 0 ? vein * 0.34 : 0.75);
+	}
 	ROUGHNESS = bark_roughness;
 	SPECULAR = 0.0;
 }

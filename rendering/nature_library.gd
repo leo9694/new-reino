@@ -60,6 +60,11 @@ func _generate(kind: int, tier: int, variant: int) -> ArrayMesh:
 		Scatter.Kind.FLOWER:
 			Models.flowers(paint, variant, tier)
 			material = _two_sided
+		Scatter.Kind.LUMINOUS_FLOWER:
+			Models.flowers(paint, variant, tier)
+			material = _two_sided
+		Scatter.Kind.CONIFER, Scatter.Kind.TITAN, Scatter.Kind.SWAMP_TREE, Scatter.Kind.LUMINOUS_TREE:
+			Models.regional_tree(paint, kind - Scatter.Kind.CONIFER, variant, tier)
 		Scatter.Kind.FERN:
 			paint.material_kind = MaterialIds.Kind.LEAF
 			Models.fern(paint, variant, tier)

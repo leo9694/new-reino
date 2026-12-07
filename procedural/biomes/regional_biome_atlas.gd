@@ -126,7 +126,9 @@ func _build_grid() -> void:
 				continue
 			land += 1
 			area[winner] += 1.0
-			var value: float = composition[winner] + clampf((height - Geography.SEA_LEVEL) * 0.002, 0.0, 0.13)
+			var core: Vector2 = (p / geography.half_extent).rotated(_rotation)
+			var inland: float = clampf(1.0 - absf(height - terrain.z) / 55.0, 0.0, 1.0)
+			var value: float = composition[winner] * 0.80 + inland * 0.34 - core.distance_squared_to(_sites[winner]) * 0.55
 			if value > confidence[winner]:
 				confidence[winner] = value
 				destinations[winner] = p

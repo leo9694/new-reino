@@ -35,6 +35,9 @@ uniform float softness = 0.57;
 uniform vec3 warm_tint : source_color = vec3(1.0, 0.95, 0.87);
 uniform vec3 cool_tint : source_color = vec3(0.56, 0.71, 0.94);
 
+uniform bool luminous_plant = false;
+uniform float night_emission = 0.0;
+uniform float regional_snow = 0.0;
 varying vec3 pigment;
 varying float wash;
 varying vec3 terrain_coord;
@@ -272,6 +275,16 @@ void fragment() {
 		paint *= mix(vec3(1.0), seasonal_canopy, weight);
 	}
 	ALBEDO = clamp(paint * (1.0 - weather_wetness * 0.21), 0.0, 1.0);
+	if (regional_snow > 0.0) {
+		float snow_mask = smoothstep(0.22, 0.72, wash + regional_snow * 0.52);
+		float exposed = smoothstep(0.35, 0.86, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
+		ALBEDO = mix(ALBEDO, vec3(0.76, 0.86, 0.94), snow_mask * exposed * regional_snow);
+	}
+	if (luminous_plant) {
+		float veins = smoothstep(0.70, 0.98, sin(30.0 * UV.y + 10.0 * UV.x) * 0.5 + 0.5);
+		float bud = smoothstep(0.02, 0.24, pigment.b - pigment.r);
+		EMISSION = vec3(0.15, 0.74, 1.0) * (veins * 0.18 + bud * 0.55) * night_emission;
+	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

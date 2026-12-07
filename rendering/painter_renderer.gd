@@ -9,6 +9,7 @@ var ground := ShaderMaterial.new()
 var solid := ShaderMaterial.new()
 var foliage := ShaderMaterial.new()
 var grass := ShaderMaterial.new()
+var luminous := ShaderMaterial.new()
 var bank := preload("res://rendering/procedural_material_bank.gd").new()
 var library_enabled: bool = true
 var scales := PackedFloat32Array()
@@ -23,6 +24,8 @@ func _init() -> void:
 	solid.shader = opaque
 	foliage.shader = preload("res://rendering/painterly_foliage.gdshader")
 	grass.shader = foliage.shader
+	luminous.shader = foliage.shader
+	luminous.set_shader_parameter(&"luminous_plant", true)
 	grass.set_shader_parameter(&"grass_motion", true)
 	ground.set_shader_parameter(&"terrain_surface", true)
 	ground.set_shader_parameter(&"brush", GroundMaterial.painter_brush())
@@ -35,7 +38,7 @@ func poll_materials() -> void:
 
 func _bind_library() -> void:
 	var simple: bool = _profile == Options.Profile.ULTRA
-	for material: ShaderMaterial in [ground, solid, foliage]:
+	for material: ShaderMaterial in [ground, solid, foliage, luminous]:
 		material.set_shader_parameter(&"material_colors", bank.small_colors if simple else bank.colors)
 		material.set_shader_parameter(&"material_surfaces", bank.small_surfaces if simple else bank.surfaces)
 	refresh_library()
@@ -49,7 +52,7 @@ func set_material_scale(kind: int, value: float) -> void:
 
 func refresh_library() -> void:
 	var enabled: bool = bank.ready and library_enabled
-	for material: ShaderMaterial in [ground, solid, foliage]:
+	for material: ShaderMaterial in [ground, solid, foliage, luminous]:
 		material.set_shader_parameter(&"use_material_library", enabled)
 		if bank.ready:
 			material.set_shader_parameter(&"material_scale", scales)
@@ -65,7 +68,7 @@ func apply(look: Look, profile: Options.Profile) -> void:
 	ground.set_shader_parameter(&"detailed_brush", profile != Options.Profile.ULTRA)
 	ground.set_shader_parameter(&"micro_normals", profile != Options.Profile.ULTRA)
 	ground.set_shader_parameter(&"slope_projection", profile != Options.Profile.ULTRA)
-	for material: ShaderMaterial in [ground, solid, foliage, grass]:
+	for material: ShaderMaterial in [ground, solid, foliage, grass, luminous]:
 		material.set_shader_parameter(&"strength", look.strength)
 		material.set_shader_parameter(&"softness", look.softness)
 		material.set_shader_parameter(&"warm_tint", look.sun_tint)

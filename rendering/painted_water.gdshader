@@ -23,6 +23,7 @@ uniform vec3 sky_reflection : source_color = vec3(0.59, 0.76, 0.87);
 uniform vec3 foam : source_color = vec3(0.87, 0.94, 0.89);
 
 varying vec3 world_point;
+uniform float regional_ice = 0.0;
 varying vec2 current;
 varying vec4 water_data;
 varying float wet_depth;
@@ -117,4 +118,9 @@ void fragment() {
 		ALPHA = mix(0.96, 0.66, facing) * edge;
 	}
 	ALBEDO *= mix(vec3(0.29, 0.36, 0.55), vec3(1.0), sunlight);
+	if (lake_mask > 0.5 && regional_ice > 0.0) {
+		float veins = abs(sin(world_point.x * 0.73 + sin(world_point.z * 0.37) * 2.0));
+		vec3 ice = mix(vec3(0.37, 0.58, 0.72), vec3(0.72, 0.87, 0.94), smoothstep(0.68, 0.98, veins));
+		ALBEDO = mix(ALBEDO, ice * mix(0.50, 1.0, sunlight), regional_ice * 0.94);
+	}
 }
