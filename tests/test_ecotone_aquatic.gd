@@ -106,6 +106,36 @@ func _test_habitats(seed_value: int) -> void:
 	soil.inundated = false
 	soil.depth_m = 0.0
 	_check(Habitat.score(alga, soil) == 0.0 and plot.cells[key].residents.has(alga.id), "seca reduz aptidão e mantém a identidade")
+	if restored != null:
+		_test_aquatic_cycle(plot, restored, key, alga.id)
+
+
+func _test_aquatic_cycle(dry: Population, wet: Population, key: Vector2i, id: int) -> void:
+	var bed: Soil = wet.cells[key].soil
+	bed.depth_m = 1.1
+	bed.aquatic = Aquatic.sample(bed.biome, bed.depth_m, 0.0, false, true, 0.95, 0.14, bed.temperature * 30.0, 0.71)
+	const INITIAL_MASS: float = 0.004
+	wet.cells[key].residents[id].biomass = INITIAL_MASS
+	dry.cells[key].residents[id].biomass = INITIAL_MASS
+	var equal: Population = State.restore(wet.catalog, State.snapshot(wet, key))
+	equal.cells[key].soil.aquatic = bed.aquatic
+	var wet_growth: bool = false
+	for week: int in range(104):
+		wet.step(7)
+		equal.step(7)
+		dry.step(7, 0.15)
+		var standing: Population.Cohort = wet.cells[key].residents.get(id)
+		var mass: float = standing.biomass if standing != null else 0.0
+		wet_growth = wet_growth or mass > INITIAL_MASS
+		_check(is_finite(mass) and mass >= 0.0 and bed.nutrients >= 0.0, "biomassa e nutrientes finitos no ciclo aquático")
+	var flooded: Population.Cohort = wet.cells[key].residents.get(id)
+	var stressed: Population.Cohort = dry.cells[key].residents.get(id)
+	print("Ciclo aquático: crescimento %s · biomassa %.6f / %.6f · aptidão %.3f" % [wet_growth,
+		flooded.biomass if flooded != null else 0.0, stressed.biomass if stressed != null else 0.0,
+		Habitat.score(wet.catalog.by_id[id], bed)])
+	_check(wet_growth and flooded != null and (stressed == null or flooded.biomass > stressed.biomass),
+			"dois anos de biomassa integrada e resposta à seca")
+	_check(State.snapshot(wet, key) == State.snapshot(equal, key), "ciclo ecologico determinístico ao reabrir")
 
 
 func _check(condition: bool, message: String) -> void:

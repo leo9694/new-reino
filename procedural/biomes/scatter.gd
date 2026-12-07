@@ -27,6 +27,7 @@ class Placement:
 	var transform: Transform3D
 	var rank: float
 	var tint := Color.WHITE
+	var aquatic_flow := Vector2.ZERO
 
 var _groves: FastNoiseLite
 var _glades: FastNoiseLite
@@ -217,7 +218,8 @@ func aquatic_candidate(cell: Vector2i, corner: Vector2, origin: Vector2, field: 
 	elif form != Aquatic.Form.EMERGENT:
 		scale_value = minf(scale_value, depth * 0.93)
 	var variant: int = habitat.profile * Aquatic.Form.size() + form
-	_place(groups, Kind.AQUATIC, variant, local, height, scale_value, rng)
+	var placement: Placement = _place(groups, Kind.AQUATIC, variant, local, height, scale_value, rng)
+	placement.aquatic_flow = river.flow.normalized() * current if current > 0.04 else Vector2(0.21, 0.09) * (1.1 if salt else 0.28)
 
 
 static func signature_habitat(climate: Climate.Sample, shade: float, bank: float) -> float:

@@ -25,12 +25,17 @@ func create(parent: Node3D, bank: Library, batch: int, placements: Array, option
 	instances.mesh = bank.mesh_for(kind, tier, Scatter.variant_of(batch))
 	instances.custom_aabb = _bounds(placements, instances.mesh.get_aabb(), kind)
 	instances.instance_count = placements.size()
+	var flow := Vector2.ZERO
 	for index: int in range(placements.size()):
 		var placement: Scatter.Placement = placements[index]
 		instances.set_instance_transform(index, placement.transform)
 		if instances.use_colors:
 			instances.set_instance_color(index, placement.tint)
+		if kind == Scatter.Kind.AQUATIC:
+			flow += placement.aquatic_flow
 	node.multimesh = instances
+	if kind == Scatter.Kind.AQUATIC:
+		node.set_instance_shader_parameter(&"aquatic_current", flow / placements.size())
 	node.set_meta(&"tier", tier)
 	batches[batch] = node
 	_update_batch(node, bank, batch, options, gap)

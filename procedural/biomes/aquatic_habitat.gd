@@ -44,7 +44,8 @@ static func sample(biome: int, depth: float, slope: float, lake: bool, sea: bool
 	result.profile = OCEAN_PROFILE if marine > 0.73 else local
 	result.depth = maxf(depth, 0.0)
 	result.temperature = temperature
-	result.salinity = lerpf(0.19, 1.0, marine) if sea else (0.07 if local == 1 and lake else 0.0)
+	# Clear shallows can be saline. Current at a river mouth dilutes the nearshore water.
+	result.salinity = lerpf(0.64 - clampf(current, 0.0, 1.0) * 0.46, 1.0, marine) if sea else (0.07 if local == 1 and lake else 0.0)
 	result.water = Water.DRY
 	if depth > 0.035:
 		if sea:

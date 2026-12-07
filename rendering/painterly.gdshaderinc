@@ -4,7 +4,7 @@ uniform bool micro_normals = false;
 uniform bool slope_projection = false;
 uniform bool grass_motion = false;
 uniform bool aquatic_motion = false;
-uniform vec2 aquatic_current = vec2(0.42, 0.19);
+instance uniform vec2 aquatic_current = vec2(0.12, 0.05);
 uniform vec2 weather_wind = vec2(0.24, 0.13);
 uniform float weather_wetness = 0.0;
 uniform vec3 seasonal_canopy = vec3(1.0);
@@ -177,7 +177,9 @@ void vertex() {
 	if (aquatic_motion) {
 		vec2 anchor = MODEL_MATRIX[3].xz;
 		float bend = sin(TIME * 1.17 + dot(anchor, vec2(0.18, 0.27)));
-		VERTEX.xz += aquatic_current * bend * min(2.2, VERTEX.y * VERTEX.y) * 0.12;
+		vec3 drift = vec3(aquatic_current.x, 0.0, aquatic_current.y);
+		vec2 local_flow = vec2(dot(drift, normalize(MODEL_MATRIX[0].xyz)), dot(drift, normalize(MODEL_MATRIX[2].xyz)));
+		VERTEX.xz += local_flow * (0.14 + bend * 0.12) * min(2.2, VERTEX.y * VERTEX.y);
 	}
 	if (grass_motion) {
 		vec3 center = MODEL_MATRIX[3].xyz;

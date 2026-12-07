@@ -6,6 +6,8 @@ const World = preload("res://scenes/world_demo.tscn")
 var demo: Demo
 var failures: int
 var output: String
+var coastal_only: bool
+var biome_ids: PackedInt32Array
 
 
 func _initialize() -> void:
@@ -18,6 +20,11 @@ func _run() -> void:
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--capture-dir="):
 			output = argument.trim_prefix("--capture-dir=")
+		if argument.begins_with("--aquatic-biomes="):
+			for id: String in argument.trim_prefix("--aquatic-biomes=").split(",", false):
+				if id.is_valid_int() and int(id) in range(12):
+					biome_ids.append(int(id))
+		coastal_only = coastal_only or argument == "--coastal-only"
 	if not output.is_empty():
 		DirAccess.make_dir_recursive_absolute(output)
 	root.add_child(demo)
@@ -26,6 +33,13 @@ func _run() -> void:
 	var atlas: Demo.Climate.Atlas = demo.stream.field.climate.atlas
 	if atlas == null:
 		quit(1)
+		return
+	demo.world_time.advance(posmod(12 * 60 - demo.world_time.minute, 1440))
+	demo._update_atmosphere()
+	if not biome_ids.is_empty():
+		for biome: int in biome_ids:
+			await _capture_biome(atlas, biome)
+		_finish()
 		return
 	demo.locate_geography(atlas.destinations[11])
 	var deadline: int = Time.get_ticks_msec() + 75000
@@ -36,6 +50,9 @@ func _run() -> void:
 		if lake.is_finite():
 			break
 	if lake.is_finite():
+		demo.locate_geography(lake)
+		await _wait_ground()
+		await _capture("luminescente-superficie")
 		demo.locate_dive(lake)
 		await _wait_water()
 		_focus_submerged_flora()
@@ -55,6 +72,9 @@ func _run() -> void:
 			"perfil oceânico ligado à coluna marinha")
 	await _capture("oceano")
 	var boundary: Vector2 = atlas.nearest_boundary(atlas.destinations[0])
+	if coastal_only:
+		_finish()
+		return
 	_check(boundary.is_finite(), "ecótono terrestre acessível")
 	if boundary.is_finite():
 		var a: int = atlas.region_at(boundary)
@@ -68,6 +88,25 @@ func _run() -> void:
 			await _wait_ground()
 			await _capture("ecotone-%d" % (step + 2))
 		_check(not demo._submerged, "retorno da câmera ao ambiente terrestre")
+	_finish()
+
+
+func _capture_biome(atlas: Demo.Climate.Atlas, biome: int) -> void:
+	demo.locate_geography(atlas.destinations[biome])
+	await _wait_ground()
+	var site: Vector2 = demo.stream.nearest_aquatic_site(demo.global_flat())
+	_check(site.is_finite(), "água publicada no destino %d" % biome)
+	if not site.is_finite():
+		return
+	var sample: Demo.Manager.Aquatic.Sample = demo.stream.aquatic_at(site)
+	_check(sample != null and sample.profile == biome, "perfil hídrico do destino %d" % biome)
+	demo.locate_dive(site)
+	await _wait_water()
+	_focus_submerged_flora(false)
+	await _capture("habitat-%02d" % biome)
+
+
+func _finish() -> void:
 	print("Verificação gráfica submersa: %d falhas." % failures)
 	quit(int(failures > 0))
 
@@ -80,7 +119,7 @@ func _wait_water() -> void:
 	await _wait_ground()
 
 
-func _focus_submerged_flora() -> void:
+func _focus_submerged_flora(required: bool = true) -> void:
 	var eye: Vector3 = demo.explorer.camera.global_position
 	var target := Vector3.INF
 	var closest: float = 32.0 * 32.0
@@ -102,7 +141,7 @@ func _focus_submerged_flora() -> void:
 					closest = distance
 					target = center
 	print("Flora submersa publicada: %d exemplares no entorno." % count)
-	_check(count > 0, "flora aquática no ambiente submerso publicado")
+	_check(not required or count > 0, "flora aquática no ambiente submerso publicado")
 	if target.is_finite():
 		var direction: Vector3 = (target - eye).normalized()
 		demo.explorer.rotation.y = atan2(-direction.x, -direction.z)

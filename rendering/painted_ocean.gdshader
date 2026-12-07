@@ -23,4 +23,8 @@ void fragment() {
 	vec3 sky = mix(vec3(0.65, 0.79, 0.89), vec3(1.0, 0.92, 0.77), pow(sun, 12.0) * 0.19 + pow(sun, 70.0) * 0.16);
 	ALBEDO = mix(water_color, time_pigment(sky, 0.0), smoothstep(350.0, 2200.0, length(VERTEX)));
 	ALPHA = mix(0.50, 1.0, max(horizon * 0.79, smoothstep(32.0, 220.0, length(VERTEX))));
+	if (!FRONT_FACING) {
+		ALBEDO = mix(deep * 0.65, pale * 0.68, (1.0 - horizon) * (0.55 + brush * 0.34));
+		ALPHA = mix(0.98, 0.72, (1.0 - horizon) * daylight);
+	}
 }

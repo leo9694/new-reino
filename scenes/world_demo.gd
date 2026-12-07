@@ -348,7 +348,6 @@ func _update_camera_water() -> void:
 			_water_environment.fog_depth_end = lerpf(37.0, 8.0, habitat.turbidity)
 			_water_environment.ambient_light_color = habitat.tint.lightened(0.30 - dim * 0.24)
 			_water_environment.ambient_light_energy = lerpf(0.75, 0.22, dim)
-			stream.painter.aquatic.set_shader_parameter(&"aquatic_current", Vector2(0.2 + habitat.current, 0.13 + habitat.current * 0.39))
 	explorer.camera.environment = _water_environment
 
 
