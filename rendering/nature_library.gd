@@ -58,6 +58,9 @@ func _generate(kind: int, tier: int, variant: int) -> ArrayMesh:
 		Scatter.Kind.GRASS:
 			Models.ground_cover(paint, variant, tier)
 			material = _two_sided
+		Scatter.Kind.LUMINOUS_GRASS:
+			Models.ground_cover(paint, variant, tier, false, true)
+			material = _two_sided
 		Scatter.Kind.FLOWER:
 			Models.flowers(paint, variant, tier)
 			material = _two_sided

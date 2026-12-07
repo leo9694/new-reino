@@ -727,6 +727,7 @@ func _update_atmosphere() -> void:
 	sun.look_at(sun.global_position - direction)
 	var daylight: float = smoothstep(-0.17, 0.26, direction.y)
 	stream.painter.luminous.set_shader_parameter(&"night_emission", 1.0 - daylight)
+	stream.painter.grass.set_shader_parameter(&"night_emission", 1.0 - daylight)
 	stream.painter.ground.set_shader_parameter(&"night_emission", 1.0 - daylight)
 	_living_flora.set_night(1.0 - daylight)
 	if is_instance_valid(_flora_specimen) and _marked_plant.light_emission > 0.0:

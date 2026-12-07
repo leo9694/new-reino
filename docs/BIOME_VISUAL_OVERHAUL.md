@@ -29,6 +29,8 @@ Os depósitos cristalinos substituem os antigos marcos rochosos altos na geraç�
 
 Na floresta temperada, as copas passaram a usar o calendário local para variar entre verde novo, verde fechado, cobre e tons frios. A cobertura de folhas no solo ganha peso no outono. No pântano, as folhas flutuantes próximas consultam a profundidade efetiva e acompanham o nível publicado da água.
 
+Na Floresta Luminescente, manchas procedurais transformam parte dos tufos existentes em gramíneas com pontas turquesa ou violáceas. Elas usam o mesmo vento, a mesma projeção ecológica e o mesmo LOD da grama comum. A emissão acompanha a luz do dia. [Tufos às 23h](screenshots/biome-overhaul/depois/bioma_12_grama.png)
+
 ## Galeria comparativa
 
 Seed `-1252060816`, perfil Leve, 1280 × 720, sombras ligadas e Godot 4.7.2 Compatibility. O teste visita os destinos pelo laboratório, usa o rumo original da câmera, mantém o horário em 12h nas visitas diurnas e captura a Floresta Luminescente também às 23h. O piso novo altera a altura absoluta da câmera. As imagens estão sem a identificação do HUD.

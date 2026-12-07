@@ -9,10 +9,11 @@ const NoiseFactory = preload("res://procedural/noise/natural_noise.gd")
 
 enum Kind { TREE, CACTUS, SHRUB, DRY, GRASS, FLOWER, FOREST_ROCK, DESERT_ROCK, FERN, MUSHROOM, AGAVE, PADDLE_CACTUS,
 	CONIFER, TITAN, SWAMP_TREE, LUMINOUS_TREE, LUMINOUS_FLOWER, PALM, REEDS, LUMINOUS_MUSHROOM, LUMINOUS_FERN,
-	CRYSTAL, EQUATORIAL_TREE, TEMPERATE_TREE, SAVANNA_TREE, FLOATING_LEAF, GLACIAL_FLOWER, TALL_GRASS, TROPICAL_TREE }
+	CRYSTAL, EQUATORIAL_TREE, TEMPERATE_TREE, SAVANNA_TREE, FLOATING_LEAF, GLACIAL_FLOWER, TALL_GRASS, TROPICAL_TREE,
+	LUMINOUS_GRASS }
 
 const VARIANTS: Array[int] = [5, 3, 2, 2, 2, 5, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 3, 2, 2, 2, 2,
-	24, 2, 2, 2, 2, 2, 2, 2]
+	24, 2, 2, 2, 2, 2, 2, 2, 2]
 const LEGACY_KIND_COUNT: int = Kind.CONIFER
 const CELL_CATEGORIES: Array[String] = ["canopy", "undergrowth", "ground_cover"]
 
@@ -92,6 +93,8 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 			clampf(climate.humidity + marsh * 0.18, 0.0, 1.0), climate.desert)
 	if climate.biome >= 2:
 		kind = _regional_kind(climate, band, roll, patch, kind)
+	if kind == Kind.GRASS and climate.biome == 11 and _blooms.get_noise_2d(point.x, point.y) > 0.06:
+		kind = Kind.LUMINOUS_GRASS
 	if band == 2 and not desert and path < 0.42 and climate.slope < 0.13 and climate.biome not in [7, 8, 11]:
 		_add_wildflowers(groups, cell, local, point, patch, growth, kind == Kind.FLOWER,
 				field, surface, moisture_at)
@@ -127,7 +130,7 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 	var placement: Placement = _place(groups, kind, variant, local, geometry.x, size, appearance)
 	if climate.biome >= 2:
 		placement.tint = placement.tint.lerp(climate.pigment.lightened(0.30), 0.20)
-	if kind == Kind.GRASS:
+	if kind in [Kind.GRASS, Kind.LUMINOUS_GRASS]:
 		var ground: Color = pigment_at.call(local)
 		var multiplier := Color(0.74 + ground.r * 0.32, 0.72 + ground.g * 0.39, 0.78 + ground.b * 0.52)
 		placement.tint *= multiplier
@@ -362,7 +365,7 @@ static func is_rock(kind: int) -> bool:
 
 
 static func is_biome_detail(kind: int) -> bool:
-	return kind >= Kind.FERN and not is_canopy(kind)
+	return kind >= Kind.FERN and kind != Kind.LUMINOUS_GRASS and not is_canopy(kind)
 
 
 static func is_canopy(kind: int) -> bool:
@@ -374,7 +377,7 @@ static func ecological_kind(kind: int) -> int:
 	if kind == Kind.LUMINOUS_FERN:
 		return Kind.FERN
 	if kind >= Kind.CONIFER:
-		if kind == Kind.TALL_GRASS:
+		if kind in [Kind.TALL_GRASS, Kind.LUMINOUS_GRASS]:
 			return Kind.GRASS
 		return Kind.FLOWER if kind in [Kind.LUMINOUS_FLOWER, Kind.GLACIAL_FLOWER] else Kind.TREE
 	return kind

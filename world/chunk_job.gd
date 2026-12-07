@@ -133,7 +133,8 @@ func _project_contacts(deadline: int) -> bool:
 		if _patch_index == 0:
 			items.sort_custom(func(a: Scatter.Placement, b: Scatter.Placement) -> bool: return a.rank < b.rank)
 		var kind: int = Scatter.kind_of(batch)
-		if Scatter.is_biome_detail(kind) or kind == Scatter.Kind.GRASS or kind == Scatter.Kind.FLOWER or (kind == Scatter.Kind.DRY and Scatter.variant_of(batch) == 1):
+		if Scatter.is_biome_detail(kind) or kind in [Scatter.Kind.GRASS, Scatter.Kind.LUMINOUS_GRASS, Scatter.Kind.FLOWER] \
+				or (kind == Scatter.Kind.DRY and Scatter.variant_of(batch) == 1):
 			_patch_batch += 1
 			continue
 		while _patch_index < items.size() and Time.get_ticks_usec() < deadline:

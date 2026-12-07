@@ -38,6 +38,7 @@ const float PETAL = 15.0;
 const float CRYSTAL = 16.0;
 const float LUMINOUS_BARK = 17.0;
 const float DECIDUOUS_LEAF = 18.0;
+const float LUMINOUS_GRASS = 19.0;
 uniform float strength = 0.87;
 uniform float softness = 0.57;
 uniform vec3 warm_tint : source_color = vec3(1.0, 0.95, 0.87);
@@ -256,7 +257,7 @@ void fragment() {
 	}
 	if (use_material_library && !terrain_surface && object_kind >= 0.0 && -VERTEX.z < 37.0) {
 		float layer = object_kind == CRYSTAL ? SLATE : (object_kind == LUMINOUS_BARK ? BARK : floor(object_kind + 0.5));
-		if (object_kind == DECIDUOUS_LEAF) {
+		if (object_kind == DECIDUOUS_LEAF || object_kind == LUMINOUS_GRASS) {
 			layer = LEAVES;
 		}
 		vec3 axis = abs(normalize(terrain_normal));
@@ -344,6 +345,11 @@ void fragment() {
 			organ_glow = smoothstep(0.82, 0.985, vein) * (0.12 + 0.25 * smoothstep(0.0, 1.35, terrain_coord.y));
 		}
 		EMISSION = glow_color * organ_glow * night_emission;
+	}
+	if (grass_motion && object_kind == LUMINOUS_GRASS && night_emission > 0.0) {
+		float tip = smoothstep(0.16, 0.43, terrain_coord.y);
+		vec3 accent = mix(vec3(0.17, 0.92, 0.68), vec3(0.68, 0.40, 1.0), smoothstep(-0.05, 0.16, pigment.b - pigment.g));
+		EMISSION = accent * tip * night_emission * 0.64;
 	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

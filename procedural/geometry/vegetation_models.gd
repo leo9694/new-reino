@@ -9,6 +9,7 @@ const CACTUS := Palette.CACTUS
 const DRY := Palette.DRY_LEAVES
 const LEAF_SHADE := Color("#286958")
 const LEAF_LIGHT := Color("#d2d970")
+const LUMINOUS_GRASS_MATERIAL: int = 19
 # Height, crown span, trunk radius and signed lean for the five silhouettes.
 const TREES: Array[Vector4] = [
 	Vector4(3.5, 1.60, 0.21, -0.30),
@@ -228,7 +229,9 @@ static func dry(mesh: Builder, variant: int, tier: int) -> void:
 					outward.rotated(Vector3.UP, 0.7), 0.018, DRY, Color("#c1a77a"), tier)
 
 
-static func ground_cover(mesh: Builder, variant: int, tier: int, drought: bool = false) -> void:
+static func ground_cover(mesh: Builder, variant: int, tier: int, drought: bool = false, luminous: bool = false) -> void:
+	if luminous:
+		mesh.material_kind = LUMINOUS_GRASS_MATERIAL
 	var count: int = [16, 4, 3][tier] if not drought else [5, 4, 3][tier]
 	for i: int in range(count):
 		var angle: float = i * 2.4 + float(variant) * 0.71
@@ -244,6 +247,9 @@ static func ground_cover(mesh: Builder, variant: int, tier: int, drought: bool =
 		var tip: Vector3 = middle + outward * (0.17 + variant * 0.059) + bend + Vector3.UP * height * 0.24
 		var sunlit: Color = Color("#c6ad72") if drought else Color("#aed05b").lerp(Color("#dce076"), 0.22 * (i % 3))
 		var shade := Color("#866e45") if drought else Color("#39764e")
+		if luminous:
+			shade = Color("#254b4a")
+			sunlit = Color("#66cbb8") if variant == 0 else Color("#a494d8")
 		if i >= 4 and not drought:
 			shade.a = 0.40
 			sunlit.a = 0.40

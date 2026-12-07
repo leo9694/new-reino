@@ -52,7 +52,7 @@ static func _bounds(placements: Array, local: AABB, kind: int) -> AABB:
 static func _tier(options: Options, gap: float, previous: int, kind: int) -> int:
 	if not options.lod and not Scatter.is_rock(kind):
 		return 0
-	if kind == Scatter.Kind.GRASS:
+	if kind in [Scatter.Kind.GRASS, Scatter.Kind.LUMINOUS_GRASS]:
 		var detail_range: float = [0.0, 54.0, 68.0, 84.0][options.profile]
 		return 1 if options.profile == Options.Profile.ULTRA or gap > detail_range + (2.0 if previous == 0 else -2.0) else 0
 	if gap > options.far_detail + (-6.0 if previous == 2 else 6.0):
@@ -84,7 +84,7 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 	var range_end: float = 70.0 + 34.0 * options.radius
 	if rock:
 		range_end = 75.0 + 37.0 * options.radius
-	elif kind == Scatter.Kind.GRASS:
+	elif kind in [Scatter.Kind.GRASS, Scatter.Kind.LUMINOUS_GRASS]:
 		range_end = 97.0
 	elif ground_cover:
 		range_end = 32.0 + 26.0 * limit
@@ -111,7 +111,8 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 static func _density(options: Options, kind: int, variant: int) -> float:
 	match kind:
 		Scatter.Kind.FLOWER, Scatter.Kind.LUMINOUS_FLOWER, Scatter.Kind.GLACIAL_FLOWER: return options.flowers
-		Scatter.Kind.GRASS, Scatter.Kind.REEDS, Scatter.Kind.TALL_GRASS, Scatter.Kind.FLOATING_LEAF: return options.grass
+		Scatter.Kind.GRASS, Scatter.Kind.LUMINOUS_GRASS, Scatter.Kind.REEDS, Scatter.Kind.TALL_GRASS, Scatter.Kind.FLOATING_LEAF:
+			return options.grass
 		Scatter.Kind.DRY: return options.grass if variant == 1 else options.shrubs
 		Scatter.Kind.SHRUB, Scatter.Kind.FERN, Scatter.Kind.MUSHROOM, Scatter.Kind.AGAVE, Scatter.Kind.PADDLE_CACTUS, \
 				Scatter.Kind.LUMINOUS_FERN, Scatter.Kind.LUMINOUS_MUSHROOM:
@@ -188,7 +189,7 @@ func apply_materials(painter: Painter, enabled: bool) -> void:
 		if kind in [Scatter.Kind.LUMINOUS_TREE, Scatter.Kind.LUMINOUS_FLOWER, Scatter.Kind.LUMINOUS_FERN,
 				Scatter.Kind.LUMINOUS_MUSHROOM] or (kind == Scatter.Kind.CRYSTAL and Scatter.variant_of(batch) >= 22):
 			override = painter.luminous
-		elif kind == Scatter.Kind.GRASS and enabled:
+		elif kind == Scatter.Kind.LUMINOUS_GRASS or (kind == Scatter.Kind.GRASS and enabled):
 			override = painter.grass
 		elif enabled:
 			override = painter.foliage if blades else painter.solid

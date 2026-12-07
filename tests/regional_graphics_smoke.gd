@@ -5,7 +5,7 @@ const Scene = preload("res://scenes/world_demo.tscn")
 const Atlas = Demo.Climate.Atlas
 const Scatter = Demo.Manager.Scatter
 const LUMINOUS_KINDS := [Scatter.Kind.LUMINOUS_TREE, Scatter.Kind.LUMINOUS_FLOWER,
-		Scatter.Kind.LUMINOUS_MUSHROOM, Scatter.Kind.LUMINOUS_FERN]
+		Scatter.Kind.LUMINOUS_MUSHROOM, Scatter.Kind.LUMINOUS_FERN, Scatter.Kind.LUMINOUS_GRASS]
 var _demo: Demo
 var _failures: int
 
@@ -120,15 +120,22 @@ func _run() -> void:
 		if biome == 11:
 			_check(float(_demo.stream.painter.luminous.get_shader_parameter(&"night_emission")) < 0.25,
 					"a emissão é baixa durante o dia")
+			_check(float(_demo.stream.painter.grass.get_shader_parameter(&"night_emission")) < 0.25,
+					"as gramíneas têm pouca emissão durante o dia")
 			_demo.world_time.advance(posmod(23 * 60 - _demo.world_time.minute, 1440))
 			_demo._update_atmosphere()
 			_check(float(_demo.stream.painter.luminous.get_shader_parameter(&"night_emission")) > 0.65,
 					"o céu noturno ativa emissão")
+			_check(float(_demo.stream.painter.grass.get_shader_parameter(&"night_emission")) > 0.65,
+					"o céu noturno ativa a emissão da grama")
 			if not output.is_empty():
 				await _capture(output.path_join("bioma_12_noite.png"))
 				var featured: MultiMeshInstance3D = _visible_luminous().get(Scatter.Kind.LUMINOUS_MUSHROOM)
 				if featured != null:
-					await _capture_mushrooms(featured, output)
+					await _capture_undergrowth(featured, output.path_join("bioma_12_cogumelos.png"), 0.48)
+				var grass: MultiMeshInstance3D = _visible_luminous().get(Scatter.Kind.LUMINOUS_GRASS)
+				if grass != null:
+					await _capture_undergrowth(grass, output.path_join("bioma_12_grama.png"), 0.29)
 		if biome == 8:
 			var weather: Demo.Atmosphere.Weather = _demo.local_weather
 			weather.temperature = -7.0
@@ -150,7 +157,8 @@ func _visible_luminous() -> Dictionary[int, MultiMeshInstance3D]:
 		for batch: int in chunk.nature.batches:
 			var kind: int = Scatter.kind_of(batch)
 			var node: MultiMeshInstance3D = chunk.nature.batches[batch]
-			if kind in LUMINOUS_KINDS and node.is_visible_in_tree() and node.material_override == _demo.stream.painter.luminous:
+			var material: ShaderMaterial = _demo.stream.painter.grass if kind == Scatter.Kind.LUMINOUS_GRASS else _demo.stream.painter.luminous
+			if kind in LUMINOUS_KINDS and node.is_visible_in_tree() and node.material_override == material:
 				result[kind] = node
 	return result
 
@@ -166,14 +174,14 @@ func _near_has_swamp_trees() -> bool:
 	return false
 
 
-func _capture_mushrooms(node: MultiMeshInstance3D, output: String) -> void:
-	var target: Vector3 = node.to_global(node.multimesh.get_instance_transform(0).origin) + Vector3.UP * 0.48
+func _capture_undergrowth(node: MultiMeshInstance3D, path: String, height: float) -> void:
+	var target: Vector3 = node.to_global(node.multimesh.get_instance_transform(0).origin) + Vector3.UP * height
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.position = target + Vector3(1.35, 0.65, 2.15)
 	camera.look_at(target)
 	camera.make_current()
-	await _capture(output.path_join("bioma_12_cogumelos.png"))
+	await _capture(path)
 	camera.queue_free()
 
 
