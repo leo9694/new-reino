@@ -188,13 +188,17 @@ func _preview_batch(batch: int, kind: int, cells: Dictionary[Vector2i, PackedVec
 func apply_materials(painter: Painter, enabled: bool) -> void:
 	for batch: int in batches:
 		var kind: int = Scatter.kind_of(batch)
+		var variant: int = Scatter.variant_of(batch)
 		var node: MultiMeshInstance3D = batches[batch]
 		var override: Material = null
-		if kind in [Scatter.Kind.LUMINOUS_TREE, Scatter.Kind.LUMINOUS_FLOWER, Scatter.Kind.LUMINOUS_FERN,
+		if kind == Scatter.Kind.CRYSTAL and Scatter.Crystals.PROFILES[variant % Scatter.Crystals.RECIPES_PER_BIOME] == Scatter.Crystals.GLASS \
+				and (enabled or Scatter.Crystals.biome_of(variant) == Scatter.Crystals.BIOME_COUNT - 1):
+			override = painter.crystal_glass
+		elif kind in [Scatter.Kind.LUMINOUS_TREE, Scatter.Kind.LUMINOUS_FLOWER, Scatter.Kind.LUMINOUS_FERN,
 				Scatter.Kind.LUMINOUS_MUSHROOM] or (kind == Scatter.Kind.CRYSTAL
-				and Scatter.Crystals.biome_of(Scatter.variant_of(batch)) == Scatter.Crystals.BIOME_COUNT - 1) \
+				and Scatter.Crystals.biome_of(variant) == Scatter.Crystals.BIOME_COUNT - 1) \
 				or (kind in [Scatter.Kind.SIGNATURE_MID, Scatter.Kind.SIGNATURE_GROUND]
-				and Scatter.Signature.biome_of(Scatter.variant_of(batch)) == 11):
+				and Scatter.Signature.biome_of(variant) == 11):
 			override = painter.luminous
 		elif kind == Scatter.Kind.LUMINOUS_GRASS or (kind == Scatter.Kind.GRASS and enabled):
 			override = painter.grass

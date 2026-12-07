@@ -666,7 +666,7 @@ func _project_weather(instant: bool = false) -> void:
 		var regional: Vector4 = stream.field.climate.atlas.field_at(global_flat())
 		snow = maxf(snow, smoothstep(0.32, 0.12, regional.x) * (1.0 - smoothstep(-3.0, 5.0, weather.temperature)) * 0.82)
 	for material: ShaderMaterial in [stream.painter.ground, stream.painter.solid, stream.painter.foliage, stream.painter.grass,
-			stream.painter.luminous]:
+			stream.painter.luminous, stream.painter.crystal_glass]:
 		material.set_shader_parameter(&"regional_snow", snow)
 		material.set_shader_parameter(&"annual_phase", weather.annual)
 	stream.weather_ripples(smoothstep(0.09, 2.0, rain))
@@ -728,6 +728,7 @@ func _update_atmosphere() -> void:
 	sun.look_at(sun.global_position - direction)
 	var daylight: float = smoothstep(-0.17, 0.26, direction.y)
 	stream.painter.luminous.set_shader_parameter(&"night_emission", 1.0 - daylight)
+	stream.painter.crystal_glass.set_shader_parameter(&"night_emission", 1.0 - daylight)
 	stream.painter.grass.set_shader_parameter(&"night_emission", 1.0 - daylight)
 	stream.painter.ground.set_shader_parameter(&"night_emission", 1.0 - daylight)
 	_living_flora.set_night(1.0 - daylight)

@@ -41,6 +41,7 @@ const float DECIDUOUS_LEAF = 18.0;
 const float LUMINOUS_GRASS = 19.0;
 const float CRYSTAL_GLASS = 20.0;
 const float CRYSTAL_ORE = 21.0;
+const float CRYSTAL_GLOW_GLASS = 22.0;
 uniform float strength = 0.87;
 uniform float softness = 0.57;
 uniform vec3 warm_tint : source_color = vec3(1.0, 0.95, 0.87);
@@ -257,7 +258,7 @@ void fragment() {
 		glaze *= 1.0 - soil_state.x * 0.18 - soil_state.y * 0.11;
 		paint *= mix(vec3(1.0), glaze, near_soil * soil_state.w);
 	}
-	bool crystal = object_kind == CRYSTAL || object_kind == CRYSTAL_GLASS || object_kind == CRYSTAL_ORE;
+	bool crystal = object_kind == CRYSTAL || object_kind == CRYSTAL_GLASS || object_kind == CRYSTAL_ORE || object_kind == CRYSTAL_GLOW_GLASS;
 	if (use_material_library && !terrain_surface && object_kind >= 0.0 && !crystal && -VERTEX.z < 37.0) {
 		float layer = object_kind == LUMINOUS_BARK ? BARK : floor(object_kind + 0.5);
 		if (object_kind == DECIDUOUS_LEAF || object_kind == LUMINOUS_GRASS) {
@@ -340,7 +341,7 @@ void fragment() {
 					smoothstep(0.955, 1.0, fault) * smoothstep(-0.25, 0.75, knot) * 0.64) * fade;
 		}
 		float edge = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
-		float glass = object_kind == CRYSTAL_GLASS ? 1.0 : 0.0;
+		float glass = object_kind == CRYSTAL_GLASS || object_kind == CRYSTAL_GLOW_GLASS ? 1.0 : 0.0;
 		float ore = object_kind == CRYSTAL_ORE ? 1.0 : 0.0;
 		float heart = (0.5 + 0.5 * sin(g.y * 3.2 + seed)) * 0.28;
 		vec3 sheen = mix(pigment, vec3(0.92, 0.97, 1.0), 0.67);
@@ -348,9 +349,17 @@ void fragment() {
 		ALBEDO *= 1.0 + heart * glass - lace * ore * 0.39;
 		ALBEDO = mix(ALBEDO, sheen, (lace * (0.28 + glass * 0.34) + edge * edge * (0.15 + glass * 0.32)) * (1.0 - ore * 0.72));
 		EMISSION = pigment * (0.035 + glass * (heart + edge * 0.09));
-		if (luminous_plant) {
+		if (luminous_plant || object_kind == CRYSTAL_GLOW_GLASS) {
 			EMISSION += mix(pigment, sheen, lace * 0.48) * (0.21 + heart + lace * 0.83 + edge * 0.12) * night_emission;
 		}
+#ifdef PAINT_CRYSTAL_GLASS
+		// Fine depth-writing stipple keeps the glass in the opaque queue with the solid facets.
+		float transmission = glass * (1.0 - smoothstep(17.0, 41.0, -VERTEX.z)) * (1.0 - edge * edge) * (1.0 - lace) * 0.29;
+		float grain = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
+		if (grain < transmission) {
+			discard;
+		}
+#endif
 	}
 	if (luminous_plant && night_emission > 0.0 && !crystal) {
 		float organ_glow = object_kind == PETAL ? 0.86 : 0.0;

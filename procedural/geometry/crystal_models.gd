@@ -6,6 +6,7 @@ const BIOME_COUNT: int = 12
 const PRISM: int = 16
 const GLASS: int = 20
 const ORE: int = 21
+const GLOW_GLASS: int = 22
 
 const SWATCHES := [
 	["#287d79", "#9adbd4", "#edf1df", "#77b0e4"],
@@ -51,7 +52,7 @@ static func generate(mesh: Builder, variant: int, tier: int) -> void:
 	var bed: Color = Color("#685044") if biome in [1, 9] else Color("#434a59")
 	_shard(mesh, Vector3.DOWN * 0.65, Vector3.UP, Vector2(0.94, 1.03 if group == 1 else 0.87),
 			6 if tier == 0 else 5, 2, recipe * 0.7, PackedColorArray([bed.darkened(0.24), bed, bed.lightened(0.14)]), false)
-	mesh.material_kind = PROFILES[recipe]
+	mesh.material_kind = GLOW_GLASS if biome == BIOME_COUNT - 1 and PROFILES[recipe] == GLASS else PROFILES[recipe]
 	var pieces: int = [5, 6, 4][group] - tier
 	if biome == 4:
 		pieces += 1

@@ -1,0 +1,4 @@
+shader_type spatial;
+render_mode cull_back, specular_disabled;
+#define PAINT_CRYSTAL_GLASS
+#include "res://rendering/painterly.gdshaderinc"
