@@ -191,10 +191,18 @@ func _run() -> void:
 
 
 func _capture_signature(atlas: Atlas, biome: int, output: String) -> PhotoSubject:
-	var mineral: PhotoSubject = _find_subject(atlas, biome, [Scatter.Kind.CRYSTAL])
-	var flora: PhotoSubject = _find_subject(atlas, biome, [Scatter.Kind.SIGNATURE_MID],
-			[1, 2, 0, 2, 0, 1, 2, 3, 1, 3, 0, 0][biome])
-	var low: PhotoSubject = _find_subject(atlas, biome, [Scatter.Kind.SIGNATURE_GROUND])
+	var preferred: int = [1, 2, 0, 2, 0, 1, 2, 3, 1, 3, 0, 0][biome]
+	var mineral: PhotoSubject
+	var flora: PhotoSubject
+	var low: PhotoSubject
+	var deadline: int = Time.get_ticks_msec() + 35000
+	while true:
+		mineral = _find_subject(atlas, biome, [Scatter.Kind.CRYSTAL])
+		flora = _find_subject(atlas, biome, [Scatter.Kind.SIGNATURE_MID], preferred)
+		low = _find_subject(atlas, biome, [Scatter.Kind.SIGNATURE_GROUND])
+		if (mineral != null and flora != null and low != null) or not _demo.stream.busy() or Time.get_ticks_msec() >= deadline:
+			break
+		await create_timer(0.35).timeout
 	_check(mineral != null, "cristal publicado em " + Atlas.NAMES[biome])
 	_check(flora != null and low != null, "flora assinatura publicada em " + Atlas.NAMES[biome])
 	if mineral != null and flora != null and low != null:
