@@ -187,26 +187,30 @@ func _preview_batch(batch: int, kind: int, cells: Dictionary[Vector2i, PackedVec
 
 func apply_materials(painter: Painter, enabled: bool) -> void:
 	for batch: int in batches:
-		var kind: int = Scatter.kind_of(batch)
-		var variant: int = Scatter.variant_of(batch)
-		var node: MultiMeshInstance3D = batches[batch]
-		var override: Material = null
-		if kind == Scatter.Kind.CRYSTAL and Scatter.Crystals.PROFILES[variant % Scatter.Crystals.RECIPES_PER_BIOME] == Scatter.Crystals.GLASS \
-				and (enabled or Scatter.Crystals.biome_of(variant) == Scatter.Crystals.BIOME_COUNT - 1):
-			override = painter.crystal_glass
-		elif kind in [Scatter.Kind.LUMINOUS_TREE, Scatter.Kind.LUMINOUS_FLOWER, Scatter.Kind.LUMINOUS_FERN,
-				Scatter.Kind.LUMINOUS_MUSHROOM] or (kind == Scatter.Kind.CRYSTAL
-				and Scatter.Crystals.biome_of(variant) == Scatter.Crystals.BIOME_COUNT - 1) \
-				or (kind in [Scatter.Kind.SIGNATURE_MID, Scatter.Kind.SIGNATURE_GROUND]
-				and Scatter.Signature.biome_of(variant) == 11):
-			override = painter.luminous
-		elif kind == Scatter.Kind.LUMINOUS_GRASS or (kind == Scatter.Kind.GRASS and enabled):
-			override = painter.grass
-		elif enabled:
-			var base_material: BaseMaterial3D = node.multimesh.mesh.surface_get_material(0) as BaseMaterial3D
-			var two_sided: bool = base_material != null and base_material.cull_mode == BaseMaterial3D.CULL_DISABLED
-			override = painter.foliage if two_sided else painter.solid
-		node.material_override = override
+		apply_batch_material(batch, painter, enabled)
+
+
+func apply_batch_material(batch: int, painter: Painter, enabled: bool) -> void:
+	var kind: int = Scatter.kind_of(batch)
+	var variant: int = Scatter.variant_of(batch)
+	var node: MultiMeshInstance3D = batches[batch]
+	var override: Material = null
+	if kind == Scatter.Kind.CRYSTAL and Scatter.Crystals.PROFILES[variant % Scatter.Crystals.RECIPES_PER_BIOME] == Scatter.Crystals.GLASS \
+			and (enabled or Scatter.Crystals.biome_of(variant) == Scatter.Crystals.BIOME_COUNT - 1):
+		override = painter.crystal_glass
+	elif kind in [Scatter.Kind.LUMINOUS_TREE, Scatter.Kind.LUMINOUS_FLOWER, Scatter.Kind.LUMINOUS_FERN,
+			Scatter.Kind.LUMINOUS_MUSHROOM] or (kind == Scatter.Kind.CRYSTAL
+			and Scatter.Crystals.biome_of(variant) == Scatter.Crystals.BIOME_COUNT - 1) \
+			or (kind in [Scatter.Kind.SIGNATURE_MID, Scatter.Kind.SIGNATURE_GROUND]
+			and Scatter.Signature.biome_of(variant) == 11):
+		override = painter.luminous
+	elif kind == Scatter.Kind.LUMINOUS_GRASS or (kind == Scatter.Kind.GRASS and enabled):
+		override = painter.grass
+	elif enabled:
+		var base_material: BaseMaterial3D = node.multimesh.mesh.surface_get_material(0) as BaseMaterial3D
+		var two_sided: bool = base_material != null and base_material.cull_mode == BaseMaterial3D.CULL_DISABLED
+		override = painter.foliage if two_sided else painter.solid
+	node.material_override = override
 
 
 func count_active() -> int:

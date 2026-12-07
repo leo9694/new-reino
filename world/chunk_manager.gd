@@ -19,6 +19,7 @@ const Chunk = preload("res://world/terrain_chunk.gd")
 const FloraSoil = preload("res://procedural/flora/soil_resources.gd")
 
 const BUDGET_USEC: int = 1800
+const NATURE_SLICE_USEC: int = 400
 const COLLISION_RADIUS: int = 1
 const MAX_RADIUS: int = 4
 
@@ -157,8 +158,10 @@ func stream(local: Vector3, direction: Vector3, delta: float = 0.0) -> void:
 		_replan()
 		_dirty = false
 	var started: int = Time.get_ticks_usec()
-	_build_slice()
-	_grow_pending(started + BUDGET_USEC)
+	var building: bool = _job != null or not queue.is_empty()
+	_grow_pending(started + (NATURE_SLICE_USEC if building else BUDGET_USEC))
+	if building and Time.get_ticks_usec() < started + BUDGET_USEC:
+		_build_slice(started + BUDGET_USEC)
 	if not _flora_preview_targets.is_empty():
 		_process_flora_preview(Time.get_ticks_usec() + 900)
 	if _visuals_dirty or _view.distance_squared_to(_last_view) > 64.0:
@@ -204,7 +207,7 @@ func _priority(key: Vector2i) -> int:
 	return distance(key, center) * 32 + offset.length_squared() * 4 - (offset.x * _heading.x + offset.y * _heading.y) * 3
 
 
-func _build_slice() -> void:
+func _build_slice(deadline: int) -> void:
 	var started: int = Time.get_ticks_usec()
 	if _job == null:
 		if queue.is_empty():
@@ -216,7 +219,7 @@ func _build_slice() -> void:
 		queue.pop_front()
 		var water: Riverbed = patch if patch.has_water(_job_key) else null
 		_job = Job.new(field, _job_key, _topology, _amplitude, _flora, art, water)
-	var finished: bool = _job.advance(started + BUDGET_USEC)
+	var finished: bool = _job.advance(deadline)
 	if finished:
 		var chunk := Chunk.new()
 		_place(chunk, _job_key)
@@ -321,8 +324,8 @@ func _grow_pending(deadline: int) -> void:
 		return
 	var gap: float = _chunk_gap(best)
 	while not best.pending.is_empty() and Time.get_ticks_usec() < deadline:
-		best.grow(_nature, options, gap)
-	best.nature.apply_materials(painter, look.enabled)
+		var batch: int = best.grow(_nature, options, gap)
+		best.nature.apply_batch_material(batch, painter, look.enabled)
 
 
 func graphics_changed() -> void:

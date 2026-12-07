@@ -136,14 +136,15 @@ func surface_height(point: Vector2) -> float:
 	return (d + (c - d) * (1.0 - uv.x) + (b - d) * (1.0 - uv.y)) * Job.STEP
 
 
-func grow(bank: Library, options: Options, gap: float) -> void:
+func grow(bank: Library, options: Options, gap: float) -> int:
 	if pending.is_empty():
-		return
+		return -1
 	var batch: int = pending.pop_front()
 	nature.create(self, bank, batch, groups[batch], options, gap)
 	if Job.Scatter.kind_of(batch) == Job.Scatter.Kind.FLOATING_LEAF:
 		_floating_batches.append(nature.batches[batch])
 	groups.erase(batch)
+	return batch
 
 
 func float_leaves(rain: float, groundwater: float, losses: float) -> void:
