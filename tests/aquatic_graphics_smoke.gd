@@ -59,6 +59,7 @@ func _run() -> void:
 		await _wait_water()
 		_focus_submerged_flora()
 		await _capture("luminescente-dia")
+		await _measure_water("luminescente_submersa")
 		demo.world_time.advance(posmod(23 * 60 - demo.world_time.minute, 1440))
 		demo._update_atmosphere()
 		await _capture("luminescente-noite")
@@ -73,6 +74,7 @@ func _run() -> void:
 	_check(marine != null and marine.water == Demo.Manager.Aquatic.Water.OCEAN and marine.salinity > 0.90,
 			"perfil oceânico ligado à coluna marinha")
 	await _capture("oceano")
+	await _measure_water("oceano_submerso")
 	var boundary: Vector2 = atlas.nearest_boundary(atlas.destinations[0])
 	if coastal_only:
 		_finish()
@@ -230,6 +232,17 @@ func _capture(name: String) -> void:
 	await create_timer(0.35).timeout
 	await RenderingServer.frame_post_draw
 	_check(root.get_texture().get_image().save_png(output.path_join(name + ".png")) == OK, "captura real de " + name)
+
+
+func _measure_water(name: String) -> void:
+	var deadline: int = Time.get_ticks_msec() + 10000
+	while demo.stream.pending_count() > 0 and Time.get_ticks_msec() < deadline:
+		await process_frame
+	demo.frame_history.reset()
+	await create_timer(5.0).timeout
+	var measured: Dictionary = demo.frame_history.summary()
+	print("%s: %.2f FPS · p95 %.2f ms · p99 %.2f ms · %d quadros · %d chunks pendentes" % [
+		name, measured.fps, measured.p95_ms, measured.p99_ms, measured.frames, demo.stream.pending_count()])
 
 
 func _check(condition: bool, message: String) -> void:

@@ -19,6 +19,7 @@ param(
     [switch]$Solo,
     [switch]$Regional,
     [switch]$Luminescencia,
+    [switch]$Travessia,
     [long]$Seed,
     [switch]$EscalaGenetica,
     [ValidateSet(10, 30, 60)]
@@ -59,6 +60,7 @@ if ($Clima -and -not $Referencia) { $arguments += '--climate' }
 if ($Solo -and -not $Referencia) { $arguments += '--soil' }
 if ($Regional -and -not $Referencia) { $arguments += '--regional' }
 if ($Luminescencia) { $arguments += @('--regional', '--luminous-biome') }
+if ($Travessia -and -not $Referencia) { $arguments += '--travel-only' }
 if ($PSBoundParameters.ContainsKey('Seed')) { $arguments += "--seed=$Seed" }
 if ($ExploracaoMinutos -gt 0 -and -not $Referencia) { $arguments += "--endurance-minutes=$ExploracaoMinutos" }
 if ($PSBoundParameters.ContainsKey('PreparacaoSegundos') -and -not $Referencia) {

@@ -117,7 +117,8 @@ func _run() -> void:
 			var minutes: int = int(argument.get_slice("=", 1))
 			quit(0 if await _endurance(keys, minutes) else 1)
 			return
-	for i: int in range(keys.size()):
+	var fixed_views: int = 0 if args.has("--travel-only") else keys.size()
+	for i: int in range(fixed_views):
 		_demo.travel_to(keys[i], Vector2(32, 32), 4.0)
 		if not await _settle():
 			return
