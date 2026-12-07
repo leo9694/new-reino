@@ -12,6 +12,8 @@ uniform sampler2DArray material_colors : source_color, repeat_enable, filter_lin
 uniform sampler2DArray material_surfaces : repeat_enable, filter_linear_mipmap;
 uniform sampler2DArray biome_colors : source_color, repeat_enable, filter_linear_mipmap;
 instance uniform vec2 biome_style = vec2(-1.0, 1.0);
+instance uniform float deciduous = 0.0;
+uniform float annual_phase = 0.0;
 uniform bool use_material_library = false;
 uniform bool low_cost_library = false;
 uniform bool blend_world_materials = true;
@@ -53,6 +55,10 @@ varying vec2 biome_surface;
 
 vec3 surface_color(vec2 uv, float layer) {
 	return texture(material_colors, vec3(uv * material_scale[int(layer)], layer)).rgb;
+}
+
+float season_near(float center) {
+	return 1.0 - smoothstep(0.035, 0.235, abs(fract(annual_phase - center + 0.5) - 0.5));
 }
 
 vec2 surface_gradient(vec2 uv, float layer) {
@@ -280,6 +286,14 @@ void fragment() {
 				(object_kind == CACTUS ? 0.28 : mix(0.36, 0.90, object_phase)));
 		paint *= mix(vec3(1.0), seasonal_canopy, weight);
 	}
+	if (deciduous > 0.0 && object_kind == LEAVES) {
+		float shade = max(pigment.r, max(pigment.g, pigment.b));
+		vec3 leaf = vec3(0.47, 0.80, 0.29) * shade;
+		leaf = mix(leaf, vec3(0.21, 0.55, 0.24) * shade, season_near(0.38));
+		leaf = mix(leaf, vec3(1.00, 0.46, 0.22) * shade, season_near(0.62));
+		leaf = mix(leaf, vec3(0.50, 0.55, 0.57) * shade, season_near(0.88));
+		paint = mix(paint, leaf, 0.82);
+	}
 	ALBEDO = clamp(paint * (1.0 - weather_wetness * 0.21), 0.0, 1.0);
 	if (regional_snow > 0.0) {
 		float snow_mask = smoothstep(0.22, 0.72, wash + regional_snow * 0.52);
@@ -292,6 +306,10 @@ void fragment() {
 		float fade = (1.0 - smoothstep(29.0, 90.0, -VERTEX.z)) * biome_surface.x;
 		float slope = smoothstep(0.76, 0.99, abs(normalize(terrain_normal)).y);
 		ALBEDO = mix(ALBEDO, patch.rgb * (1.0 - biome_surface.y * 0.37), fade * slope * 0.69);
+		if (biome_style.x == 5.0) {
+			float leaves = season_near(0.66) * fade * slope * 0.58;
+			ALBEDO = mix(ALBEDO, surface_color(uv * 2.0, LEAF_LITTER), leaves);
+		}
 		if (biome_style.x == 11.0) {
 			float colony = texture(biome_colors, vec3(uv * 0.25 + vec2(0.27, 0.61), biome_style.x)).a;
 			EMISSION = vec3(0.13, 0.67, 0.77) * patch.a * smoothstep(0.11, 0.56, colony)

@@ -17,7 +17,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_demo = Scene.instantiate()
 	var output: String = ""
-	var selected_biome: int = -1
+	var selected_biomes: Array[int] = []
 	var comparison: bool = false
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--capture-dir="):
@@ -32,7 +32,7 @@ func _run() -> void:
 				printerr("Bioma de teste deve ser um índice entre 1 e %d." % Atlas.NAMES.size())
 				quit(1)
 				return
-			selected_biome = int(index) - 1
+			selected_biomes.append(int(index) - 1)
 	root.add_child(_demo)
 	_demo.world_time.paused = true
 	if not output.is_empty():
@@ -51,7 +51,7 @@ func _run() -> void:
 		original.regional_version = Atlas.VERSION
 		reference = Demo.Manager.Job.Field.new(original, atlas)
 	for biome: int in range(Atlas.NAMES.size()):
-		if selected_biome >= 0 and biome != selected_biome:
+		if not selected_biomes.is_empty() and biome not in selected_biomes:
 			continue
 		var destination: Vector2 = atlas.destinations[biome]
 		if not destination.is_finite():

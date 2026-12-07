@@ -664,8 +664,10 @@ func _project_weather(instant: bool = false) -> void:
 			snow = smoothstep(0.0, 36.0, cell.soil.bucket.snow_mm)
 		var regional: Vector4 = stream.field.climate.atlas.field_at(global_flat())
 		snow = maxf(snow, smoothstep(0.32, 0.12, regional.x) * (1.0 - smoothstep(-3.0, 5.0, weather.temperature)) * 0.82)
-	for material: ShaderMaterial in [stream.painter.ground, stream.painter.solid, stream.painter.foliage, stream.painter.grass]:
+	for material: ShaderMaterial in [stream.painter.ground, stream.painter.solid, stream.painter.foliage, stream.painter.grass,
+			stream.painter.luminous]:
 		material.set_shader_parameter(&"regional_snow", snow)
+		material.set_shader_parameter(&"annual_phase", weather.annual)
 	stream.weather_ripples(smoothstep(0.09, 2.0, rain))
 
 
