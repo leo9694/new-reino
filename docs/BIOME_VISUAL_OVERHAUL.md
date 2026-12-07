@@ -76,6 +76,8 @@ A regressão headless incluiu clima, hidrologia, materiais, flora, persistência
 
 A primeira medição da reformulação encontrou o limite de parâmetros por instância do Compatibility. As copas sazonais passaram a usar os dados da malha, e os parâmetros de bioma ficaram restritos ao material de terreno. A sessão final carregou a área em 45,96 s, com quadros isolados abaixo de 60 FPS durante a medição de 10 segundos. Outra execução apresentou quatro chunks pendentes após 60 s. A geração e a espera após escalas longas de teleporte são gargalos desta revisão. A travessia prolongada e o custo isolado dos outros biomas seguem sem medição.
 
+Com os tufos luminescentes, a build `4c824d1` registrou 118,44 FPS de média, 63,23 FPS no 1% low, p95 de 9,37 ms, p99 de 13,05 ms e pico de 538,3 MiB no mesmo roteiro. A preparação levou 51,73 s, e a geração média dos 49 chunks foi de 195,34 ms. O teste gráfico confirmou a baixa emissão de dia e a ativação à noite.
+
 ## Limites da revisão
 
 A inspeção mostrou áreas tropicais mais abertas em encostas e diferenças de composição com a seed. As quedas d’água seguem a rede de drenagem existente e aparecem conforme a geografia. As comunidades emissivas do solo e os efeitos de água foram validados nas capturas e consultas locais. A estabilidade genética e hídrica em escalas de séculos permanece nos ensaios de fundação.
