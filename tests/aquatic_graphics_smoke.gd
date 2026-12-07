@@ -7,6 +7,7 @@ var demo: Demo
 var failures: int
 var output: String
 var coastal_only: bool
+var ocean_only: bool
 var biome_ids: PackedInt32Array
 
 
@@ -25,6 +26,7 @@ func _run() -> void:
 				if id.is_valid_int() and int(id) in range(12):
 					biome_ids.append(int(id))
 		coastal_only = coastal_only or argument == "--coastal-only"
+		ocean_only = ocean_only or argument == "--ocean-only"
 	if not output.is_empty():
 		DirAccess.make_dir_recursive_absolute(output)
 	root.add_child(demo)
@@ -36,6 +38,10 @@ func _run() -> void:
 		return
 	demo.world_time.advance(posmod(12 * 60 - demo.world_time.minute, 1440))
 	demo._update_atmosphere()
+	if ocean_only:
+		await _capture_ocean()
+		_finish()
+		return
 	if not biome_ids.is_empty():
 		demo.stream.options.radius = 1
 		demo.stream.graphics_changed()
@@ -67,14 +73,7 @@ func _run() -> void:
 		demo._update_atmosphere()
 	else:
 		_check(false, "coluna real localizada na Floresta Luminescente")
-	var limit: Vector2 = demo.stream.field.geography.half_extent
-	demo.locate_dive(limit * Vector2(0.96, 0.76))
-	await _wait_water()
-	var marine: Demo.Manager.Aquatic.Sample = demo.stream.aquatic_at(demo.global_flat())
-	_check(marine != null and marine.water == Demo.Manager.Aquatic.Water.OCEAN and marine.salinity > 0.90,
-			"perfil oceânico ligado à coluna marinha")
-	await _capture("oceano")
-	await _measure_water("oceano_submerso")
+	await _capture_ocean()
 	var boundary: Vector2 = atlas.nearest_boundary(atlas.destinations[0])
 	if coastal_only:
 		_finish()
@@ -95,6 +94,17 @@ func _run() -> void:
 			await _capture("ecotone-%d" % (step + 1))
 		_check(not demo._submerged, "retorno da câmera ao ambiente terrestre")
 	_finish()
+
+
+func _capture_ocean() -> void:
+	var limit: Vector2 = demo.stream.field.geography.half_extent
+	demo.locate_dive(limit * Vector2(0.96, 0.76))
+	await _wait_water()
+	var marine: Demo.Manager.Aquatic.Sample = demo.stream.aquatic_at(demo.global_flat())
+	_check(marine != null and marine.water == Demo.Manager.Aquatic.Water.OCEAN and marine.salinity > 0.90,
+			"perfil oceânico ligado à coluna marinha")
+	await _capture("oceano")
+	await _measure_water("oceano_submerso")
 
 
 func _capture_biome(atlas: Demo.Climate.Atlas, biome: int) -> void:
