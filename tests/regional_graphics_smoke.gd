@@ -112,6 +112,9 @@ func _run() -> void:
 			chunk.nature.batches.size(), canopy, str(kinds.keys()),
 			_demo.ecology.population.catalog.registry.by_biome.get(biome, []).size()])
 		if not output.is_empty():
+			limit = Time.get_ticks_msec() + 45000
+			while _demo.stream.busy() and Time.get_ticks_msec() < limit:
+				await process_frame
 			_demo.laboratory.visible = show_hud
 			await _capture(output.path_join("bioma_%02d.png" % (biome + 1)))
 		if biome == 11:
