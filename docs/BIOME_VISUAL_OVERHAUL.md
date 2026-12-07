@@ -29,7 +29,7 @@ Os depósitos cristalinos substituem os antigos marcos rochosos altos na geraç�
 
 Na floresta temperada, as copas passaram a usar o calendário local para variar entre verde novo, verde fechado, cobre e tons frios. A cobertura de folhas no solo ganha peso no outono. No pântano, as folhas flutuantes próximas consultam a profundidade efetiva e acompanham o nível publicado da água.
 
-Na Floresta Luminescente, todos os tufos de grama têm pontas turquesa ou violáceas. Eles usam o mesmo vento, a mesma projeção ecológica e o mesmo LOD da grama comum. Em rios e lagos, o brilho azul-turquesa segue as ondulações e aumenta à noite. A máscara da água é interpolada a partir do atlas.
+Na Floresta Luminescente, todos os tufos de grama têm pontas turquesa ou violáceas. Eles usam o mesmo vento, a mesma projeção ecológica e o mesmo LOD da grama comum. Em rios e lagos, o brilho azul-turquesa segue as ondulações e aumenta à noite. A máscara da água é interpolada a partir do atlas. [Lago e gramíneas às 23h](screenshots/biome-overhaul/depois/bioma_12_agua.png)
 
 ## Galeria comparativa
 
@@ -77,6 +77,8 @@ A regressão headless incluiu clima, hidrologia, materiais, flora, persistência
 A primeira medição da reformulação encontrou o limite de parâmetros por instância do Compatibility. As copas sazonais passaram a usar os dados da malha, e os parâmetros de bioma ficaram restritos ao material de terreno. A sessão final carregou a área em 45,96 s, com quadros isolados abaixo de 60 FPS durante a medição de 10 segundos. Outra execução apresentou quatro chunks pendentes após 60 s. A geração e a espera após escalas longas de teleporte são gargalos desta revisão. A travessia prolongada e o custo isolado dos outros biomas seguem sem medição.
 
 Com os tufos luminescentes, a build `4c824d1` registrou 118,44 FPS de média, 63,23 FPS no 1% low, p95 de 9,37 ms, p99 de 13,05 ms e pico de 538,3 MiB no mesmo roteiro. A preparação levou 51,73 s, e a geração média dos 49 chunks foi de 195,34 ms. O teste gráfico confirmou a baixa emissão de dia e a ativação à noite.
+
+Com toda a grama e a água luminescentes, a build `3f65493` registrou 61,60 FPS de média, 27,05 FPS no 1% low, p95 de 27,07 ms, p99 de 33,49 ms e pico de 556,5 MiB. A preparação levou 97,54 s. Outra instância da Godot estava em execução durante a medição, que descreve o desempenho sob essa carga compartilhada.
 
 ## Limites da revisão
 
