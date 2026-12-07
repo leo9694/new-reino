@@ -197,9 +197,11 @@ func _endurance(keys: Array[Vector2i], minutes: int) -> bool:
 		return false
 	var geography: Field.Geography = _demo.stream.field.geography
 	var forest: Vector2 = Vector2(keys[0]) * Job.SIZE + Vector2(32, 32)
-	var desert: Vector2 = Vector2(keys[1]) * Job.SIZE + Vector2(32, 32)
-	var waypoints: Array[Vector2] = [forest, forest.lerp(desert, 0.60), desert,
-			geography.clamp_point(desert + Vector2(-384.0, 96.0)), forest + Vector2(96.0, 384.0)]
+	var waypoints: Array[Vector2] = [forest, Vector2(240.0, 0.0), Vector2(240.0, 240.0),
+			Vector2(-240.0, 240.0), Vector2(-240.0, -240.0), Vector2(0.0, -240.0)]
+	for i: int in range(1, waypoints.size()):
+		waypoints[i] = geography.clamp_point(forest + waypoints[i])
+	const METERS_PER_SECOND: float = 4.0
 	_demo.world_time.speed = 8.0
 	var start_minute: int = _demo.world_time.minute
 	var started: int = Time.get_ticks_msec()
@@ -212,7 +214,13 @@ func _endurance(keys: Array[Vector2i], minutes: int) -> bool:
 		var remaining: float = (duration_ms - (Time.get_ticks_msec() - started)) / 1000.0
 		if remaining <= 0.0:
 			break
-		await _measure(label, minf(60.0, remaining), from, to)
+		var distance: float = from.distance_to(to)
+		var velocity: Vector2 = (to - from).normalized() * METERS_PER_SECOND
+		var seconds: float = minf(distance / METERS_PER_SECOND, remaining)
+		if seconds < 0.01:
+			index += 1
+			continue
+		await _measure(label, seconds, from, from + velocity * seconds)
 		if _invalid_endurance_window:
 			return false
 		var hydrology: int = _demo.stream.hydrology.cache.count()
