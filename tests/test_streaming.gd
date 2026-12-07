@@ -29,8 +29,11 @@ func _run() -> void:
 	var old: Array = world.chunks[Vector2i.ZERO].terrain.mesh.surface_get_arrays(0)
 	var old_node: WeakRef = weakref(world.chunks[Vector2i.ZERO])
 	var material: Material = world.chunks[Vector2i.ZERO].terrain.material_override
+	# This jump bypasses travel_to. Keep the controller from respawning before the new collider arrives.
+	_demo.explorer.set_physics_process(false)
 	_demo.explorer.position = Vector3(-1450, 40, 2230)
 	await _settle()
+	_demo.explorer.set_physics_process(true)
 	var logical: Vector2i = world.logical_key(_demo.explorer.position)
 	check(logical == Vector2i(-23, 34) and world.anchor == logical, "recentralização mantém coordenada lógica")
 	check(not world.chunks.has(Vector2i.ZERO) and old_node.get_ref() == null, "nó distante foi liberado")
