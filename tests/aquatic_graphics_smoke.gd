@@ -37,7 +37,7 @@ func _run() -> void:
 	demo.world_time.advance(posmod(12 * 60 - demo.world_time.minute, 1440))
 	demo._update_atmosphere()
 	if not biome_ids.is_empty():
-		demo.stream.options.radius = 2
+		demo.stream.options.radius = 1
 		demo.stream.graphics_changed()
 		for biome: int in biome_ids:
 			await _capture_biome(atlas, biome)
@@ -83,12 +83,14 @@ func _run() -> void:
 		var gradient := Vector2(atlas.influences_at(boundary + Vector2.RIGHT * 160.0)[a] - atlas.influences_at(boundary - Vector2.RIGHT * 160.0)[a],
 				atlas.influences_at(boundary + Vector2.DOWN * 160.0)[a] - atlas.influences_at(boundary - Vector2.DOWN * 160.0)[a])
 		var axis: Vector2 = gradient.normalized() if gradient.length_squared() > 0.000001 else Vector2.RIGHT
-		for step: int in range(-1, 2):
-			demo.locate_geography(boundary + axis * step * 180.0)
-			demo.explorer.rotation.y = atan2(-axis.x, -axis.y)
-			demo.explorer.camera.rotation.x = -0.18
-			await _wait_ground()
-			await _capture("ecotone-%d" % (step + 2))
+		demo.locate_geography(boundary - axis * 180.0)
+		demo.explorer.rotation.y = atan2(-axis.x, -axis.y)
+		demo.explorer.camera.rotation.x = -0.18
+		await _wait_ground()
+		await _capture("ecotone-1")
+		for step: int in range(1, 3):
+			await _cross_boundary(boundary + axis * float(step - 1) * 180.0)
+			await _capture("ecotone-%d" % (step + 1))
 		_check(not demo._submerged, "retorno da câmera ao ambiente terrestre")
 	_finish()
 
@@ -112,6 +114,30 @@ func _capture_biome(atlas: Demo.Climate.Atlas, biome: int) -> void:
 	print("Habitat %d · %s · %.2f m · %s" % [biome, Demo.Manager.Aquatic.LABELS[sample.water], sample.depth, str(site)])
 	_focus_submerged_flora(false)
 	await _capture("habitat-%02d" % biome)
+	if biome == 7:
+		await _capture_frozen_lake(site)
+
+
+func _capture_frozen_lake(site: Vector2) -> void:
+	var hydrology: Demo.Manager.Hydrology = demo.stream.hydrology
+	var basin: Demo.Manager.Hydrology.Region = hydrology.cache.touch(hydrology.Watershed.key_at(site))
+	if basin == null:
+		_check(false, "bacia ativa para a captura de congelamento")
+		return
+	var natural_weather: Callable = hydrology.regional_weather
+	hydrology.regional_weather = func(point: Vector2, minute: int) -> Demo.Atmosphere.Weather:
+		var weather: Demo.Atmosphere.Weather = natural_weather.call(point, minute)
+		weather.temperature = -14.0
+		return weather
+	hydrology._simulate_region(basin, 28.0 * 3600.0)
+	hydrology.regional_weather = natural_weather
+	var under_ice: Demo.Manager.Aquatic.Sample = demo.stream.aquatic_at(site, -14.0)
+	_check(under_ice != null and under_ice.water == Demo.Manager.Aquatic.Water.FROZEN, "lago congelado após passo hídrico de frio")
+	if under_ice == null or under_ice.water != Demo.Manager.Aquatic.Water.FROZEN:
+		return
+	demo.explorer.camera.rotation.x = 0.22
+	demo._update_atmosphere()
+	await _capture("tundra-sob-gelo")
 
 
 func _find_lake_in_region(atlas: Demo.Climate.Atlas, biome: int) -> Vector2:
@@ -136,10 +162,25 @@ func _finish() -> void:
 	quit(int(failures > 0))
 
 
+func _cross_boundary(destination: Vector2) -> void:
+	var start: Vector2 = demo.global_flat()
+	for step: int in range(1, 91):
+		await process_frame
+		var point: Vector2 = start.lerp(destination, float(step) / 90.0)
+		var ground: float = demo.stream.field.height(point.x, point.y)
+		var local: Vector2 = point - Vector2(demo.stream.anchor) * demo.stream.Job.SIZE
+		demo.explorer.position = Vector3(local.x, maxf(ground, demo.stream.Field.Geography.SEA_LEVEL) + 5.55, local.y)
+		demo.explorer.reset_physics_interpolation()
+	await _wait_ground()
+
+
 func _wait_water() -> void:
 	var deadline: int = Time.get_ticks_msec() + 75000
 	while not demo._submerged and Time.get_ticks_msec() < deadline:
 		await process_frame
+		if not demo.waiting and not demo._pending_dive.is_finite():
+			await process_frame
+			break
 	_check(demo._submerged and demo.explorer.camera.environment == demo._water_environment, "mergulho exibido pelo controlador")
 	await _wait_ground()
 
@@ -176,8 +217,9 @@ func _focus_submerged_flora(required: bool = true) -> void:
 func _wait_ground() -> void:
 	var deadline: int = Time.get_ticks_msec() + 55000
 	await process_frame
-	var minimum: int = 15 if demo.stream.radius == 2 else 20
-	while (demo.waiting or demo.stream.chunks.size() < minimum or demo.stream.pending_count() > 7) and Time.get_ticks_msec() < deadline:
+	var minimum: int = 8 if demo.stream.radius == 1 else 20
+	var maximum_pending: int = 1 if demo.stream.radius == 1 else 7
+	while (demo.waiting or demo.stream.chunks.size() < minimum or demo.stream.pending_count() > maximum_pending) and Time.get_ticks_msec() < deadline:
 		await process_frame
 	_check(demo.stream.ready_to_walk(demo.explorer.position), "terreno publicado em %s" % str(demo.global_flat()))
 
