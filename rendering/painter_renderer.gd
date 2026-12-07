@@ -20,7 +20,7 @@ func _init() -> void:
 	scales.resize(Generator.NAMES.size())
 	scales.fill(1.0)
 	var opaque: Shader = preload("res://rendering/painterly_opaque.gdshader")
-	ground.shader = opaque
+	ground.shader = preload("res://rendering/painterly_terrain.gdshader")
 	solid.shader = opaque
 	foliage.shader = preload("res://rendering/painterly_foliage.gdshader")
 	grass.shader = foliage.shader

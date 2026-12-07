@@ -10,7 +10,10 @@ uniform vec4 soil_state = vec4(0.0);
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap;
 uniform sampler2DArray material_colors : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2DArray material_surfaces : repeat_enable, filter_linear_mipmap;
+#ifdef PAINT_TERRAIN
 uniform sampler2DArray biome_colors : source_color, repeat_enable, filter_linear_mipmap;
+instance uniform vec2 biome_style = vec2(-1.0, 1.0);
+#endif
 uniform float annual_phase = 0.0;
 uniform bool use_material_library = false;
 uniform bool low_cost_library = false;
@@ -51,7 +54,6 @@ varying vec4 ground_masks;
 varying flat float object_kind;
 varying flat float object_phase;
 varying vec2 biome_surface;
-varying flat vec2 biome_style;
 
 vec3 surface_color(vec2 uv, float layer) {
 	return texture(material_colors, vec3(uv * material_scale[int(layer)], layer)).rgb;
@@ -178,7 +180,6 @@ void vertex() {
 	}
 	if (terrain_surface) {
 		biome_surface = CUSTOM0.rg;
-		biome_style = vec2(round(CUSTOM0.b * 255.0), CUSTOM0.a * (255.0 / 64.0));
 		terrain_coord = vec3(UV.x, VERTEX.y * 0.0625, UV.y);
 		terrain_normal = NORMAL;
 		vec2 packed = floor(UV2 * 65535.0 + 0.5);
@@ -304,7 +305,8 @@ void fragment() {
 		float exposed = smoothstep(0.35, 0.86, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 		ALBEDO = mix(ALBEDO, vec3(0.76, 0.86, 0.94), snow_mask * exposed * regional_snow);
 	}
-	if (terrain_surface && biome_surface.x > 0.001 && use_material_library && -VERTEX.z < 90.0) {
+#ifdef PAINT_TERRAIN
+	if (biome_style.x >= 0.0 && biome_surface.x > 0.001 && use_material_library && -VERTEX.z < 90.0) {
 		vec2 uv = terrain_coord.xz * biome_style.y;
 		vec4 patch = texture(biome_colors, vec3(uv, biome_style.x));
 		float fade = (1.0 - smoothstep(29.0, 90.0, -VERTEX.z)) * biome_surface.x;
@@ -320,6 +322,7 @@ void fragment() {
 					* fade * slope * (0.06 + night_emission * 0.94);
 		}
 	}
+#endif
 	if (object_kind == CRYSTAL && !terrain_surface) {
 		ALBEDO = mix(pigment, ALBEDO, 0.22);
 		EMISSION = pigment * (0.10 + night_emission * 0.66) * (luminous_plant ? 1.0 : 0.12);

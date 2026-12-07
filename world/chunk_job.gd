@@ -23,7 +23,7 @@ var water_volume: WaterMesh.Volume
 var colors := PackedColorArray()
 var paint_uv := PackedVector2Array()
 var uv := PackedVector2Array()
-var biome_surface := PackedByteArray()
+var biome_surface := PackedFloat32Array()
 var water_style := PackedVector4Array()
 var biome_recipe: int = -1
 var groups: Dictionary[int, Array] = {}
@@ -61,7 +61,7 @@ func _init(field: Field, key: Vector2i, topology: PackedInt32Array, amplitude: f
 	uv.resize(grid.vertices.size())
 	if field.climate.atlas != null:
 		biome_recipe = field.climate.atlas.region_at(_origin + Vector2.ONE * SIZE * 0.5)
-		biome_surface.resize(grid.vertices.size() * 4)
+		biome_surface.resize(grid.vertices.size() * 2)
 		if riverbed != null:
 			for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
 				water_style.append(Biomes.water_style(field.climate.atlas.weights(_origin + corner * SIZE)))
@@ -100,10 +100,8 @@ func advance(deadline: int) -> bool:
 			var moisture: float = water_mesh.wet_ground[_cursor] if water_mesh != null else 0.0
 			var weight: float = _field.climate.atlas.coverage_at(_origin + Vector2(vertex.x, vertex.z), biome_recipe)
 			var blend: float = smoothstep(0.55, 0.94, weight)
-			biome_surface[_cursor * 4] = roundi(blend * 255.0)
-			biome_surface[_cursor * 4 + 1] = roundi(clampf(moisture, 0.0, 1.0) * 255.0)
-			biome_surface[_cursor * 4 + 2] = biome_recipe
-			biome_surface[_cursor * 4 + 3] = roundi(Biomes.SCALE[biome_recipe] * 64.0)
+			biome_surface[_cursor * 2] = blend
+			biome_surface[_cursor * 2 + 1] = clampf(moisture, 0.0, 1.0)
 			paint = paint.lerp(regional, 0.37).lerp(soil.darkened(moisture * 0.31),
 					blend * (1.0 - smoothstep(0.09, 0.35, env.slope)) * 0.62)
 			paint = Color(clampf(paint.r, 0.0, 1.0), clampf(paint.g, 0.0, 1.0), clampf(paint.b, 0.0, 1.0))
