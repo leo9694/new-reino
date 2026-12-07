@@ -57,6 +57,10 @@ func _test_atlas(seed_value: int) -> void:
 				_check(absf(weights[region] - nearby[region]) < 0.0003, "descontinuidade em coordenadas globais")
 			var sampled: Vector3 = atlas.material_weights(point, best)
 			_check(absf(sum - 1.0) < 0.0001 and absf(sampled.x - weights[best.x]) < 0.0001, "pesos coerentes")
+			if x % 3 == 0 and z % 3 == 0:
+				var dominant: int = atlas.region_at(point)
+				var selected: int = atlas.select_flora(point, dominant, 0.427, 0.27, 0.62)
+				_check(selected == _reference_pick(weights, dominant, 0.427), "sorteio esparso conserva a distribuição")
 			if nonzero >= 3:
 				triple += 1
 			if best.y >= 0 and sampled.y >= 0.18 and (atlas.neighbors(best.x) & (1 << best.y)) != 0:
@@ -69,6 +73,22 @@ func _test_atlas(seed_value: int) -> void:
 	_check(boundary.is_finite() and triple > 0 and pairs.size() >= 8, "fronteiras e encontros múltiplos")
 	_test_chunk_interpolation(atlas, boundary)
 	print("Seed %d: %d pares observados, %d pontos com três ou mais influências." % [seed_value, pairs.size(), triple])
+
+
+func _reference_pick(weights: PackedFloat32Array, dominant: int, roll: float) -> int:
+	if weights[dominant] >= 0.995:
+		return dominant
+	var sum: float = 0.0
+	var adjusted: PackedFloat32Array = weights.duplicate()
+	for id: int in range(adjusted.size()):
+		adjusted[id] *= (1.0 - absf(0.62 - Atlas.ENVIRONMENT[id].y) * 0.45) * (1.0 - smoothstep(0.12, 0.50, 0.27) * (0.15 if id == 8 else 0.37))
+		sum += adjusted[id]
+	var ticket: float = sum * roll
+	for id: int in range(adjusted.size()):
+		ticket -= adjusted[id]
+		if ticket < 0.0:
+			return id
+	return dominant
 
 
 func _test_chunk_interpolation(atlas: Atlas, boundary: Vector2) -> void:

@@ -40,6 +40,7 @@ var _tints := PackedColorArray()
 var _regions := PackedByteArray()
 var _ecotones := PackedFloat32Array()
 var _ecotone_tints := PackedColorArray()
+var _ecotone_masks := PackedInt32Array()
 var _neighbors := PackedInt32Array()
 var destinations := PackedVector2Array()
 var area := PackedFloat32Array()
@@ -168,6 +169,7 @@ func _build_ecotones() -> void:
 	_neighbors.resize(count)
 	_ecotones.resize(GRID * GRID * count)
 	_ecotone_tints.resize(GRID * GRID)
+	_ecotone_masks.resize(GRID * GRID)
 	for y: int in range(GRID):
 		for x: int in range(GRID):
 			var cell: int = y * GRID + x
@@ -203,6 +205,8 @@ func _build_ecotones() -> void:
 			for a: int in range(count):
 				var index: int = cell * count + a
 				_ecotones[index] /= total
+				if _ecotones[index] > 0.0:
+					_ecotone_masks[cell] |= 1 << a
 				var pigment: Color = COLORS[a]
 				pigment.a = CLIMATIC_ARIDITY[a]
 				tint += pigment * _ecotones[index]
@@ -287,18 +291,36 @@ func material_weights(point: Vector2, recipes: Vector3i) -> Vector3:
 
 
 func select_flora(point: Vector2, dominant: int, roll: float, slope: float, humidity: float) -> int:
-	if material_weights(point, Vector3i(dominant, -1, -1)).x >= 0.995:
+	var grid: Vector2 = _coordinates(point)
+	var cell := Vector2i(grid.floor())
+	var index: int = cell.y * GRID + cell.x
+	var mask: int = _ecotone_masks[index] | _ecotone_masks[index + 1] | _ecotone_masks[index + GRID] | _ecotone_masks[index + GRID + 1]
+	if mask == (1 << dominant):
 		return dominant
-	var influences: PackedFloat32Array = influences_at(point)
+	var blend: Vector2 = grid - Vector2(cell)
+	var count: int = NAMES.size()
+	var base: int = index * count
+	var bottom: int = base + GRID * count
+	var main: float = lerpf(lerpf(_ecotones[base + dominant], _ecotones[base + count + dominant], blend.x),
+			lerpf(_ecotones[bottom + dominant], _ecotones[bottom + count + dominant], blend.x), blend.y)
+	if main >= 0.995:
+		return dominant
+	var weights := PackedFloat32Array()
+	weights.resize(count)
 	var total: float = 0.0
-	for id: int in range(influences.size()):
+	var slope_factor: float = smoothstep(0.12, 0.50, slope)
+	for id: int in range(count):
+		if (mask & (1 << id)) == 0:
+			continue
+		var weight: float = lerpf(lerpf(_ecotones[base + id], _ecotones[base + count + id], blend.x),
+				lerpf(_ecotones[bottom + id], _ecotones[bottom + count + id], blend.x), blend.y)
 		var moisture_fit: float = 1.0 - absf(humidity - ENVIRONMENT[id].y) * 0.45
-		var slope_fit: float = 1.0 - smoothstep(0.12, 0.50, slope) * (0.15 if id == 8 else 0.37)
-		influences[id] *= moisture_fit * slope_fit
-		total += influences[id]
+		var slope_fit: float = 1.0 - slope_factor * (0.15 if id == 8 else 0.37)
+		weights[id] = weight * moisture_fit * slope_fit
+		total += weights[id]
 	var ticket: float = total * roll
-	for id: int in range(influences.size()):
-		ticket -= influences[id]
+	for id: int in range(count):
+		ticket -= weights[id]
 		if ticket < 0.0:
 			return id
 	return dominant
