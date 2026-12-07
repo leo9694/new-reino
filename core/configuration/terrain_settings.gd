@@ -46,7 +46,7 @@ func recipe() -> Dictionary:
 
 
 static func from_recipe(data: Dictionary) -> RefCounted:
-	if data.get("regional", 0) not in [0, Seed.REGIONAL_LANDSCAPE_VERSION]:
+	if data.get("regional", 0) not in [0, Seed.REGIONAL_ATLAS_VERSION, Seed.REGIONAL_LANDSCAPE_VERSION]:
 		return null
 	var size = data.get("size")
 	if not size is Vector2i or size.x not in WORLD_SIZES_KM or size.y not in WORLD_SIZES_KM:

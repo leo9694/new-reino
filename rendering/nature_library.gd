@@ -4,6 +4,7 @@ const Art = preload("res://core/configuration/art_settings.gd")
 
 const Builder = preload("res://procedural/geometry/natural_mesh.gd")
 const Models = preload("res://procedural/geometry/vegetation_models.gd")
+const Regional = preload("res://procedural/geometry/regional_vegetation_models.gd")
 const Scatter = preload("res://procedural/biomes/scatter.gd")
 const Rocks = preload("res://procedural/geometry/rock_models.gd")
 const MaterialIds = preload("res://procedural/geometry/procedural_material_generator.gd")
@@ -63,6 +64,15 @@ func _generate(kind: int, tier: int, variant: int) -> ArrayMesh:
 		Scatter.Kind.LUMINOUS_FLOWER:
 			Models.flowers(paint, variant, tier)
 			material = _two_sided
+		Scatter.Kind.GLACIAL_FLOWER:
+			Models.flowers(paint, 1 + variant, tier)
+			material = _two_sided
+		Scatter.Kind.TALL_GRASS:
+			Regional.savanna_grass(paint, variant, tier)
+			material = _two_sided
+		Scatter.Kind.FLOATING_LEAF:
+			Regional.floating_leaves(paint, variant, tier)
+			material = _two_sided
 		Scatter.Kind.PALM:
 			Models.palm(paint, variant, tier)
 			material = _two_sided
@@ -70,8 +80,18 @@ func _generate(kind: int, tier: int, variant: int) -> ArrayMesh:
 			paint.material_kind = MaterialIds.Kind.LEAF
 			Models.ground_cover(paint, variant, tier)
 			material = _two_sided
-		Scatter.Kind.CONIFER, Scatter.Kind.TITAN, Scatter.Kind.SWAMP_TREE, Scatter.Kind.LUMINOUS_TREE:
-			Models.regional_tree(paint, kind - Scatter.Kind.CONIFER, variant, tier)
+		Scatter.Kind.CONIFER:
+			Regional.conifer(paint, variant, tier)
+		Scatter.Kind.TITAN:
+			Models.titan_tree(paint, variant, tier)
+		Scatter.Kind.EQUATORIAL_TREE, Scatter.Kind.TEMPERATE_TREE, Scatter.Kind.SAVANNA_TREE:
+			Regional.tree(paint, kind - Scatter.Kind.EQUATORIAL_TREE, variant, tier)
+		Scatter.Kind.TROPICAL_TREE:
+			Regional.fruit_tree(paint, variant, tier)
+		Scatter.Kind.SWAMP_TREE, Scatter.Kind.LUMINOUS_TREE:
+			Regional.tree(paint, 3 + kind - Scatter.Kind.SWAMP_TREE, variant, tier)
+		Scatter.Kind.CRYSTAL:
+			Rocks.crystals(paint, variant, tier)
 		Scatter.Kind.FERN, Scatter.Kind.LUMINOUS_FERN:
 			paint.material_kind = MaterialIds.Kind.LEAF
 			Models.fern(paint, variant, tier)

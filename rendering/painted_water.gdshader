@@ -9,6 +9,10 @@ uniform float losses = 1.0;
 instance uniform vec4 lake_drop_a;
 instance uniform vec4 lake_drop_b;
 instance uniform vec4 lake_drop_c;
+instance uniform vec4 biome_water_nw;
+instance uniform vec4 biome_water_ne;
+instance uniform vec4 biome_water_sw;
+instance uniform vec4 biome_water_se;
 uniform bool show_water = true;
 uniform bool camera_submerged = false;
 uniform bool show_falls = true;
@@ -28,8 +32,11 @@ varying vec2 current;
 varying vec4 water_data;
 varying float wet_depth;
 varying flat float lake_mask;
+varying vec4 biome_water;
 
 void vertex() {
+	vec2 tile = clamp(VERTEX.xz * (1.0 / 64.0), vec2(0.0), vec2(1.0));
+	biome_water = mix(mix(biome_water_nw, biome_water_ne, tile.x), mix(biome_water_sw, biome_water_se, tile.x), tile.y);
 	world_point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_point.xz += world_offset;
 	current = UV;
@@ -57,7 +64,8 @@ void vertex() {
 	float speed = length(UV);
 	float angle_a = dot(world_point.xz, vec2(0.93, 0.52)) - TIME * (1.06 + speed * 0.13);
 	float angle_b = dot(world_point.xz, vec2(-0.42, 1.14)) + TIME * 0.84;
-	float motion = smoothstep(0.015, 0.28, depth) * (0.018 + min(speed, 4.0) * 0.003 + rain_ripples * 0.009) * CUSTOM0.y;
+	float motion = smoothstep(0.015, 0.28, depth) * (0.018 + min(speed, 4.0) * 0.003 + rain_ripples * 0.009)
+			* CUSTOM0.y * (1.0 - biome_water.w * 0.64);
 	float wave = (sin(angle_a) + 0.52 * sin(angle_b)) * motion;
 	wet_depth = UV2.y - drop + wave;
 	VERTEX.y += wave - drop;
@@ -99,6 +107,7 @@ void fragment() {
 	float absorption = 1.0 - exp(-optical_depth * 1.53);
 	float depth_color = smoothstep(0.09, 1.05, optical_depth);
 	vec3 color = mix(shallow_water, lake ? lake_water : river_water, depth_color);
+	color = mix(color, biome_water.rgb, biome_water.w);
 	color = mix(color, deep_water, smoothstep(0.80, 2.8, optical_depth) * 0.87);
 	color = mix(color, sky_reflection * (0.94 + wash.g * 0.095), reflection);
 	float stroke = smoothstep(0.67, 0.98, wash.x) * smoothstep(0.28, 0.73, wash.y);

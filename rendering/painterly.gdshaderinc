@@ -10,6 +10,8 @@ uniform vec4 soil_state = vec4(0.0);
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap;
 uniform sampler2DArray material_colors : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2DArray material_surfaces : repeat_enable, filter_linear_mipmap;
+uniform sampler2DArray biome_colors : source_color, repeat_enable, filter_linear_mipmap;
+instance uniform vec2 biome_style = vec2(-1.0, 1.0);
 uniform bool use_material_library = false;
 uniform bool low_cost_library = false;
 uniform bool blend_world_materials = true;
@@ -30,6 +32,8 @@ const float SLATE = 12.0;
 const float SANDSTONE = 13.0;
 const float TRAIL = 14.0;
 const float PETAL = 15.0;
+const float CRYSTAL = 16.0;
+const float LUMINOUS_BARK = 17.0;
 uniform float strength = 0.87;
 uniform float softness = 0.57;
 uniform vec3 warm_tint : source_color = vec3(1.0, 0.95, 0.87);
@@ -45,6 +49,7 @@ varying vec3 terrain_normal;
 varying vec4 ground_masks;
 varying flat float object_kind;
 varying flat float object_phase;
+varying vec2 biome_surface;
 
 vec3 surface_color(vec2 uv, float layer) {
 	return texture(material_colors, vec3(uv * material_scale[int(layer)], layer)).rgb;
@@ -166,6 +171,7 @@ void vertex() {
 		NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.47));
 	}
 	if (terrain_surface) {
+		biome_surface = CUSTOM0.rg;
 		terrain_coord = vec3(UV.x, VERTEX.y * 0.0625, UV.y);
 		terrain_normal = NORMAL;
 		vec2 packed = floor(UV2 * 65535.0 + 0.5);
@@ -241,7 +247,7 @@ void fragment() {
 		paint *= mix(vec3(1.0), glaze, near_soil * soil_state.w);
 	}
 	if (use_material_library && !terrain_surface && object_kind >= 0.0 && -VERTEX.z < 37.0) {
-		float layer = floor(object_kind + 0.5);
+		float layer = object_kind == CRYSTAL ? SLATE : (object_kind == LUMINOUS_BARK ? BARK : floor(object_kind + 0.5));
 		vec3 axis = abs(normalize(terrain_normal));
 		bool mineral = layer == STONE || layer == SLATE || layer == SANDSTONE;
 		vec3 p = terrain_coord * (mineral ? 0.49 : (layer == PETAL ? 4.0 : 0.69));
@@ -280,7 +286,23 @@ void fragment() {
 		float exposed = smoothstep(0.35, 0.86, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 		ALBEDO = mix(ALBEDO, vec3(0.76, 0.86, 0.94), snow_mask * exposed * regional_snow);
 	}
-	if (luminous_plant && night_emission > 0.0) {
+	if (terrain_surface && biome_style.x >= 0.0 && use_material_library && -VERTEX.z < 90.0) {
+		vec2 uv = terrain_coord.xz * biome_style.y;
+		vec4 patch = texture(biome_colors, vec3(uv, biome_style.x));
+		float fade = (1.0 - smoothstep(29.0, 90.0, -VERTEX.z)) * biome_surface.x;
+		float slope = smoothstep(0.76, 0.99, abs(normalize(terrain_normal)).y);
+		ALBEDO = mix(ALBEDO, patch.rgb * (1.0 - biome_surface.y * 0.37), fade * slope * 0.69);
+		if (biome_style.x == 11.0) {
+			float colony = texture(biome_colors, vec3(uv * 0.25 + vec2(0.27, 0.61), biome_style.x)).a;
+			EMISSION = vec3(0.13, 0.67, 0.77) * patch.a * smoothstep(0.11, 0.56, colony)
+					* fade * slope * (0.06 + night_emission * 0.94);
+		}
+	}
+	if (object_kind == CRYSTAL && !terrain_surface) {
+		ALBEDO = mix(pigment, ALBEDO, 0.22);
+		EMISSION = pigment * (0.10 + night_emission * 0.66) * (luminous_plant ? 1.0 : 0.12);
+	}
+	if (luminous_plant && night_emission > 0.0 && object_kind != CRYSTAL) {
 		float organ_glow = object_kind == PETAL ? 0.86 : 0.0;
 		vec3 glow_color = vec3(0.27, 0.77, 1.0);
 		if (object_kind == PETAL) {
@@ -291,6 +313,10 @@ void fragment() {
 		if (object_kind == LEAVES) {
 			float pigment_mask = texture(brush, terrain_coord.xz * 0.43 + vec2(0.19, 0.37)).r;
 			organ_glow = 0.055 + smoothstep(0.38, 0.81, pigment_mask) * 0.16;
+		}
+		if (object_kind == LUMINOUS_BARK) {
+			float vein = sin(atan(terrain_coord.z, terrain_coord.x) * 3.0 + terrain_coord.y * 2.6);
+			organ_glow = smoothstep(0.82, 0.985, vein) * (0.12 + 0.25 * smoothstep(0.0, 1.35, terrain_coord.y));
 		}
 		EMISSION = glow_color * organ_glow * night_emission;
 	}

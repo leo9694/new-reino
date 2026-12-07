@@ -1,11 +1,13 @@
 extends RefCounted
 
 const Generator = preload("res://procedural/geometry/procedural_material_generator.gd")
+const Biomes = preload("res://procedural/geometry/biome_materials.gd")
 
 var colors := Texture2DArray.new()
 var surfaces := Texture2DArray.new()
 var small_colors := Texture2DArray.new()
 var small_surfaces := Texture2DArray.new()
+var biome_colors := Texture2DArray.new()
 var preview_budget_mib: int = 8:
 	set(value):
 		preview_budget_mib = clampi(value, 1, 32)
@@ -22,14 +24,18 @@ var _preview_bytes: int
 
 func start() -> void:
 	_started = Time.get_ticks_msec()
-	if _thread.start(Generator.bake_set) != OK:
+	if _thread.start(_bake) != OK:
 		push_error("Falha ao iniciar a geração das texturas procedurais.")
 
 
 func poll() -> bool:
 	if ready or not _thread.is_started() or _thread.is_alive():
 		return false
-	_tiles = _thread.wait_to_finish()
+	var baked: Dictionary = _thread.wait_to_finish()
+	_tiles.assign(baked.library)
+	var regional: Array[Image] = []
+	regional.assign(baked.regional)
+	var regional_ready: bool = biome_colors.create_from_images(regional) == OK
 	var albedo: Array[Image] = []
 	var detail: Array[Image] = []
 	var low_albedo: Array[Image] = []
@@ -39,12 +45,16 @@ func poll() -> bool:
 		detail.append(tile.surface)
 		low_albedo.append(_sized(tile.albedo, 128))
 		low_detail.append(_sized(tile.surface, 128))
-	ready = colors.create_from_images(albedo) == OK and surfaces.create_from_images(detail) == OK
+	ready = regional_ready and colors.create_from_images(albedo) == OK and surfaces.create_from_images(detail) == OK
 	ready = ready and small_colors.create_from_images(low_albedo) == OK and small_surfaces.create_from_images(low_detail) == OK
 	elapsed_ms = Time.get_ticks_msec() - _started
 	if not ready:
 		push_error("Falha ao publicar as texturas procedurais.")
 	return ready
+
+
+static func _bake() -> Dictionary:
+	return {"library": Generator.bake_set(), "regional": Biomes.bake()}
 
 
 func close() -> void:

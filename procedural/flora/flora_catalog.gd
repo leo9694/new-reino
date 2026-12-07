@@ -55,17 +55,45 @@ func _generate_regions() -> void:
 				plant.height_m *= 4.5 if kind == Genome.Type.TREE else 2.6
 				plant.biomass *= 1.5
 				plant.nutrients *= 1.15
-			if biome == 11 and kind in [Genome.Type.TREE, Genome.Type.FLOWER, Genome.Type.EXOTIC]:
+			if biome == 11 and kind in [Genome.Type.TREE, Genome.Type.FLOWER, Genome.Type.EXOTIC,
+					Genome.Type.SHRUB, Genome.Type.MOSS]:
 				plant.light_emission = 0.35 + float(ordinal % 7) * 0.095
-				plant.nutrients *= 1.18
-				plant.reproduction *= 0.87
-				plant.pigment = Color("#62b9c4").lerp(Color("#766db4"), float(ordinal % 9) / 8.0)
+				if kind in [Genome.Type.TREE, Genome.Type.FLOWER, Genome.Type.EXOTIC]:
+					plant.nutrients *= 1.18
+					plant.reproduction *= 0.87
+				var colors := [Color("#52cebb"), Color("#6e8bd5"), Color("#bd72d2"), Color("#7ccfa9")]
+				var hue: int = Seed.derive(world_seed, "regional_emission", Vector2i(biome, ordinal),
+						Seed.REGIONAL_VEGETATION_VERSION) % colors.size()
+				plant.pigment = colors[hue]
 			plant.visual = Genome.Visual.derive(world_seed, plant.id, kind, 0, ordinal, plant.roots,
 					plant.leaf, plant.branching, plant.pigment)
 			if biome in [6, 8] and kind == Genome.Type.TREE:
 				plant.visual.form = Genome.Visual.Form.CONE
 			registry.register(plant)
+			if kind == Genome.Type.TREE and biome in [2, 5, 9, 10, 11]:
+				_apply_regional_canopy(plant.visual, biome, ordinal)
 			species.append(plant)
+
+
+static func _apply_regional_canopy(visual: Genome.Visual, biome: int, ordinal: int) -> void:
+	const Forms = Genome.Visual.Form
+	match biome:
+		2:
+			visual.form = Forms.LAYERED if ordinal % 3 == 0 else Forms.SPIRE
+			visual.leaf_width *= 1.56
+			visual.root_count += 2
+		5:
+			visual.form = Forms.ROUND if ordinal % 3 == 0 else Forms.WEEPING
+		9:
+			visual.form = Forms.UMBRELLA
+			visual.spread *= 1.26
+		10:
+			visual.form = Forms.WEEPING
+			visual.bend *= 1.62
+			visual.trunk_count += int(ordinal % 3 == 0)
+		11:
+			visual.form = Forms.SCULPTED if ordinal % 3 == 0 else Forms.LAYERED
+			visual.root_count += 1
 
 
 func _generate(biome: int, counts: Array) -> void:

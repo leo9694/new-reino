@@ -8,9 +8,11 @@ const Math = preload("res://core/mathematics/world_math.gd")
 const NoiseFactory = preload("res://procedural/noise/natural_noise.gd")
 
 enum Kind { TREE, CACTUS, SHRUB, DRY, GRASS, FLOWER, FOREST_ROCK, DESERT_ROCK, FERN, MUSHROOM, AGAVE, PADDLE_CACTUS,
-	CONIFER, TITAN, SWAMP_TREE, LUMINOUS_TREE, LUMINOUS_FLOWER, PALM, REEDS, LUMINOUS_MUSHROOM, LUMINOUS_FERN }
+	CONIFER, TITAN, SWAMP_TREE, LUMINOUS_TREE, LUMINOUS_FLOWER, PALM, REEDS, LUMINOUS_MUSHROOM, LUMINOUS_FERN,
+	CRYSTAL, EQUATORIAL_TREE, TEMPERATE_TREE, SAVANNA_TREE, FLOATING_LEAF, GLACIAL_FLOWER, TALL_GRASS, TROPICAL_TREE }
 
-const VARIANTS: Array[int] = [5, 3, 2, 2, 2, 5, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 3, 2, 2, 2, 2]
+const VARIANTS: Array[int] = [5, 3, 2, 2, 2, 5, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 3, 2, 2, 2, 2,
+	24, 2, 2, 2, 2, 2, 2, 2]
 const LEGACY_KIND_COUNT: int = Kind.CONIFER
 const CELL_CATEGORIES: Array[String] = ["canopy", "undergrowth", "ground_cover"]
 
@@ -68,12 +70,20 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 		if band == 0:
 			rock_size = lerpf(rock_size * 0.89, maxf(rock_size, 1.50), climate.exposure)
 		var landmark: bool = band == 0 and (roll < 0.023 or (climate.exposure > 0.37 and roll < 0.095))
-		_place(groups, stone, int(landmark), local, geometry.x, rock_size, rng)
+		if landmark and climate.biome >= 0:
+			var variant: int = climate.biome * 2 + int(grove > 0.53)
+			var mineral_size: float = rock_size * (1.5 if climate.biome in [4, 8, 11] else 0.97)
+			_place(groups, Kind.CRYSTAL, variant, local, geometry.x, mineral_size, rng)
+		else:
+			_place(groups, stone, int(landmark), local, geometry.x, rock_size, rng)
 		return
 	var moisture: float = moisture_at.call(local) if moisture_at.is_valid() else 0.0
 	if moisture < 0.0:
-		if climate.biome == 10 and band == 1 and moisture > -0.65 and roll < 0.19:
-			_place(groups, Kind.REEDS, int(roll > 0.08), local, geometry.x, lerpf(1.0, 1.6, -moisture), rng)
+		if climate.biome == 10 and band == 1 and moisture > -0.80:
+			if roll < 0.18:
+				_place(groups, Kind.REEDS, int(roll > 0.08), local, geometry.x, lerpf(1.0, 1.6, -moisture), rng)
+			elif roll < 0.33 and moisture < -0.08 and moisture_at.is_valid():
+				_place(groups, Kind.FLOATING_LEAF, int(roll > 0.24), local, geometry.x, lerpf(0.48, 1.21, -moisture), rng)
 		return
 	var glade: float = Math.smooth_range(_glades.get_noise_2d(point.x, point.y), -0.38, 0.45)
 	var patch: float = lerpf(grove, glade, 0.55)
@@ -110,15 +120,13 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 		size *= appearance.randf_range(1.68, 2.45)
 	if climate.biome == 4 and kind in [Kind.FERN, Kind.FLOWER]:
 		size *= 3.3 if kind == Kind.FERN else 2.8
-	elif climate.biome == 2 and kind == Kind.TREE:
-		size *= 1.85
+	elif kind == Kind.EQUATORIAL_TREE:
+		size *= 1.15
 	elif climate.biome in [7, 8] and not is_canopy(kind):
 		size *= 0.57
 	var placement: Placement = _place(groups, kind, variant, local, geometry.x, size, appearance)
 	if climate.biome >= 2:
-		placement.tint = placement.tint.lerp(climate.pigment.lightened(0.30), 0.36)
-	if climate.biome == 9 and kind == Kind.TREE:
-		placement.transform.basis = placement.transform.basis.scaled_local(Vector3(1.36, 0.82, 1.36))
+		placement.tint = placement.tint.lerp(climate.pigment.lightened(0.30), 0.20)
 	if kind == Kind.GRASS:
 		var ground: Color = pigment_at.call(local)
 		var multiplier := Color(0.74 + ground.r * 0.32, 0.72 + ground.g * 0.39, 0.78 + ground.b * 0.52)
@@ -132,13 +140,16 @@ static func _regional_kind(climate: Climate.Sample, band: int, roll: float, patc
 	if climate.slope > 0.20:
 		return -1
 	if band == 0:
-		var canopy: float = [0.66, 0.51, 0.33, 0.46, 0.48, 0.0, 0.08, 0.21, 0.34, 0.41][region - 2]
+		var canopy: float = [0.83, 0.63, 0.42, 0.49, 0.69, 0.0, 0.08, 0.21, 0.45, 0.54][region - 2]
 		if roll >= canopy * lerpf(0.30, 0.95, patch):
 			return -1
 		match region:
-			3: return Kind.PALM if patch < 0.64 else Kind.TREE
+			2: return Kind.EQUATORIAL_TREE
+			3: return Kind.PALM if patch < 0.70 else Kind.TROPICAL_TREE
 			4: return Kind.TITAN
+			5: return Kind.TEMPERATE_TREE
 			6, 8: return Kind.CONIFER
+			9: return Kind.SAVANNA_TREE
 			10: return Kind.SWAMP_TREE
 			11: return Kind.LUMINOUS_TREE
 			_: return Kind.TREE
@@ -155,9 +166,11 @@ static func _regional_kind(climate: Climate.Sample, band: int, roll: float, patc
 		if region == 11 and roll < lerpf(0.23, 0.37, 1.0 - patch):
 			return Kind.LUMINOUS_FLOWER
 		if region in [7, 8]:
-			return Kind.DRY if roll < 0.12 else -1
-		if region == 9 and roll < 0.26:
-			return Kind.DRY
+			return Kind.GLACIAL_FLOWER if roll < 0.09 else (Kind.DRY if roll < 0.15 else -1)
+		if region == 9 and roll < lerpf(0.24, 0.46, patch):
+			return Kind.TALL_GRASS
+		if region == 3 and roll < 0.25:
+			return Kind.FLOWER
 	return fallback
 
 
@@ -344,7 +357,7 @@ static func variant_of(batch: int) -> int:
 
 
 static func is_rock(kind: int) -> bool:
-	return kind in [Kind.FOREST_ROCK, Kind.DESERT_ROCK]
+	return kind in [Kind.FOREST_ROCK, Kind.DESERT_ROCK, Kind.CRYSTAL]
 
 
 static func is_biome_detail(kind: int) -> bool:
@@ -352,12 +365,15 @@ static func is_biome_detail(kind: int) -> bool:
 
 
 static func is_canopy(kind: int) -> bool:
-	return kind in [Kind.TREE, Kind.CACTUS, Kind.CONIFER, Kind.TITAN, Kind.SWAMP_TREE, Kind.LUMINOUS_TREE, Kind.PALM]
+	return kind in [Kind.TREE, Kind.CACTUS, Kind.CONIFER, Kind.TITAN, Kind.SWAMP_TREE, Kind.LUMINOUS_TREE,
+			Kind.PALM, Kind.EQUATORIAL_TREE, Kind.TEMPERATE_TREE, Kind.SAVANNA_TREE, Kind.TROPICAL_TREE]
 
 
 static func ecological_kind(kind: int) -> int:
 	if kind == Kind.LUMINOUS_FERN:
 		return Kind.FERN
 	if kind >= Kind.CONIFER:
-		return Kind.FLOWER if kind == Kind.LUMINOUS_FLOWER else Kind.TREE
+		if kind == Kind.TALL_GRASS:
+			return Kind.GRASS
+		return Kind.FLOWER if kind in [Kind.LUMINOUS_FLOWER, Kind.GLACIAL_FLOWER] else Kind.TREE
 	return kind

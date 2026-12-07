@@ -16,13 +16,16 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_demo = Scene.instantiate()
-	root.add_child(_demo)
-	_demo.world_time.paused = true
 	var output: String = ""
 	var selected_biome: int = -1
+	var comparison: bool = false
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--capture-dir="):
 			output = argument.trim_prefix("--capture-dir=")
+		if argument.begins_with("--seed="):
+			_demo.settings.world_seed = int(argument.trim_prefix("--seed="))
+		if argument == "--comparison":
+			comparison = true
 		if argument.begins_with("--biome="):
 			var index: String = argument.trim_prefix("--biome=")
 			if not index.is_valid_int() or not int(index) in range(1, Atlas.NAMES.size() + 1):
@@ -30,6 +33,8 @@ func _run() -> void:
 				quit(1)
 				return
 			selected_biome = int(index) - 1
+	root.add_child(_demo)
+	_demo.world_time.paused = true
 	if not output.is_empty():
 		DirAccess.make_dir_recursive_absolute(output)
 	var atlas: Atlas = _demo.stream.field.climate.atlas
@@ -40,6 +45,11 @@ func _run() -> void:
 	var panel: Demo.Laboratory.RegionalLab = _demo.laboratory.regional_lab
 	_check(_demo.ecology.population.catalog.species.size() == 1000, "catálogo regional")
 	await _check_world_map(atlas, output)
+	var reference: Demo.Manager.Job.Field
+	if comparison:
+		var original: Demo.Settings = Demo.Settings.from_recipe(_demo.settings.recipe())
+		original.regional_version = Atlas.VERSION
+		reference = Demo.Manager.Job.Field.new(original, atlas)
 	for biome: int in range(Atlas.NAMES.size()):
 		if selected_biome >= 0 and biome != selected_biome:
 			continue
@@ -49,6 +59,9 @@ func _run() -> void:
 			continue
 		panel._names.select(biome)
 		panel._travel()
+		if reference != null:
+			var heading: Vector2 = reference.view_heading(destination)
+			_demo.explorer.rotation.y = atan2(-heading.x, -heading.y)
 		var limit: int = Time.get_ticks_msec() + 14000
 		while (not _demo.stream.ready_to_walk(_demo.explorer.position) or _demo.stream.chunks.size() < 23
 				or _demo.stream.pending_count() > 6) and Time.get_ticks_msec() < limit:
@@ -92,6 +105,7 @@ func _run() -> void:
 			chunk.nature.batches.size(), canopy, str(kinds.keys()),
 			_demo.ecology.population.catalog.registry.by_biome.get(biome, []).size()])
 		if not output.is_empty():
+			_demo.laboratory.visible = not comparison
 			await _capture(output.path_join("bioma_%02d.png" % (biome + 1)))
 		if biome == 11:
 			_check(float(_demo.stream.painter.luminous.get_shader_parameter(&"night_emission")) < 0.25,

@@ -32,14 +32,20 @@ func publish(job: Job, material: Material, contact_material: Material, water_mat
 	arrays[Mesh.ARRAY_COLOR] = job.colors
 	arrays[Mesh.ARRAY_TEX_UV] = job.uv
 	arrays[Mesh.ARRAY_TEX_UV2] = job.paint_uv
+	var flags: int = 0
+	if job.biome_recipe >= 0:
+		arrays[Mesh.ARRAY_CUSTOM0] = job.biome_surface
+		flags = Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
 	heights = job.grid.collision_heights
 	groups = job.groups
 	pending = groups.keys()
 	terrain = MeshInstance3D.new()
 	terrain.mesh = mesh
 	terrain.material_override = material
+	if job.biome_recipe >= 0:
+		terrain.set_instance_shader_parameter(&"biome_style", Vector2(job.biome_recipe, Job.Biomes.SCALE[job.biome_recipe]))
 	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(terrain)
 	if job.water_mesh != null and water_material != null:
@@ -49,6 +55,11 @@ func publish(job: Job, material: Material, contact_material: Material, water_mat
 			water.mesh = surface
 			water_volume = job.water_volume
 			water.material_override = water_material
+			if job.water_style.size() == 4:
+				water.set_instance_shader_parameter(&"biome_water_nw", job.water_style[0])
+				water.set_instance_shader_parameter(&"biome_water_ne", job.water_style[1])
+				water.set_instance_shader_parameter(&"biome_water_sw", job.water_style[2])
+				water.set_instance_shader_parameter(&"biome_water_se", job.water_style[3])
 			water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(water)
 			_water_lakes.assign(job.water_mesh.lakes)

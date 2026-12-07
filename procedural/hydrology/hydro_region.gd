@@ -99,7 +99,9 @@ func _build(field: Field, outlet: Watersheds.Link, seed_value: int) -> void:
 	discharge = Accumulation.accumulate(flow.order, flow.downstream, runoff, retained)
 	for cell: int in range(count):
 		discharge[cell] += baseflow[cell]
-	lakes = Depressions.find(heights, flow, side, step_m, aridity)
+	var middle: Vector2 = Rivers.position(key, floori(side * 0.5) * (side + 1), side)
+	var wetland: bool = field.uses_regional_landforms and field.climate.atlas.landforms_at(middle).x > 0.55
+	lakes = Depressions.find(heights, flow, side, step_m, aridity, wetland)
 	if outlet == null and not coastal:
 		var closed: Depressions.Lake = Depressions.terminal(heights, side, step_m, lowest, aridity)
 		if closed != null:

@@ -66,13 +66,15 @@ static func terminal(heights: PackedFloat32Array, side: int, step_m: float, cent
 
 
 static func find(heights: PackedFloat32Array, flow: Direction, side: int, step_m: float,
-		aridity: PackedFloat32Array) -> Array[Lake]:
+		aridity: PackedFloat32Array, wetland: bool = false) -> Array[Lake]:
 	var result: Array[Lake] = []
 	var seen := PackedByteArray()
 	seen.resize(heights.size())
+	var minimum: float = 0.24 if wetland else MIN_DEPTH
+	var capacity_limit: int = 640 if wetland else MAX_CELLS
 	for seed_cell: int in flow.order:
 		var level: float = flow.routed[seed_cell]
-		if seen[seed_cell] or level - heights[seed_cell] < MIN_DEPTH:
+		if seen[seed_cell] or level - heights[seed_cell] < minimum:
 			continue
 		var lake := Lake.new()
 		lake.level = level
@@ -92,11 +94,11 @@ static func find(heights: PackedFloat32Array, flow: Direction, side: int, step_m
 			lake.capacity_m3 += (lake.level - heights[cell]) * step_m * step_m
 			dry += aridity[cell]
 			for neighbor: int in Direction._neighbors(cell, side):
-				if not seen[neighbor] and absf(flow.routed[neighbor] - level) < 0.025 and level - heights[neighbor] >= MIN_DEPTH:
+				if not seen[neighbor] and absf(flow.routed[neighbor] - level) < 0.025 and level - heights[neighbor] >= minimum:
 					seen[neighbor] = 1
 					lake.cells.append(neighbor)
 			cursor += 1
-		if not touches_border and lake.cells.size() >= MIN_CELLS and lake.cells.size() <= MAX_CELLS:
+		if not touches_border and lake.cells.size() >= MIN_CELLS and lake.cells.size() <= capacity_limit:
 			lake.area_m2 = step_m * step_m * lake.cells.size()
 			lake.aridity = dry / lake.cells.size()
 			var spill: int = lake.spill

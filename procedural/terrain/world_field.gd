@@ -18,6 +18,7 @@ var _substrate: FastNoiseLite
 var _height_scale: float
 var _trail_offset: float
 var _inland_safe: float
+var uses_regional_landforms: bool
 
 
 func _init(settings: Settings, regional_atlas: Climate.Atlas = null) -> void:
@@ -25,6 +26,7 @@ func _init(settings: Settings, regional_atlas: Climate.Atlas = null) -> void:
 	geography = Geography.new(settings)
 	_inland_safe = minf(geography.half_extent.x, geography.half_extent.y) * Geography.INLAND * 0.7071
 	climate = Climate.new(settings)
+	uses_regional_landforms = settings.regional_version >= Seed.REGIONAL_LANDSCAPE_VERSION
 	if settings.regional_version > 0:
 		climate.atlas = regional_atlas if regional_atlas != null else Climate.Atlas.new(settings)
 	_height_scale = settings.amplitude
@@ -76,6 +78,16 @@ func _local_height(x: float, z: float) -> float:
 	if climate.atlas != null:
 		var profile: Vector4 = climate.atlas.field_at(Vector2(x, z))
 		terrain_height = terrain_height * profile.w + profile.z
+		if uses_regional_landforms:
+			var forms: Vector4 = climate.atlas.landforms_at(Vector2(x, z))
+			if forms.y > 0.001:
+				var large_dune: float = _wind.get_noise_2d(wind_x * 0.49 + span * 0.38, wind_z * 0.15)
+				terrain_height += forms.y * (large_dune * 19.0 - gully * 6.5 + mesa * 6.0)
+			terrain_height += forms.z * (foothill * 33.0 + ledge * 38.0 - valley * 17.0)
+			terrain_height -= forms.w * (terrain_height - profile.z) * 0.54
+			var channels: float = smoothstep(0.025, 0.22, absf(regions + 0.035))
+			var wetland: float = -12.0 + regions * 4.0 + foothill * 4.5 + channels * 2.4
+			terrain_height = lerpf(terrain_height, wetland, forms.x * 0.93)
 	var shore_guard: float = Geography.SEA_LEVEL + 6.0
 	if terrain_height < shore_guard:
 		# Only the continental mask opens the ocean. Deep inland valleys remain above it.

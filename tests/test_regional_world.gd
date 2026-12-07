@@ -6,6 +6,8 @@ const Ecology = preload("res://procedural/flora/world_ecology.gd")
 const Store = preload("res://core/configuration/world_store.gd")
 const Balance = preload("res://procedural/hydrology/water_balance.gd")
 const Climate = preload("res://procedural/biomes/climate_grid.gd")
+const BiomeMaterials = preload("res://procedural/geometry/biome_materials.gd")
+const NatureLibrary = preload("res://rendering/nature_library.gd")
 const Seeds := [3, 19, 28491, 63827, 930758057, -392, 0, 1, 2, 11, 5871, -2147483648, 2147483647]
 const GENERATED_SEEDS: int = 128
 var _failures: int
@@ -18,10 +20,49 @@ func _initialize() -> void:
 		_validate_world(int(hash("regional-check-%d" % serial)))
 	_validate_snow()
 	_validate_store()
+	_validate_regional_art()
 	if OS.get_cmdline_user_args().has("--long-stability"):
 		_audit_isolated_plots()
 	print("Mundo regional: %d seeds, %d falhas." % [Seeds.size() + GENERATED_SEEDS, _failures])
 	quit(int(_failures > 0))
+
+
+func _validate_regional_art() -> void:
+	var tiles: Array[Image] = BiomeMaterials.bake()
+	var visions: Dictionary[int, bool] = {}
+	for tile: Image in tiles:
+		visions[hash(tile.get_data())] = true
+	_check(visions.size() == Atlas.NAMES.size() and tiles[0].has_mipmaps(), "doze superfícies distintas com mipmaps")
+	var colony: Image = tiles[11]
+	var bright: int = 0
+	for y: int in range(colony.get_height()):
+		for x: int in range(colony.get_width()):
+			bright += int(colony.get_pixel(x, y).a > 0.15)
+	_check(bright > 0 and bright < colony.get_width() * colony.get_height() / 2.0, "emissão ocupa manchas definidas")
+	var bank := NatureLibrary.new()
+	var crystals: int = NatureLibrary.Scatter.Kind.CRYSTAL
+	var detailed: ArrayMesh = bank.mesh_for(crystals, 0, 22)
+	var distant: ArrayMesh = bank.mesh_for(crystals, 2, 22)
+	_check(detailed == bank.mesh_for(crystals, 0, 22) and distant.get_faces().size() < detailed.get_faces().size(),
+			"cristais reutilizam variantes e simplificam a geometria à distância")
+	var settings := Field.Settings.new()
+	settings.world_seed = -1252060816
+	settings.regional_version = Atlas.VERSION
+	var original := Field.new(settings)
+	settings.regional_version = Field.Seed.REGIONAL_LANDSCAPE_VERSION
+	var redesigned := Field.new(settings)
+	var swamp: Vector2 = original.climate.atlas.destinations[10]
+	var before := Vector2(INF, -INF)
+	var after := Vector2(INF, -INF)
+	for x: int in range(-12, 13):
+		for z: int in range(-12, 13):
+			var point: Vector2 = swamp + Vector2(x, z) * 8.0
+			var classical_height: float = original.height(point.x, point.y)
+			var height: float = redesigned.height(point.x, point.y)
+			before = Vector2(minf(before.x, classical_height), maxf(before.y, classical_height))
+			after = Vector2(minf(after.x, height), maxf(after.y, height))
+	_check(after.y - after.x < (before.y - before.x) * 0.74 and after.x > Field.Geography.SEA_LEVEL,
+			"a baixada é plana em escala local e permanece continental")
 
 
 func _validate_world(seed_value: int) -> void:
@@ -29,7 +70,7 @@ func _validate_world(seed_value: int) -> void:
 	settings.world_seed = seed_value
 	var legacy: Field.Settings = Field.Settings.from_recipe(settings.recipe())
 	_check(legacy.regional_version == 0, "receita clássica")
-	settings.regional_version = Atlas.VERSION
+	settings.regional_version = Field.Seed.REGIONAL_LANDSCAPE_VERSION
 	var reopened: Field.Settings = Field.Settings.from_recipe(settings.recipe())
 	_check(reopened != null and reopened.recipe() == settings.recipe(), "receita regional restaura a seed")
 	var field := Field.new(reopened)
@@ -61,7 +102,7 @@ func _validate_world(seed_value: int) -> void:
 
 func _audit_isolated_plots() -> void:
 	var settings := Field.Settings.new()
-	settings.regional_version = Atlas.VERSION
+	settings.regional_version = Field.Seed.REGIONAL_LANDSCAPE_VERSION
 	var field := Field.new(settings)
 	var atmosphere := Climate.new(settings)
 	var catalog := Ecology.Catalog.new(settings.world_seed, Ecology.Catalog.FOREST, Ecology.Catalog.DESERT, true)
@@ -130,16 +171,16 @@ func _validate_store() -> void:
 		"heading": 0.5, "altitude": 87.0, "water": {"old": true}, "climate": {"old": true}}
 	_check(worlds.world_for_startup() == null, "sem save ativo, a cena usa a receita padrão")
 	_check(worlds.save_runtime(before, saved) == OK and worlds.select_world(before) == OK, "mundo clássico ativo")
-	settings.regional_version = Atlas.VERSION
+	settings.regional_version = Field.Seed.REGIONAL_LANDSCAPE_VERSION
 	var after: String = worlds.create(settings)
 	_check(not before.is_empty() and not after.is_empty() and before != after, "WorldIDs separados")
 	var legacy: Field.Settings = worlds.open(before)
 	var regional: Field.Settings = worlds.open(after)
 	_check(legacy != null and regional != null and legacy.regional_version == 0
-			and regional.regional_version == Atlas.VERSION and regional.world_seed == legacy.world_seed,
+			and regional.regional_version == Field.Seed.REGIONAL_LANDSCAPE_VERSION and regional.world_seed == legacy.world_seed,
 			"mundos clássico e regional persistem lado a lado")
 	var startup: Field.Settings = worlds.world_for_startup()
-	_check(startup != null and startup.regional_version == Atlas.VERSION and startup.recipe() == regional.recipe(),
+	_check(startup != null and startup.regional_version == Field.Seed.REGIONAL_LANDSCAPE_VERSION and startup.recipe() == regional.recipe(),
 			"a abertura escolhe a receita regional com a mesma seed e tamanho")
 	var converted_id: String = startup.world_id if startup != null else ""
 	_check(not converted_id.is_empty() and converted_id != before and converted_id != after,
@@ -155,7 +196,14 @@ func _validate_store() -> void:
 			"a próxima abertura reutiliza o mesmo WorldID regional")
 	_check(worlds.select_world(after) == OK and worlds.world_for_startup().world_id == after,
 			"um mundo regional ativo abre normalmente")
-	for id: String in [before, after, converted_id]:
+	settings.regional_version = Atlas.VERSION
+	var previous_layout: String = worlds.create(settings)
+	_check(worlds.select_world(previous_layout) == OK, "receita regional anterior ativa")
+	var upgraded: Field.Settings = worlds.world_for_startup()
+	_check(upgraded != null and upgraded.regional_version == Field.Seed.REGIONAL_LANDSCAPE_VERSION
+			and upgraded.world_id != previous_layout and upgraded.world_seed == settings.world_seed
+			and worlds.open(previous_layout).regional_version == Atlas.VERSION, "atualização preserva a receita regional anterior")
+	for id: String in [before, after, converted_id, previous_layout, upgraded.world_id if upgraded != null else ""]:
 		if id.is_empty():
 			continue
 		for file: String in DirAccess.get_files_at(worlds.path_for(id)):

@@ -10,6 +10,7 @@ const Grid = preload("res://procedural/geometry/height_grid.gd")
 const Field = preload("res://procedural/terrain/world_field.gd")
 const Scatter = preload("res://procedural/biomes/scatter.gd")
 const Palette = preload("res://rendering/world_palette.gd")
+const Biomes = preload("res://procedural/geometry/biome_materials.gd")
 
 const SIZE: int = Settings.CHUNK_SIZE
 const CELLS: int = 32
@@ -22,6 +23,9 @@ var water_volume: WaterMesh.Volume
 var colors := PackedColorArray()
 var paint_uv := PackedVector2Array()
 var uv := PackedVector2Array()
+var biome_surface := PackedByteArray()
+var water_style := PackedVector4Array()
+var biome_recipe: int = -1
 var groups: Dictionary[int, Array] = {}
 var work_usec: int
 var contacts := ContactPatch.new()
@@ -55,6 +59,12 @@ func _init(field: Field, key: Vector2i, topology: PackedInt32Array, amplitude: f
 	colors.resize(grid.vertices.size())
 	paint_uv.resize(colors.size())
 	uv.resize(grid.vertices.size())
+	if field.climate.atlas != null:
+		biome_recipe = field.climate.atlas.region_at(_origin + Vector2.ONE * SIZE * 0.5)
+		biome_surface.resize(grid.vertices.size() * 4)
+		if riverbed != null:
+			for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
+				water_style.append(Biomes.water_style(field.climate.atlas.weights(_origin + corner * SIZE)))
 
 
 func advance(deadline: int) -> bool:
@@ -86,7 +96,14 @@ func advance(deadline: int) -> bool:
 		var paint: Color = Palette.painted_ground(env, grid.tint[_cursor], _amplitude, grid.normals[_cursor], _art, trail)
 		if env.biome >= 0:
 			var regional: Color = env.pigment.lerp(Color("#a8b4c5"), smoothstep(0.15, 0.34, env.slope) * 0.55)
-			paint = paint.lerp(regional * lerpf(0.76, 1.15, grid.tint[_cursor]), 0.37)
+			var soil: Color = Biomes.DARK[env.biome].lerp(Biomes.LIGHT[env.biome], grid.tint[_cursor])
+			var moisture: float = water_mesh.wet_ground[_cursor] if water_mesh != null else 0.0
+			var weight: float = _field.climate.atlas.coverage_at(_origin + Vector2(vertex.x, vertex.z), biome_recipe)
+			var blend: float = smoothstep(0.55, 0.94, weight)
+			biome_surface[_cursor * 4] = roundi(blend * 255.0)
+			biome_surface[_cursor * 4 + 1] = roundi(clampf(moisture, 0.0, 1.0) * 255.0)
+			paint = paint.lerp(regional, 0.37).lerp(soil.darkened(moisture * 0.31),
+					blend * (1.0 - smoothstep(0.09, 0.35, env.slope)) * 0.62)
 			paint = Color(clampf(paint.r, 0.0, 1.0), clampf(paint.g, 0.0, 1.0), clampf(paint.b, 0.0, 1.0))
 		if water_mesh != null:
 			paint = Palette.wet_bank(paint, env, water_mesh.wet_ground[_cursor])

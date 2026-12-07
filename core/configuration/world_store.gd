@@ -13,15 +13,15 @@ func _init(folder: String = "user://worlds") -> void:
 	DirAccess.make_dir_recursive_absolute(root)
 
 
-func create(settings: Settings, runtime: Dictionary = {}, classic_source: String = "") -> String:
+func create(settings: Settings, runtime: Dictionary = {}, source_world: String = "") -> String:
 	var id: String = Crypto.new().generate_random_bytes(12).hex_encode()
 	var directory: String = path_for(id)
 	if DirAccess.make_dir_recursive_absolute(directory) != OK:
 		return ""
 	var manifest := {"format": FORMAT, "id": id, "recipe": settings.recipe(), "versions": versions(),
 			"created": Time.get_datetime_string_from_system(true)}
-	if not classic_source.is_empty():
-		manifest["classic_source"] = classic_source
+	if not source_world.is_empty():
+		manifest["source_world"] = source_world
 	if not runtime.is_empty() and save_runtime(id, runtime) != OK:
 		return ""
 	return id if State.save(directory.path_join("manifest.dat"), manifest) == OK else ""
@@ -80,17 +80,17 @@ func last_world() -> Settings:
 
 func world_for_startup() -> Settings:
 	var active: Settings = last_world()
-	if active == null or active.regional_version > 0:
+	if active == null or active.regional_version == Seed.REGIONAL_LANDSCAPE_VERSION:
 		return active
 	var regional: Settings = Settings.from_recipe(active.recipe())
 	regional.regional_version = Seed.REGIONAL_LANDSCAPE_VERSION
 	for record: Dictionary in list_worlds():
-		if record.get("classic_source") == active.world_id and record.recipe == regional.recipe() \
+		if record.get("source_world", record.get("classic_source", "")) == active.world_id and record.recipe == regional.recipe() \
 				and record.versions == versions():
 			regional.world_id = record.id
 			return regional
 	var previous: Dictionary = load_runtime(active.world_id)
-	var transferable := {"from_classic": true}
+	var transferable := {"reproject_position": true}
 	for key: String in ["clock", "position", "flying", "heading", "pitch"]:
 		if previous.has(key):
 			transferable[key] = previous[key]
@@ -98,7 +98,7 @@ func world_for_startup() -> Settings:
 		transferable["altitude"] = previous.altitude
 	regional.world_id = create(regional, transferable, active.world_id)
 	if regional.world_id.is_empty():
-		push_warning("Não foi possível preparar o mundo regional. O save clássico permanece disponível.")
+		push_warning("Não foi possível preparar o mundo regional. O save anterior permanece disponível.")
 		return active
 	return regional
 

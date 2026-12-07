@@ -185,7 +185,7 @@ func request_generation(next: Settings) -> void:
 		laboratory._hydrology.sync_weather()
 	painted_sky.configure(next.world_seed)
 	var saved_point: Variant = _runtime.get("position")
-	if _runtime.get("from_classic", false) and saved_point is Vector2 and saved_point.is_finite():
+	if _runtime.get("reproject_position", _runtime.get("from_classic", false)) and saved_point is Vector2 and saved_point.is_finite():
 		saved_point = stream.field.geography.clamp_point(saved_point)
 		if not _runtime.get("flying", false) and stream.field.height(saved_point.x, saved_point.y) <= FieldGeography.SEA_LEVEL:
 			saved_point = null
@@ -725,6 +725,7 @@ func _update_atmosphere() -> void:
 	sun.look_at(sun.global_position - direction)
 	var daylight: float = smoothstep(-0.17, 0.26, direction.y)
 	stream.painter.luminous.set_shader_parameter(&"night_emission", 1.0 - daylight)
+	stream.painter.ground.set_shader_parameter(&"night_emission", 1.0 - daylight)
 	_living_flora.set_night(1.0 - daylight)
 	if is_instance_valid(_flora_specimen) and _marked_plant.light_emission > 0.0:
 		_flora_material.set_shader_parameter(&"emission_strength", _marked_plant.light_emission * (1.0 - daylight))
@@ -734,6 +735,21 @@ func _update_atmosphere() -> void:
 	environment.ambient_light_color = Color("#5975b8").lerp(environment.ambient_light_color, daylight)
 	environment.ambient_light_energy *= lerpf(0.36, 1.0, daylight)
 	environment.fog_light_color = Color("#25365b").lerp(environment.fog_light_color, daylight)
+	environment.fog_height_density = 0.0
+	if stream.field != null and stream.field.climate.atlas != null:
+		var atlas: Climate.Atlas = stream.field.climate.atlas
+		var point: Vector2 = global_flat()
+		var weights: PackedFloat32Array = atlas.weights(point)
+		var air_tint := Color(0.0, 0.0, 0.0, 0.0)
+		for biome: int in range(weights.size()):
+			air_tint += Manager.Job.Biomes.LIGHT[biome] * weights[biome]
+		var mist_weight: float = weights[10] * 0.63 + weights[2] * 0.28 + weights[11] * 0.21 + weights[7] * 0.14
+		environment.fog_light_color = environment.fog_light_color.lerp(air_tint, 0.12 + mist_weight * 0.28)
+		environment.ambient_light_color = environment.ambient_light_color.lerp(air_tint, 0.13)
+		environment.fog_depth_begin *= 1.0 - mist_weight * 0.69
+		environment.fog_depth_end *= 1.0 - mist_weight * 0.39
+		environment.fog_height = -6.0
+		environment.fog_height_density = weights[10] * 0.19
 	var weather: Atmosphere.Weather = _preview_weather if _preview_weather != null else local_weather
 	if weather != null:
 		if weather.event == Atmosphere.Weather.Event.HEAT:

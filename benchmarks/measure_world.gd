@@ -71,6 +71,9 @@ func _run() -> void:
 	if args.has("--high"):
 		profile = Options.Profile.HIGH
 	_demo = SCENE.instantiate()
+	for argument: String in args:
+		if argument.begins_with("--seed="):
+			_demo.settings.world_seed = int(argument.trim_prefix("--seed="))
 	root.add_child(_demo)
 	_demo.stream.options.apply_profile(profile)
 	if not args.has("--profile-resolution"):
@@ -87,10 +90,14 @@ func _run() -> void:
 	if args.has("--luminous-biome"):
 		_demo.world_time.paused = true
 		_demo.world_time.advance(posmod(23 * 60 - _demo.world_time.minute, 1440))
-		_demo.locate_geography(climate.atlas.destinations[11])
+		var point: Vector2 = climate.atlas.destinations[11]
+		_demo.locate_geography(point)
 		if not await _settle():
 			return
+		print("Bioma %s · seed %d · XZ %s" % [climate.atlas.NAMES[11], _demo.settings.world_seed, point])
 		await _measure("floresta_luminescente_23h", 10.0)
+		print("geracao chunks=%d media_ms=%.3f maior_fatia_ms=%.3f" % [
+			_demo.stream.completed, _demo.stream.build_total_ms / maxi(_demo.stream.completed, 1), _demo.stream.max_slice_ms])
 		quit(0)
 		return
 	var transition: Vector2i = climate.locate(Climate.Region.TRANSITION, Vector2i.ZERO)

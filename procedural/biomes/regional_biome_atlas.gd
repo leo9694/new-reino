@@ -3,7 +3,7 @@ extends RefCounted
 
 const Geography = preload("res://procedural/terrain/world_geography.gd")
 const Seed = Geography.Seed
-const VERSION: int = Seed.REGIONAL_LANDSCAPE_VERSION
+const VERSION: int = Seed.REGIONAL_ATLAS_VERSION
 const GRID: int = 65
 const NAMES := ["Floresta Baixa", "Grande Deserto", "Floresta Equatorial", "Floresta Tropical",
 	"Floresta dos Titãs", "Floresta Temperada", "Floresta Boreal", "Tundra Glacial",
@@ -35,6 +35,7 @@ var _area_bias := PackedFloat32Array()
 var _warp: FastNoiseLite
 var _relief: FastNoiseLite
 var _fields := PackedVector4Array()
+var _landforms := PackedVector4Array()
 var _tints := PackedColorArray()
 var _regions := PackedByteArray()
 var destinations := PackedVector2Array()
@@ -93,6 +94,7 @@ func environment(point: Vector2, composition: PackedFloat32Array) -> Vector4:
 
 func _build_grid() -> void:
 	_fields.resize(GRID * GRID)
+	_landforms.resize(GRID * GRID)
 	_tints.resize(GRID * GRID)
 	_regions.resize(GRID * GRID)
 	destinations.resize(NAMES.size())
@@ -119,6 +121,7 @@ func _build_grid() -> void:
 				if weight > composition[winner]:
 					winner = region
 			_fields[index] = terrain
+			_landforms[index] = Vector4(composition[10], composition[1], composition[8], composition[9])
 			_tints[index] = pigment
 			_regions[index] = winner
 			var height: float = geography.surface(p, terrain.z)
@@ -150,13 +153,30 @@ func latitude_at(point: Vector2) -> float:
 	return clampf((point / geography.half_extent).rotated(_rotation).y, -1.0, 1.0)
 
 
-func field_at(point: Vector2) -> Vector4:
+func coverage_at(point: Vector2, biome: int) -> float:
 	var grid: Vector2 = _coordinates(point)
 	var cell := Vector2i(grid.floor())
 	var id: int = cell.y * GRID + cell.x
 	var blend: Vector2 = grid - Vector2(cell)
-	return _fields[id].lerp(_fields[id + 1], blend.x).lerp(
-			_fields[id + GRID].lerp(_fields[id + GRID + 1], blend.x), blend.y)
+	return lerpf(lerpf(float(_regions[id] == biome), float(_regions[id + 1] == biome), blend.x),
+			lerpf(float(_regions[id + GRID] == biome), float(_regions[id + GRID + 1] == biome), blend.x), blend.y)
+
+
+func field_at(point: Vector2) -> Vector4:
+	return _interpolate(_fields, point)
+
+
+func landforms_at(point: Vector2) -> Vector4:
+	return _interpolate(_landforms, point)
+
+
+func _interpolate(values: PackedVector4Array, point: Vector2) -> Vector4:
+	var grid: Vector2 = _coordinates(point)
+	var cell := Vector2i(grid.floor())
+	var id: int = cell.y * GRID + cell.x
+	var blend: Vector2 = grid - Vector2(cell)
+	return values[id].lerp(values[id + 1], blend.x).lerp(
+			values[id + GRID].lerp(values[id + GRID + 1], blend.x), blend.y)
 
 
 func pigment_at(point: Vector2) -> Color:
