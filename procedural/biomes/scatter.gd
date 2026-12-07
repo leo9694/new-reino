@@ -6,6 +6,7 @@ const Field = preload("res://procedural/terrain/world_field.gd")
 const Climate = preload("res://procedural/biomes/climate.gd")
 const Math = preload("res://core/mathematics/world_math.gd")
 const NoiseFactory = preload("res://procedural/noise/natural_noise.gd")
+const Crystals = preload("res://procedural/geometry/crystal_models.gd")
 
 enum Kind { TREE, CACTUS, SHRUB, DRY, GRASS, FLOWER, FOREST_ROCK, DESERT_ROCK, FERN, MUSHROOM, AGAVE, PADDLE_CACTUS,
 	CONIFER, TITAN, SWAMP_TREE, LUMINOUS_TREE, LUMINOUS_FLOWER, PALM, REEDS, LUMINOUS_MUSHROOM, LUMINOUS_FERN,
@@ -13,7 +14,7 @@ enum Kind { TREE, CACTUS, SHRUB, DRY, GRASS, FLOWER, FOREST_ROCK, DESERT_ROCK, F
 	LUMINOUS_GRASS }
 
 const VARIANTS: Array[int] = [5, 3, 2, 2, 2, 5, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 3, 2, 2, 2, 2,
-	24, 2, 2, 2, 2, 2, 2, 2, 2]
+	Crystals.BIOME_COUNT * Crystals.RECIPES_PER_BIOME, 2, 2, 2, 2, 2, 2, 2, 2]
 const LEGACY_KIND_COUNT: int = Kind.CONIFER
 const CELL_CATEGORIES: Array[String] = ["canopy", "undergrowth", "ground_cover"]
 
@@ -72,7 +73,10 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 			rock_size = lerpf(rock_size * 0.89, maxf(rock_size, 1.50), climate.exposure)
 		var landmark: bool = band == 0 and (roll < 0.023 or (climate.exposure > 0.37 and roll < 0.095))
 		if landmark and climate.biome >= 0:
-			var variant: int = climate.biome * 2 + int(grove > 0.53)
+			var vein: Vector2i = Vector2i((point / 192.0).floor())
+			var province: int = Seed.derive(_seed, "crystal_vein", vein, Seed.CRYSTAL_VISUAL_VERSION)
+			var rarity: int = Seed.derive(_seed, "crystal_pocket", cell, Seed.CRYSTAL_VISUAL_VERSION) % 100
+			var variant: int = crystal_variant(climate.biome, province, rarity, climate.humidity, climate.exposure)
 			var mineral_size: float = rock_size * (1.5 if climate.biome in [4, 8, 11] else 0.97)
 			_place(groups, Kind.CRYSTAL, variant, local, geometry.x, mineral_size, rng)
 		else:
@@ -137,6 +141,12 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 		placement.tint *= multiplier
 		if fill_grass and path < 0.40:
 			_fill_grass(groups, variant, local, point, size, patch, climate.desert, field, surface, appearance, multiplier, moisture_at)
+
+
+static func crystal_variant(biome: int, province: int, rarity: int, humidity: float, exposure: float) -> int:
+	var common: int = (province + int(humidity > 0.57) + int(exposure > 0.33)) % 4
+	var recipe: int = 5 if rarity < 6 else (4 if rarity < 18 else common)
+	return biome * Crystals.RECIPES_PER_BIOME + recipe
 
 
 static func _regional_kind(climate: Climate.Sample, band: int, roll: float, patch: float, fallback: int) -> int:

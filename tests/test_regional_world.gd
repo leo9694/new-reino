@@ -40,11 +40,7 @@ func _validate_regional_art() -> void:
 			bright += int(colony.get_pixel(x, y).a > 0.15)
 	_check(bright > 0 and bright < colony.get_width() * colony.get_height() / 2.0, "emissão ocupa manchas definidas")
 	var bank := NatureLibrary.new()
-	var crystals: int = NatureLibrary.Scatter.Kind.CRYSTAL
-	var detailed: ArrayMesh = bank.mesh_for(crystals, 0, 22)
-	var distant: ArrayMesh = bank.mesh_for(crystals, 2, 22)
-	_check(detailed == bank.mesh_for(crystals, 0, 22) and distant.get_faces().size() < detailed.get_faces().size(),
-			"cristais reutilizam variantes e simplificam a geometria à distância")
+	_validate_crystals(bank)
 	var settings := Field.Settings.new()
 	settings.world_seed = -1252060816
 	settings.regional_version = Atlas.VERSION
@@ -63,6 +59,40 @@ func _validate_regional_art() -> void:
 			after = Vector2(minf(after.x, height), maxf(after.y, height))
 	_check(after.y - after.x < (before.y - before.x) * 0.74 and after.x > Field.Geography.SEA_LEVEL,
 			"a baixada é plana em escala local e permanece continental")
+
+
+func _validate_crystals(bank: NatureLibrary) -> void:
+	var crystals: int = NatureLibrary.Scatter.Kind.CRYSTAL
+	var recipes: int = NatureLibrary.Scatter.Crystals.RECIPES_PER_BIOME
+	for biome: int in range(Atlas.NAMES.size()):
+		var shapes: Dictionary[int, bool] = {}
+		var colors: Dictionary[int, bool] = {}
+		var profiles: Dictionary[int, bool] = {}
+		var groups: Dictionary[int, bool] = {}
+		var found: Dictionary[int, bool] = {}
+		for province: int in range(4):
+			for rarity: int in [0, 8, 60]:
+				found[NatureLibrary.Scatter.crystal_variant(biome, province, rarity, 0.62, 0.25)] = true
+		for recipe: int in range(recipes):
+			var variant: int = biome * recipes + recipe
+			var detailed: ArrayMesh = bank.mesh_for(crystals, 0, variant)
+			var medium: ArrayMesh = bank.mesh_for(crystals, 1, variant)
+			var distant: ArrayMesh = bank.mesh_for(crystals, 2, variant)
+			var sides: PackedVector3Array = detailed.get_faces()
+			var context: String = "%d/%d" % [biome, recipe]
+			_check(detailed == bank.mesh_for(crystals, 0, variant) and sides.size() <= 1100
+					and distant.get_faces().size() < medium.get_faces().size()
+					and medium.get_faces().size() < sides.size(), "custo e reuso do cristal " + context)
+			for i: int in range(0, sides.size(), 3):
+				_check((sides[i + 1] - sides[i]).cross(sides[i + 2] - sides[i]).length_squared() > 1e-9,
+						"faceta mineral sem degeneração " + context)
+			shapes[NatureLibrary.Scatter.Crystals.SHAPES[recipe]] = true
+			profiles[NatureLibrary.Scatter.Crystals.PROFILES[recipe]] = true
+			groups[NatureLibrary.Scatter.Crystals.GROUPS[recipe]] = true
+			colors[hash(NatureLibrary.Scatter.Crystals.palette(biome, recipe))] = true
+		_check(found.size() == recipes and colors.size() == recipes and shapes.size() == 4
+				and profiles.size() == 3 and groups.size() == 3, "diversidade mineral em " + Atlas.NAMES[biome])
+	print("Cristais: %d receitas verificadas em três LODs." % (Atlas.NAMES.size() * recipes))
 
 
 func _validate_world(seed_value: int) -> void:

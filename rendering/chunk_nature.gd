@@ -186,7 +186,8 @@ func apply_materials(painter: Painter, enabled: bool) -> void:
 		var node: MultiMeshInstance3D = batches[batch]
 		var override: Material = null
 		if kind in [Scatter.Kind.LUMINOUS_TREE, Scatter.Kind.LUMINOUS_FLOWER, Scatter.Kind.LUMINOUS_FERN,
-				Scatter.Kind.LUMINOUS_MUSHROOM] or (kind == Scatter.Kind.CRYSTAL and Scatter.variant_of(batch) >= 22):
+				Scatter.Kind.LUMINOUS_MUSHROOM] or (kind == Scatter.Kind.CRYSTAL
+				and Scatter.Crystals.biome_of(Scatter.variant_of(batch)) == Scatter.Crystals.BIOME_COUNT - 1):
 			override = painter.luminous
 		elif kind == Scatter.Kind.LUMINOUS_GRASS or (kind == Scatter.Kind.GRASS and enabled):
 			override = painter.grass

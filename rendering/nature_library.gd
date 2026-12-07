@@ -94,7 +94,7 @@ func _generate(kind: int, tier: int, variant: int) -> ArrayMesh:
 		Scatter.Kind.SWAMP_TREE, Scatter.Kind.LUMINOUS_TREE:
 			Regional.tree(paint, 3 + kind - Scatter.Kind.SWAMP_TREE, variant, tier)
 		Scatter.Kind.CRYSTAL:
-			Rocks.crystals(paint, variant, tier)
+			Scatter.Crystals.generate(paint, variant, tier)
 		Scatter.Kind.FERN, Scatter.Kind.LUMINOUS_FERN:
 			paint.material_kind = MaterialIds.Kind.LEAF
 			Models.fern(paint, variant, tier)

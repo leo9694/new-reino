@@ -1,11 +1,6 @@
 extends RefCounted
 
 const Builder = preload("res://procedural/geometry/natural_mesh.gd")
-const CRYSTAL_MATERIAL: int = 16
-const CRYSTAL_PALETTES := [Color("#99daea"), Color("#ed9944"), Color("#49ba76"), Color("#ef8ab9"),
-		Color("#b39af5"), Color("#dd9861"), Color("#9bc5ef"), Color("#77e3ed"), Color("#ada1e2"),
-		Color("#e7b54c"), Color("#4f9b8e"), Color("#67e6e1")]
-
 const FACES: Array[Vector2] = [
 	Vector2(-0.92, -0.28), Vector2(-0.30, -0.86), Vector2(0.62, -0.69),
 	Vector2(0.92, 0.02), Vector2(0.34, 0.76), Vector2(-0.66, 0.62),
@@ -22,42 +17,6 @@ static func outcrop(mesh: Builder, desert: bool, variant: int, tier: int) -> voi
 	else:
 		_slab(mesh, Vector3.ZERO, Vector3(1.07, 4.52, 1.06), Vector2(1.29, -0.55), false, tier)
 		_slab(mesh, Vector3(-0.63, -0.06, 0.39), Vector3(0.91, 1.67, 0.72), Vector2(-0.55, 0.32), false, tier)
-
-
-@warning_ignore("integer_division")
-static func crystals(mesh: Builder, variant: int, tier: int) -> void:
-	var region: int = variant / 2
-	var shape: int = variant % 2
-	mesh.material_kind = CRYSTAL_MATERIAL
-	var pigment: Color = CRYSTAL_PALETTES[region]
-	for i: int in range([5, 4, 3][tier]):
-		var azimuth: float = i * 2.399 + shape * 0.92
-		var ray := Vector3(cos(azimuth), 0.0, sin(azimuth))
-		var offset: Vector3 = ray * (0.0 if i == 0 else 0.40 + i * 0.21)
-		var height: float = (2.5 + shape * 0.33) if i == 0 else 1.34 - i * 0.18
-		var radius: float = 0.47 if i == 0 else 0.28 - i * 0.026
-		var axis: Vector3 = (Vector3.UP + ray * (0.14 + i * 0.15)).normalized()
-		var tint: Color = pigment.lerp(Color("#e183ea") if region == 11 else pigment.lightened(0.27), float(i % 3) * 0.42)
-		_crystal(mesh, offset - Vector3.UP * 0.24, axis, height, radius, 4 + (i + shape) % 3, tint)
-
-
-static func _crystal(mesh: Builder, origin: Vector3, axis: Vector3, height: float, radius: float,
-		sides: int, tint: Color) -> void:
-	var shoulder: Vector3 = origin + axis * height * 0.77
-	var tip: Vector3 = origin + axis * height + Vector3(0.14, 0.0, -0.11) * height
-	for side: int in range(sides):
-		var a: float = float(side) * TAU / sides
-		var b: float = float(side + 1) * TAU / sides
-		var left: Vector3 = Vector3(cos(a), -cos(a) * axis.x - sin(a) * axis.z, sin(a)) * radius
-		var right: Vector3 = Vector3(cos(b), -cos(b) * axis.x - sin(b) * axis.z, sin(b)) * radius
-		var normal: Vector3 = (left + right).normalized()
-		var base: Color = tint.darkened(0.62 + 0.12 * sin(a))
-		var upper: Color = tint.lightened(0.16 + 0.21 * cos(a))
-		var flat := PackedVector3Array([normal, normal, normal])
-		mesh.painted_triangle(origin + left, origin + right, shoulder + left, flat, PackedColorArray([base, base, upper]), 0.0)
-		mesh.painted_triangle(origin + right, shoulder + right, shoulder + left, flat, PackedColorArray([base, upper, upper]), 0.0)
-		mesh.painted_triangle(shoulder + left, shoulder + right, tip, flat,
-				PackedColorArray([upper, upper, tint.lightened(0.68)]), 0.0)
 
 
 static func _slab(mesh: Builder, origin: Vector3, size: Vector3, drift: Vector2, desert: bool, tier: int) -> void:

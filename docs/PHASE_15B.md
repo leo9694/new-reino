@@ -19,4 +19,4 @@ A base jogável está no commit `da33e54`. As cenas finitas, os WorldIDs e os es
 
 ## Direção artística
 
-O anexo desta etapa contém a especificação textual. A direção visual disponível no repositório é a [referência Painterly Fantasy](reference/painterly-fantasy.png). As capturas da etapa são produzidas pelo mundo jogável.
+As referências enviadas orientam a separação entre formas botânicas, estágios com flores e frutos, e minerais com facetas, veios e bases rochosas. A paleta do cenário segue a [referência Painterly Fantasy](reference/painterly-fantasy.png). As capturas da etapa são produzidas pelo mundo jogável.
