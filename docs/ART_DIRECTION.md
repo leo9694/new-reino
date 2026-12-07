@@ -91,3 +91,5 @@ O solo próximo recebe um toque de pigmento mais quente em misturas argilosas. �
 Famílias agrupam anatomias relacionadas sem uniformizar a silhueta. Porte, pigmento e vigor variam dentro da espécie. Compare a anatomia, os tecidos e as paletas em F1 → Flora. Ecótipos e variedades usam o mesmo desenho de base, com ajustes pequenos de porte e cor. [Catálogo global](GLOBAL_FLORA.md)
 
 Na estabilização 2.0, a projeção de cobertura respeita a inundação desde a primeira publicação e restaura a cobertura base dos chunks que saem do experimento. A cena mantém a paleta Painterly Fantasy e o comparador em F1 → Pintura.
+
+Na etapa 15, encostas, dosséis e solos distinguem as 12 províncias. A paleta baixa em direção às sombras frias, o gelo clareia o relevo, e a emissão noturna fica concentrada em órgãos da flora luminescente. [Galeria da cena jogável](REGIONAL_BIOMES.md#travessia-3d)

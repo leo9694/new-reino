@@ -25,6 +25,8 @@
 
 - Preserve o identificador ecológico ao revisar o DNA visual. Versione de forma independente as receitas de anatomia e de tecido em `world_seed.gd`.
 - Exiba o custo de malhas e texturas botânicas no laboratório. Gere imagens CPU em segundo plano e faça o upload na thread principal. Mantenha o limite de cache verificável.
+
+- Preserve a receita regional de cada WorldID e o caminho clássico dos saves anteriores. Valide novos biomas pela cena jogável com `Testar.ps1 -Regional`, além da auditoria do atlas. Registre capturas dentro do jogo na documentação.
 - Preserve os SpeciesIDs legados e registre novas espécies pela faixa de IDs desacoplada do habitat. Mantenha o índice ambiental, os mapas potenciais e a população persistida como fontes distintas. Use apenas catálogos sintéticos para ensaios acima da capacidade do mundo atual.
 - Preserve a massa das remessas durante a compactação e registre o excedente do banco como matéria morta. Valide integrações com os perfis de regressão e documente os fluxos de fronteira antes de ampliar biomas.
 

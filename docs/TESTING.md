@@ -6,6 +6,7 @@ Execute os comandos da raiz do projeto, no PowerShell. Os testes usam o executá
 | --- | --- |
 | `./Testar.ps1 -Rapido` | Regressões headless com amostragem reduzida nos testes que oferecem modo rápido |
 | `./Testar.ps1 -Grafico` | Suíte headless completa e execução da cena com Compatibility |
+| `./Testar.ps1 -Rapido -Regional -TempoGrafico 300` | Regressões headless e visita aos 12 biomas pela aba do laboratório, com colisão publicada e geometria procedural |
 | `./Testar.ps1 -Persistencia` | Relógio, streaming, recarga, mundos independentes e depósitos de sementes |
 | `./Testar.ps1 -Memoria` | Varredura completa de streaming, limites de retenção e crescimento da memória estática da Godot |
 | `./Testar.ps1 -Prolongado` | Cinco seeds, nove condições até 100 anos e os cenários normal e deserto com rio até 1.000 anos em parcelas agregadas |
@@ -13,6 +14,7 @@ Execute os comandos da raiz do projeto, no PowerShell. Os testes usam o executá
 | `./Medir.ps1 -Perfil Leve -Ceu -Clima -Fundacao` | Cenas, travessia, cache, litoral, clima e saltos temporais |
 | `./Medir.ps1 -Perfil Leve -Hidrologia` | Medição gráfica das regiões de rio, margem, lago e cachoeira encontradas pelo roteiro |
 | `./Medir.ps1 -Perfil Leve -Ceu -Solo` | Travessia e avanço de 14 dias, com custo separado de solo e tecidos |
+| `./Medir.ps1 -Perfil Leve -Regional -Solo` | Travessia contínua na receita regional, RAM residente e avanço de 14 dias |
 
 Os executores geram JSON e Markdown em `.godot/stability/reports`. Use `-Relatorio <diretório>` para guardar os resultados em outro local. Um erro da Godot, falha de uma asserção ou timeout retorna código diferente de zero e é registrado quando o processo de teste chegou a iniciar. O JSON guarda build, ambiente, versões, argumentos e saída de cada roteiro.
 

@@ -66,3 +66,5 @@ O roteiro `-Solo` acrescenta um salto de 14 dias à medição de travessia. Os t
 A etapa 14 usa o mesmo roteiro `Medir.ps1 -Perfil Leve -Ceu -Solo`. O laboratório relata taxa de acerto para malhas e texturas. Os testes de escala medem criação, memória estática e consultas ao índice separadamente das quatro ou 24 coortes residentes. [Medições da etapa](GLOBAL_FLORA.md)
 
 A estabilização 2.0 mantém o roteiro `Medir.ps1 -Perfil Leve -Ceu -Solo -Clima -Fundacao`. Exploração contínua fornece uma série por minuto de FPS, p95/p99, colisão disponível, retenção, atraso e memória estática. A escala gráfica usa câmera fixa e varia riqueza ou número de instâncias em ensaios separados. [Relatório comparativo](WORLD_STABILITY_2.md)
+
+Use `Medir.ps1 -Perfil Leve -Regional -Solo` para a receita regional. O roteiro mede pontos fixos e uma travessia contínua, com o mesmo tamanho de janela e perfil do Marco A. [Resultados e diferenças entre os roteiros](REGIONAL_BIOMES.md#desempenho)

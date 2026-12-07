@@ -24,7 +24,7 @@ func _initialize() -> void:
 			seed_value, (Time.get_ticks_usec() - started) / 1000.0, SIDE * SIDE])
 		_check(not signatures.has(signature), "seeds com distribuição distinta", seed_value)
 		signatures[signature] = true
-	print("Atlas regional experimental: %d seeds, %d falhas." % [SEEDS.size(), _failures])
+	print("Atlas regional: %d seeds, %d falhas." % [SEEDS.size(), _failures])
 	quit(int(_failures > 0))
 
 

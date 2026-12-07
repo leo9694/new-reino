@@ -22,4 +22,4 @@ Os testes medem estoque inicial + entradas − saídas − estoque final. Para a
 
 ## Limite entre solo, bacias e clima
 
-Os balanços locais são verificáveis. A precipitação já alimenta a vazão de bacia pela forçante regional; somar a drenagem atual do solo à mesma vazão duplicaria parte da entrada. A capilaridade do solo continua sendo uma condição limítrofe aproximada. A recarga profunda e o retorno atmosférico ainda carecem de um operador de transferência volumétrica comum. [Propriedade](DATA_OWNERSHIP.md)
+Os balanços locais são verificáveis. Na receita regional, a água retirada de um lago para recarga capilar é subtraída do volume da bacia e registrada como entrada no solo. O gelo reduz a transferência. A precipitação já alimenta a vazão de bacia pela forçante regional, e a drenagem atual do solo carece de um operador volumétrico comum para entrar nessa vazão. A recarga profunda e o retorno atmosférico mantêm balanços locais. [Propriedade](DATA_OWNERSHIP.md)

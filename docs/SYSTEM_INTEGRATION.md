@@ -23,11 +23,11 @@ flowchart TD
 | Flora e DNA | Catálogo, solo e atmosfera → habitat e desenvolvimento | Definições compartilhadas e morfologia independente dos estoques. |
 | Tempo | Delta e velocidade → minutos inteiros | Relógio da sessão, gravado no runtime. |
 | Flora contínua | Célula, clima e sementes → coortes e remessas | Células de 32 m, cache de 81 e retomada aproximada. |
-| Geografia | Receita e posição → relevo, litoral e fronteiras | Campo global determinístico. |
+| Geografia | Receita e posição → relevo, litoral, ecótono e arredores | Campo global determinístico, compartilhado com o atlas regional. |
 | Agendador | Minuto, dependências e prioridades → fatias e telemetria | Até 16 tarefas. Streaming e upload gráfico têm orçamentos próprios. |
 | Clima | Geografia, estado anterior e estação → amostras | Publica a grade por lote e comprime históricos longos. |
 | Estações | Calendário e latitude → fase, dia e temperatura | Funções sem relógio próprio. |
-| Solo e nutrientes | Perfil, chuva, raízes e resíduos → estoques em duas camadas | Passo da célula, persistido no diário. |
+| Solo e nutrientes | Perfil, chuva, neve, degelo, raízes e resíduos → estoques em duas camadas | Passo da célula, persistido no diário. A recarga capilar de lago usa o volume da bacia. |
 | Recursos biológicos | Coorte, tecidos e fenologia → consultas e retirada | Tecidos pertencem à biomassa; mapas somam células residentes. |
 | Catálogo global | Seed e linhagem → IDs, habitats e variantes | Índice compartilhado e cache de até 32 regiões. |
 

@@ -8,7 +8,7 @@
 | P1 | A riqueza caiu no microcosmo florestal sem imigração externa. Ainda falta separar sucessão esperada, limitação da parcela e perda indevida de diversidade em regiões conectadas. |
 | P2 | Regiões descarregadas retomam com amostras agregadas, de modo que percursos e históricos de visibilidade diferentes podem produzir pequenas divergências ecológicas. |
 | P2 | A projeção atmosférica representa o entorno do explorador. A chuva em uma célula distante não é desenhada como uma cortina separada no horizonte. |
-| P2 | A geografia e os dois biomas são fixados pela receita inicial. Um evento climático pode abranger boa parte do mapa. |
+| P2 | A geografia é fixada pela receita inicial. Mundos clássicos mantêm dois biomas e mundos regionais têm 12. Um evento climático pode abranger boa parte do mapa. |
 | P2 | Nutrientes, matéria orgânica e água do solo são índices provisórios limitados. O suporte em parcelas de solo pobre pode desaparecer em simulações prolongadas. |
 
 As prioridades foram atribuídas pelo efeito observado e pela cobertura disponível. O [relatório de estabilidade](WORLD_STABILITY_REPORT.md) registra os gates e a decisão sobre a etapa 12.

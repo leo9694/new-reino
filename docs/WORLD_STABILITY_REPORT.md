@@ -137,4 +137,4 @@ As novas verificações do catálogo cobrem identificação legada, compatibilid
 
 A auditoria das catorze etapas está em [WORLD_STABILITY_2.md](WORLD_STABILITY_2.md). Os contratos de [propriedade](DATA_OWNERSHIP.md), [simulação](SIMULATION_PIPELINE.md), [balanço](RESOURCE_BALANCE.md) e [escala](SCALABILITY_REPORT.md) detalham a evidência e os limites.
 
-Na preparação da etapa 15, o benchmark confirmou um pico ambiental de 5,818 ms no salto de 120 dias e 53,29 FPS no 1% low da travessia. A macrogeografia de 12 perfis está disponível no ensaio isolado. [Resultados do Marco A](REGIONAL_BIOMES.md)
+Na preparação da etapa 15, o benchmark clássico confirmou um pico ambiental de 5,818 ms no salto de 120 dias e 53,29 FPS no 1% low da travessia. A versão seguinte ativa os 12 biomas para novos mundos. Os gates de estabilidade ecológica prolongada e conservação de água no mundo inteiro permanecem em aberto. [Validação do mundo regional](REGIONAL_BIOMES.md)

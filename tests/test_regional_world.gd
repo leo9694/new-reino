@@ -6,15 +6,18 @@ const Ecology = preload("res://procedural/flora/world_ecology.gd")
 const Store = preload("res://core/configuration/world_store.gd")
 const Balance = preload("res://procedural/hydrology/water_balance.gd")
 const Seeds := [3, 19, 28491, 63827, 930758057, -392, 0, 1, 2, 11, 5871, -2147483648, 2147483647]
+const GENERATED_SEEDS: int = 128
 var _failures: int
 
 
 func _initialize() -> void:
 	for seed_value: int in Seeds:
 		_validate_world(seed_value)
+	for serial: int in range(GENERATED_SEEDS):
+		_validate_world(int(hash("regional-check-%d" % serial)))
 	_validate_snow()
 	_validate_store()
-	print("Mundo regional: %d seeds, %d falhas." % [Seeds.size(), _failures])
+	print("Mundo regional: %d seeds, %d falhas." % [Seeds.size() + GENERATED_SEEDS, _failures])
 	quit(int(_failures > 0))
 
 
@@ -37,6 +40,8 @@ func _validate_world(seed_value: int) -> void:
 	var catalog := Ecology.Catalog.new(seed_value, Ecology.Catalog.FOREST, Ecology.Catalog.DESERT, true)
 	var legacy_book := Ecology.Catalog.new(seed_value)
 	_check(catalog.by_id.size() == 1000 and catalog.species.size() == 1000, "espécies únicas")
+	print("Catálogo regional · %d espécies · %d famílias · %d gêneros." % [
+		catalog.by_id.size(), catalog.registry.family_traits.size(), catalog.registry.by_genus.size()])
 	for plant: Ecology.Catalog.Genome in legacy_book.species:
 		_check(catalog.by_id.has(plant.id), "ID legado preservado")
 	for biome: int in range(Atlas.NAMES.size()):
