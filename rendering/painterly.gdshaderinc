@@ -11,8 +11,6 @@ uniform sampler2D brush : repeat_enable, filter_linear_mipmap;
 uniform sampler2DArray material_colors : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2DArray material_surfaces : repeat_enable, filter_linear_mipmap;
 uniform sampler2DArray biome_colors : source_color, repeat_enable, filter_linear_mipmap;
-instance uniform vec2 biome_style = vec2(-1.0, 1.0);
-instance uniform float deciduous = 0.0;
 uniform float annual_phase = 0.0;
 uniform bool use_material_library = false;
 uniform bool low_cost_library = false;
@@ -36,6 +34,7 @@ const float TRAIL = 14.0;
 const float PETAL = 15.0;
 const float CRYSTAL = 16.0;
 const float LUMINOUS_BARK = 17.0;
+const float DECIDUOUS_LEAF = 18.0;
 uniform float strength = 0.87;
 uniform float softness = 0.57;
 uniform vec3 warm_tint : source_color = vec3(1.0, 0.95, 0.87);
@@ -52,6 +51,7 @@ varying vec4 ground_masks;
 varying flat float object_kind;
 varying flat float object_phase;
 varying vec2 biome_surface;
+varying flat vec2 biome_style;
 
 vec3 surface_color(vec2 uv, float layer) {
 	return texture(material_colors, vec3(uv * material_scale[int(layer)], layer)).rgb;
@@ -178,6 +178,7 @@ void vertex() {
 	}
 	if (terrain_surface) {
 		biome_surface = CUSTOM0.rg;
+		biome_style = vec2(round(CUSTOM0.b * 255.0), CUSTOM0.a * (255.0 / 64.0));
 		terrain_coord = vec3(UV.x, VERTEX.y * 0.0625, UV.y);
 		terrain_normal = NORMAL;
 		vec2 packed = floor(UV2 * 65535.0 + 0.5);
@@ -254,6 +255,9 @@ void fragment() {
 	}
 	if (use_material_library && !terrain_surface && object_kind >= 0.0 && -VERTEX.z < 37.0) {
 		float layer = object_kind == CRYSTAL ? SLATE : (object_kind == LUMINOUS_BARK ? BARK : floor(object_kind + 0.5));
+		if (object_kind == DECIDUOUS_LEAF) {
+			layer = LEAVES;
+		}
 		vec3 axis = abs(normalize(terrain_normal));
 		bool mineral = layer == STONE || layer == SLATE || layer == SANDSTONE;
 		vec3 p = terrain_coord * (mineral ? 0.49 : (layer == PETAL ? 4.0 : 0.69));
@@ -286,7 +290,7 @@ void fragment() {
 				(object_kind == CACTUS ? 0.28 : mix(0.36, 0.90, object_phase)));
 		paint *= mix(vec3(1.0), seasonal_canopy, weight);
 	}
-	if (deciduous > 0.0 && object_kind == LEAVES) {
+	if (object_kind == DECIDUOUS_LEAF && !terrain_surface) {
 		float shade = max(pigment.r, max(pigment.g, pigment.b));
 		vec3 leaf = vec3(0.47, 0.80, 0.29) * shade;
 		leaf = mix(leaf, vec3(0.21, 0.55, 0.24) * shade, season_near(0.38));
@@ -300,7 +304,7 @@ void fragment() {
 		float exposed = smoothstep(0.35, 0.86, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 		ALBEDO = mix(ALBEDO, vec3(0.76, 0.86, 0.94), snow_mask * exposed * regional_snow);
 	}
-	if (terrain_surface && biome_style.x >= 0.0 && use_material_library && -VERTEX.z < 90.0) {
+	if (terrain_surface && biome_surface.x > 0.001 && use_material_library && -VERTEX.z < 90.0) {
 		vec2 uv = terrain_coord.xz * biome_style.y;
 		vec4 patch = texture(biome_colors, vec3(uv, biome_style.x));
 		float fade = (1.0 - smoothstep(29.0, 90.0, -VERTEX.z)) * biome_surface.x;

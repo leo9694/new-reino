@@ -102,6 +102,8 @@ func advance(deadline: int) -> bool:
 			var blend: float = smoothstep(0.55, 0.94, weight)
 			biome_surface[_cursor * 4] = roundi(blend * 255.0)
 			biome_surface[_cursor * 4 + 1] = roundi(clampf(moisture, 0.0, 1.0) * 255.0)
+			biome_surface[_cursor * 4 + 2] = biome_recipe
+			biome_surface[_cursor * 4 + 3] = roundi(Biomes.SCALE[biome_recipe] * 64.0)
 			paint = paint.lerp(regional, 0.37).lerp(soil.darkened(moisture * 0.31),
 					blend * (1.0 - smoothstep(0.09, 0.35, env.slope)) * 0.62)
 			paint = Color(clampf(paint.r, 0.0, 1.0), clampf(paint.g, 0.0, 1.0), clampf(paint.b, 0.0, 1.0))

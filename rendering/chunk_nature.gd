@@ -31,8 +31,6 @@ func create(parent: Node3D, bank: Library, batch: int, placements: Array, option
 		if instances.use_colors:
 			instances.set_instance_color(index, placement.tint)
 	node.multimesh = instances
-	if kind == Scatter.Kind.TEMPERATE_TREE:
-		node.set_instance_shader_parameter(&"deciduous", 1.0)
 	node.set_meta(&"tier", tier)
 	batches[batch] = node
 	_update_batch(node, bank, batch, options, gap)

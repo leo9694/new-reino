@@ -4,6 +4,7 @@ const Builder = preload("res://procedural/geometry/natural_mesh.gd")
 const Models = preload("res://procedural/geometry/vegetation_models.gd")
 const Kind = Models.MaterialIds.Kind
 const LUMINOUS_BARK: int = 17
+const DECIDUOUS_LEAF: int = 18
 
 
 static func conifer(mesh: Builder, variant: int, tier: int) -> void:
@@ -15,16 +16,27 @@ static func conifer(mesh: Builder, variant: int, tier: int) -> void:
 	for layer: int in range(4 if tier < 2 else 3):
 		var base: float = height * (0.24 + layer * 0.17)
 		var reach: float = (1.79 + variant * 0.12) * (1.0 - layer * 0.20)
-		var sides: int = [10, 7, 5][tier]
+		var sides: int = [12, 8, 6][tier]
 		var tip := Vector3(0.13, base + height * 0.28, -0.04 * layer)
 		for i: int in range(sides):
 			var angle: float = i * TAU / sides + layer * 0.31
 			var next: float = (i + 1) * TAU / sides + layer * 0.31
-			var left := Vector3(cos(angle) * reach, base + sin(i * 2.4) * 0.16, sin(angle) * reach)
-			var right := Vector3(cos(next) * reach, base + sin(((i + 1) % sides) * 2.4) * 0.16, sin(next) * reach)
-			var outward: Vector3 = (left + right - Vector3.UP * base * 1.7).normalized()
-			var shade := Color("#26594b").lerp(Color("#83a875"), (0.5 + 0.5 * sin(angle)) * 0.60)
-			mesh.triangle(left, right, tip, outward, shade, 0.021)
+			var needle_a: float = 1.0 + 0.13 * cos(angle * 3.0 + layer)
+			var needle_b: float = 1.0 + 0.13 * cos(next * 3.0 + layer)
+			var left := Vector3(cos(angle) * reach * needle_a, base + 0.19 * cos(angle * 3.0), sin(angle) * reach * needle_a)
+			var right := Vector3(cos(next) * reach * needle_b, base + 0.19 * cos(next * 3.0), sin(next) * reach * needle_b)
+			var normal_a := Vector3(cos(angle), 0.63, sin(angle)).normalized()
+			var normal_b := Vector3(cos(next), 0.63, sin(next)).normalized()
+			var shoulder_a: Vector3 = left.lerp(tip, 0.38) + normal_a * reach * 0.11
+			var shoulder_b: Vector3 = right.lerp(tip, 0.38) + normal_b * reach * 0.11
+			var dark := Color("#26594b")
+			var light: Color = dark.lerp(Color("#83a875"), (0.5 + 0.5 * sin(angle)) * 0.63)
+			mesh.painted_triangle(left, right, shoulder_a, PackedVector3Array([normal_a, normal_b, normal_a]),
+					PackedColorArray([dark, dark, light]), 0.73)
+			mesh.painted_triangle(right, shoulder_b, shoulder_a, PackedVector3Array([normal_b, normal_b, normal_a]),
+					PackedColorArray([dark, light, light]), 0.73)
+			mesh.painted_triangle(shoulder_a, shoulder_b, tip, PackedVector3Array([normal_a, normal_b, Vector3.UP]),
+					PackedColorArray([light, light, light.lightened(0.13)]), 0.73)
 			mesh.triangle(left, right, Vector3.UP * (base - 0.24), Vector3.DOWN, Color("#204637"))
 
 
@@ -59,7 +71,7 @@ static func tree(mesh: Builder, form: int, variant: int, tier: int) -> void:
 		mesh.material_kind = LUMINOUS_BARK if form == 4 else Kind.BARK
 		mesh.tube(PackedVector3Array([fork - Vector3.UP * (i * 0.22), shoulder, crown]),
 				PackedFloat32Array([stem * 0.59, stem * 0.31, stem * 0.07]), sides, bark, 0.72)
-		mesh.material_kind = Kind.LEAF
+		mesh.material_kind = DECIDUOUS_LEAF if form == 1 else Kind.LEAF
 		var shape: Vector3 = [Vector3(2.7, 1.76, 2.6), Vector3(1.56, 1.88, 1.46),
 				Vector3(2.2, 0.62, 1.88), Vector3(1.68, 1.15, 1.46), Vector3(1.83, 1.49, 1.75)][form]
 		Models._crown(mesh, crown, shape * (1.11 if i == 0 else 0.91), leaves, lit, angle, tier, i == 0)

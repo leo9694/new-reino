@@ -45,8 +45,6 @@ func publish(job: Job, material: Material, contact_material: Material, water_mat
 	terrain = MeshInstance3D.new()
 	terrain.mesh = mesh
 	terrain.material_override = material
-	if job.biome_recipe >= 0:
-		terrain.set_instance_shader_parameter(&"biome_style", Vector2(job.biome_recipe, Job.Biomes.SCALE[job.biome_recipe]))
 	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(terrain)
 	if job.water_mesh != null and water_material != null:

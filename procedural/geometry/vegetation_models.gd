@@ -29,13 +29,13 @@ static func palm(mesh: Builder, variant: int, tier: int) -> void:
 	mesh.material_kind = MaterialIds.Kind.LEAF
 	var shade := Color("#428052")
 	var light := Color("#a9c36e")
-	for index: int in range(8 - tier):
+	for index: int in range(11 - 2 * tier):
 		var angle: float = index * 2.399
 		var ray := Vector3(cos(angle), 0.0, sin(angle))
-		var reach: float = 1.7 + (index % 3) * 0.43
+		var reach: float = 2.15 + (index % 3) * 0.54
 		var elbow: Vector3 = top + ray * reach * 0.46 + Vector3.UP * (0.68 - (index % 3) * 0.12)
 		var end: Vector3 = top + ray * reach - Vector3.UP * (0.25 + index % 2 * 0.40)
-		_blade(mesh, top, elbow, end, ray, 0.34 if tier < 2 else 0.26, shade, light, tier)
+		_blade(mesh, top, elbow, end, ray, 0.43 if tier < 2 else 0.32, shade, light, tier)
 
 
 static func titan_tree(mesh: Builder, variant: int, tier: int) -> void:

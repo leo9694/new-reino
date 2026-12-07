@@ -137,15 +137,16 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 
 static func _regional_kind(climate: Climate.Sample, band: int, roll: float, patch: float, fallback: int) -> int:
 	var region: int = climate.biome
-	if climate.slope > 0.20:
+	var slope_limit: float = 0.31 if region == 3 else 0.20
+	if climate.slope > slope_limit:
 		return -1
 	if band == 0:
-		var canopy: float = [0.83, 0.63, 0.42, 0.49, 0.69, 0.0, 0.08, 0.21, 0.45, 0.54][region - 2]
+		var canopy: float = [0.83, 0.79, 0.42, 0.49, 0.69, 0.0, 0.08, 0.21, 0.45, 0.54][region - 2]
 		if roll >= canopy * lerpf(0.30, 0.95, patch):
 			return -1
 		match region:
 			2: return Kind.EQUATORIAL_TREE
-			3: return Kind.PALM if patch < 0.70 else Kind.TROPICAL_TREE
+			3: return Kind.PALM if roll < 0.27 else Kind.TROPICAL_TREE
 			4: return Kind.TITAN
 			5: return Kind.TEMPERATE_TREE
 			6, 8: return Kind.CONIFER
