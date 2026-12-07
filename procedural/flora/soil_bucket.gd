@@ -5,6 +5,7 @@ const Profile = preload("res://procedural/flora/soil_profile.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
 const NPK := Vector3(16.0, 2.4, 11.0)
 const NPK_BUFFER := Vector3(12.0, 3.0, 10.0)
+const MAX_SNOW_WATER_MM: float = 1200.0
 const FORMAT: int = Seed.SOIL_RESOURCE_VERSION
 
 var profile: Profile
@@ -24,6 +25,7 @@ var temperature: float
 var snow_mm: float
 var snow_input: float
 var snow_melt: float
+var snow_export: float
 
 
 func seasonal_precipitation(precipitation: float, air_temperature: float, days: int) -> float:
@@ -33,6 +35,9 @@ func seasonal_precipitation(precipitation: float, air_temperature: float, days: 
 	var melted: float = minf(snow_mm, maxf(0.0, air_temperature) * 0.75 * days)
 	snow_melt += melted
 	snow_mm -= melted
+	var overflow: float = maxf(0.0, snow_mm - MAX_SNOW_WATER_MM)
+	snow_mm -= overflow
+	snow_export += overflow
 	return precipitation - retained + melted
 
 
@@ -127,7 +132,7 @@ func snapshot() -> Dictionary:
 		"parent": parent_material, "litter": litter, "temperature": temperature,
 		"water_fluxes": Vector4(water_input, water_export, evaporation, transpiration),
 		"recycled": mineralized, "weathered": weathered, "carbon_loss": carbon_loss,
-		"snow": Vector3(snow_mm, snow_input, snow_melt)}
+		"snow": Vector3(snow_mm, snow_input, snow_melt), "snow_export": snow_export}
 
 
 func restore(data: Dictionary) -> bool:
@@ -169,4 +174,6 @@ func restore(data: Dictionary) -> bool:
 		snow_mm = maxf(0.0, winter.x)
 		snow_input = maxf(0.0, winter.y)
 		snow_melt = maxf(0.0, winter.z)
+	var exported_snow: Variant = data.get("snow_export", 0.0)
+	snow_export = maxf(0.0, exported_snow) if exported_snow is float and is_finite(exported_snow) else 0.0
 	return true

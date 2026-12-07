@@ -64,6 +64,13 @@ func _validate_snow() -> void:
 	_check(is_zero_approx(frozen) and is_equal_approx(bucket.snow_mm, 30.0), "nevasca acumula sem chuva duplicada")
 	var melted: float = bucket.seasonal_precipitation(4.0, 6.0, 4)
 	_check(is_equal_approx(melted + bucket.snow_mm, 34.0) and bucket.snow_mm > 0.0, "degelo conserva massa")
+	var cold_rain: float = bucket.seasonal_precipitation(4000.0, -10.0, 600)
+	_check(is_zero_approx(cold_rain) and bucket.snow_mm <= Ecology.Soil.Bucket.MAX_SNOW_WATER_MM
+			and is_equal_approx(bucket.snow_input, bucket.snow_mm + bucket.snow_melt + bucket.snow_export),
+			"a neve perene satura e contabiliza o excesso sem gerar chuva")
+	var resumed := Ecology.Soil.Bucket.new(bucket.profile, 0.0, 0.0, 0.0)
+	_check(resumed.restore(bucket.snapshot()) and is_equal_approx(resumed.snow_export, bucket.snow_export),
+			"a exportação de neve sobrevive à recarga")
 	_check(Balance.ice_cover(Balance.ice_cover(0.0, -10.0, 144000.0), 8.0, 144000.0) == 0.0, "gelo derrete")
 	var lake := Ecology.Soil.Riverbed.Depressions.Lake.new()
 	lake.capacity_m3 = 10.0
