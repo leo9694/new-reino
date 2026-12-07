@@ -83,7 +83,9 @@ func refresh_saves() -> void:
 		return
 	for record: Dictionary in store.list_worlds():
 		var size: Vector2i = record.recipe.get("size", Vector2i.ZERO)
-		_saves.add_item("%d · %d × %d km · %s" % [record.recipe.get("seed", 0), size.x, size.y, record.id.left(8)])
+		var edition: String = "Regional" if record.recipe.get("regional", 0) > 0 else "Clássico"
+		_saves.add_item("%s · %d · %d × %d km · %s" % [
+			edition, record.recipe.get("seed", 0), size.x, size.y, record.id.left(8)])
 		var i: int = _saves.item_count - 1
 		_saves.set_item_metadata(i, record.id)
 		_saves.set_item_disabled(i, record.versions != Store.versions())

@@ -126,6 +126,10 @@ func _validate_store() -> void:
 	var worlds := Store.new(folder)
 	var settings := Field.Settings.new()
 	var before: String = worlds.create(settings)
+	var saved := {"clock": {"minute": 1980}, "position": Vector2(20, 35), "flying": false,
+		"heading": 0.5, "altitude": 87.0, "water": {"old": true}, "climate": {"old": true}}
+	_check(worlds.world_for_startup() == null, "sem save ativo, a cena usa a receita padrão")
+	_check(worlds.save_runtime(before, saved) == OK and worlds.select_world(before) == OK, "mundo clássico ativo")
 	settings.regional_version = Atlas.VERSION
 	var after: String = worlds.create(settings)
 	_check(not before.is_empty() and not after.is_empty() and before != after, "WorldIDs separados")
@@ -134,11 +138,30 @@ func _validate_store() -> void:
 	_check(legacy != null and regional != null and legacy.regional_version == 0
 			and regional.regional_version == Atlas.VERSION and regional.world_seed == legacy.world_seed,
 			"mundos clássico e regional persistem lado a lado")
-	for id: String in [before, after]:
+	var startup: Field.Settings = worlds.world_for_startup()
+	_check(startup != null and startup.regional_version == Atlas.VERSION and startup.recipe() == regional.recipe(),
+			"a abertura escolhe a receita regional com a mesma seed e tamanho")
+	var converted_id: String = startup.world_id if startup != null else ""
+	_check(not converted_id.is_empty() and converted_id != before and converted_id != after,
+			"a abertura prepara uma cópia própria para este save")
+	var promoted: Dictionary = worlds.load_runtime(converted_id)
+	_check(promoted.get("clock") == saved.clock and promoted.get("position") == saved.position
+			and promoted.get("heading") == saved.heading and not promoted.has("altitude")
+			and not promoted.has("water") and not promoted.has("climate"), "dados transferíveis da partida")
+	_check(worlds.load_runtime(before) == saved and worlds.open(before).regional_version == 0,
+			"receita e dados originais ficam intactos")
+	startup = worlds.world_for_startup()
+	_check(startup != null and startup.world_id == converted_id and worlds.list_worlds().size() == 3,
+			"a próxima abertura reutiliza o mesmo WorldID regional")
+	_check(worlds.select_world(after) == OK and worlds.world_for_startup().world_id == after,
+			"um mundo regional ativo abre normalmente")
+	for id: String in [before, after, converted_id]:
 		if id.is_empty():
 			continue
-		DirAccess.remove_absolute(worlds.path_for(id).path_join("manifest.dat"))
+		for file: String in DirAccess.get_files_at(worlds.path_for(id)):
+			DirAccess.remove_absolute(worlds.path_for(id).path_join(file))
 		DirAccess.remove_absolute(worlds.path_for(id))
+	DirAccess.remove_absolute(folder.path_join("active.dat"))
 	DirAccess.remove_absolute(folder)
 
 

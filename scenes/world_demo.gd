@@ -144,7 +144,7 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		world_store = Store.new()
 		geography.store = world_store
-		var saved: Settings = world_store.last_world()
+		var saved: Settings = world_store.world_for_startup()
 		if saved != null:
 			settings = saved
 	apply_graphics(OS.get_cmdline_user_args().has("--native-resolution"))
@@ -184,7 +184,11 @@ func request_generation(next: Settings) -> void:
 		stream.hydrology.set_runtime(world_time.minute, water_storage, hydro_state)
 		laboratory._hydrology.sync_weather()
 	painted_sky.configure(next.world_seed)
-	var saved_point = _runtime.get("position")
+	var saved_point: Variant = _runtime.get("position")
+	if _runtime.get("from_classic", false) and saved_point is Vector2 and saved_point.is_finite():
+		saved_point = stream.field.geography.clamp_point(saved_point)
+		if not _runtime.get("flying", false) and stream.field.height(saved_point.x, saved_point.y) <= FieldGeography.SEA_LEVEL:
+			saved_point = null
 	if changed_world and saved_point is Vector2 and saved_point.is_finite():
 		var chunk := Vector2i((saved_point / Job.SIZE).floor())
 		var height: float = stream.field.height(saved_point.x, saved_point.y)
