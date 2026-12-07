@@ -8,9 +8,9 @@ const Math = preload("res://core/mathematics/world_math.gd")
 const NoiseFactory = preload("res://procedural/noise/natural_noise.gd")
 
 enum Kind { TREE, CACTUS, SHRUB, DRY, GRASS, FLOWER, FOREST_ROCK, DESERT_ROCK, FERN, MUSHROOM, AGAVE, PADDLE_CACTUS,
-	CONIFER, TITAN, SWAMP_TREE, LUMINOUS_TREE, LUMINOUS_FLOWER, PALM, REEDS }
+	CONIFER, TITAN, SWAMP_TREE, LUMINOUS_TREE, LUMINOUS_FLOWER, PALM, REEDS, LUMINOUS_MUSHROOM, LUMINOUS_FERN }
 
-const VARIANTS: Array[int] = [5, 3, 2, 2, 2, 5, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 3, 2, 2]
+const VARIANTS: Array[int] = [5, 3, 2, 2, 2, 5, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 3, 2, 2, 2, 2]
 const LEGACY_KIND_COUNT: int = Kind.CONIFER
 const CELL_CATEGORIES: Array[String] = ["canopy", "undergrowth", "ground_cover"]
 
@@ -93,11 +93,15 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 		kind = _biome_detail(point, roll, patch, climate)
 		if kind < 0:
 			return
+		if climate.biome == 11 and kind == Kind.MUSHROOM:
+			kind = Kind.LUMINOUS_MUSHROOM
 		version = Seed.BIOME_DETAIL_VERSION
 		category = "biome_detail"
 	var appearance: RandomNumberGenerator = Seed.generator(_seed, category, cell, version)
 	if kind == Kind.FLOWER:
 		appearance = Seed.generator(_seed, "wildflower_primary", cell, Seed.WILDFLOWER_VERSION)
+	elif kind in [Kind.LUMINOUS_MUSHROOM, Kind.LUMINOUS_FERN]:
+		appearance = Seed.generator(_seed, "luminous_undergrowth", cell, Seed.LUMINOUS_UNDERGROWTH_VERSION)
 	var variant: int = appearance.randi_range(0, VARIANTS[kind] - 1)
 	if kind == Kind.DRY:
 		variant = int(band == 2)
@@ -138,13 +142,17 @@ static func _regional_kind(climate: Climate.Sample, band: int, roll: float, patc
 			10: return Kind.SWAMP_TREE
 			11: return Kind.LUMINOUS_TREE
 			_: return Kind.TREE
+	if band == 1 and region == 11:
+		if roll < lerpf(0.09, 0.32, patch):
+			return Kind.LUMINOUS_MUSHROOM
+		if roll < lerpf(0.18, 0.43, patch):
+			return Kind.LUMINOUS_FERN
 	if band == 1 and roll < lerpf(0.07, 0.25, patch):
 		match region:
 			2, 3, 4, 10: return Kind.FERN
 			6, 7, 8: return Kind.SHRUB if roll < 0.08 else -1
-			11: return Kind.MUSHROOM
 	if band == 2:
-		if region == 11 and roll < 0.19:
+		if region == 11 and roll < lerpf(0.23, 0.37, 1.0 - patch):
 			return Kind.LUMINOUS_FLOWER
 		if region in [7, 8]:
 			return Kind.DRY if roll < 0.12 else -1
@@ -282,7 +290,7 @@ func _plant_size(kind: int, variant: int, patch: float, rng: RandomNumberGenerat
 			return rng.randf_range(0.73, 1.33)
 		Kind.SHRUB:
 			return rng.randf_range(0.57, 1.28)
-		Kind.FERN, Kind.MUSHROOM:
+		Kind.FERN, Kind.MUSHROOM, Kind.LUMINOUS_FERN, Kind.LUMINOUS_MUSHROOM:
 			return rng.randf_range(0.72, 1.25)
 		Kind.AGAVE, Kind.PADDLE_CACTUS:
 			return rng.randf_range(0.68, 1.27)
@@ -348,6 +356,8 @@ static func is_canopy(kind: int) -> bool:
 
 
 static func ecological_kind(kind: int) -> int:
+	if kind == Kind.LUMINOUS_FERN:
+		return Kind.FERN
 	if kind >= Kind.CONIFER:
 		return Kind.FLOWER if kind == Kind.LUMINOUS_FLOWER else Kind.TREE
 	return kind

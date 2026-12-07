@@ -280,13 +280,19 @@ void fragment() {
 		float exposed = smoothstep(0.35, 0.86, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 		ALBEDO = mix(ALBEDO, vec3(0.76, 0.86, 0.94), snow_mask * exposed * regional_snow);
 	}
-	if (luminous_plant) {
+	if (luminous_plant && night_emission > 0.0) {
 		float organ_glow = object_kind == PETAL ? 0.86 : 0.0;
-		if (object_kind == LEAVES && night_emission > 0.0) {
+		vec3 glow_color = vec3(0.27, 0.77, 1.0);
+		if (object_kind == PETAL) {
+			glow_color = mix(glow_color, normalize(max(pigment, vec3(0.01))), 0.82);
+			float face = abs(dot(normalize(NORMAL), normalize(VIEW_MATRIX[1].xyz)));
+			organ_glow *= mix(0.68, 1.0, smoothstep(0.10, 0.93, face));
+		}
+		if (object_kind == LEAVES) {
 			float pigment_mask = texture(brush, terrain_coord.xz * 0.43 + vec2(0.19, 0.37)).r;
 			organ_glow = 0.055 + smoothstep(0.38, 0.81, pigment_mask) * 0.16;
 		}
-		EMISSION = vec3(0.27, 0.77, 1.0) * organ_glow * night_emission;
+		EMISSION = glow_color * organ_glow * night_emission;
 	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

@@ -72,13 +72,15 @@ func _generate(kind: int, tier: int, variant: int) -> ArrayMesh:
 			material = _two_sided
 		Scatter.Kind.CONIFER, Scatter.Kind.TITAN, Scatter.Kind.SWAMP_TREE, Scatter.Kind.LUMINOUS_TREE:
 			Models.regional_tree(paint, kind - Scatter.Kind.CONIFER, variant, tier)
-		Scatter.Kind.FERN:
+		Scatter.Kind.FERN, Scatter.Kind.LUMINOUS_FERN:
 			paint.material_kind = MaterialIds.Kind.LEAF
 			Models.fern(paint, variant, tier)
 			material = _two_sided
 		Scatter.Kind.MUSHROOM:
 			paint.material_kind = MaterialIds.Kind.PETAL
 			Models.mushroom(paint, variant, tier)
+		Scatter.Kind.LUMINOUS_MUSHROOM:
+			Models.mushroom(paint, variant, tier, true)
 		Scatter.Kind.AGAVE:
 			paint.material_kind = MaterialIds.Kind.LEAF
 			Models.agave(paint, variant, tier)

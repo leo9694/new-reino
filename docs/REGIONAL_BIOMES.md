@@ -35,6 +35,8 @@ Seed 28491, perfil Leve, Godot 4.7.2 Compatibility. Os destinos usam o botão do
 
 ## Cobertura e limites
 
+Na Floresta Luminescente, os cogumelos têm chapéus turquesa e violeta com emissão noturna. Samambaias com frondes luminosas aparecem em grupos no sub-bosque, enquanto as flores luminosas são mais frequentes nas clareiras. Os modelos compartilham materiais e usam os níveis de detalhe existentes. [Cogumelos às 23h na seed 28491](screenshots/phase15/bioma_12_cogumelos.png)
+
 - O atlas verifica continuidade e conectividade em cinco seeds. O teste integrado consulta destinos terrestres para os 12 biomas em 141 seeds e testa a persistência lado a lado das duas receitas.
 - A visita automatizada abre a cena real, verifica os 12 destinos, as formas vegetais de assinatura, a emissão à noite e a projeção de flocos durante uma nevasca controlada. A acumulação e o degelo têm verificação headless separada.
 - As áreas-alvo orientam a geração. Proporções e quantidade de espécies associadas ainda se afastam do alvo em algumas regiões. A exposição simultânea de espécies residentes é bem menor que a lista de afinidades.

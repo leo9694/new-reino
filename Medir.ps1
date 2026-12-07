@@ -18,6 +18,7 @@ param(
     [switch]$Clima,
     [switch]$Solo,
     [switch]$Regional,
+    [switch]$Luminescencia,
     [switch]$EscalaGenetica,
     [ValidateSet(10, 30, 60)]
     [int]$ExploracaoMinutos,
@@ -54,6 +55,7 @@ if ($Fundacao -and -not $Referencia) { $arguments += '--foundation' }
 if ($Clima -and -not $Referencia) { $arguments += '--climate' }
 if ($Solo -and -not $Referencia) { $arguments += '--soil' }
 if ($Regional -and -not $Referencia) { $arguments += '--regional' }
+if ($Luminescencia) { $arguments += @('--regional', '--luminous-biome') }
 if ($ExploracaoMinutos -gt 0 -and -not $Referencia) { $arguments += "--endurance-minutes=$ExploracaoMinutos" }
 $process = Start-Process -FilePath $GodotGui -WorkingDirectory $ProjectPath -ArgumentList $arguments -PassThru
 $peakWorkingSet = 0L

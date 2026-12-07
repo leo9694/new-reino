@@ -393,9 +393,12 @@ static func fern(mesh: Builder, variant: int, tier: int) -> void:
 		mesh.triangle(previous - wire, previous + wire, tip, Vector3.UP, young)
 
 
-static func mushroom(mesh: Builder, variant: int, tier: int) -> void:
+static func mushroom(mesh: Builder, variant: int, tier: int, luminous: bool = false) -> void:
 	var cap := Color("#d7824d") if variant == 0 else Color("#ae7c80")
 	var stem := Color("#dbbd91")
+	if luminous:
+		cap = Color("#67e3cd") if variant == 0 else Color("#bd86fc")
+		stem = Color("#72929e")
 	var sides: int = [16, 9, 6][tier]
 	for i: int in range(4 - tier):
 		var heading: float = i * 2.39 + variant
@@ -404,9 +407,13 @@ static func mushroom(mesh: Builder, variant: int, tier: int) -> void:
 		var height: float = 0.61 - 0.105 * i
 		var head: Vector3 = foot + outward * (0.09 + 0.019 * i) + Vector3.UP * height
 		var spread: float = (0.295 - 0.033 * i) * (1.0 - variant * 0.10)
+		if luminous:
+			mesh.material_kind = MaterialIds.Kind.BARK
 		mesh.tube(PackedVector3Array([foot - Vector3.UP * 0.20, foot,
 				foot.lerp(head, 0.53) - outward * 0.025, head]),
 				PackedFloat32Array([spread * 0.26, spread * 0.26, spread * 0.17, spread * 0.15]), 6, stem, 0.70)
+		if luminous:
+			mesh.material_kind = MaterialIds.Kind.PETAL
 		mesh.tube(PackedVector3Array([head - Vector3.UP * 0.05, head - Vector3.UP * 0.020,
 				head + Vector3.UP * 0.026, head + Vector3.UP * (0.13 + 0.035 * variant),
 				head + Vector3.UP * (0.18 + 0.075 * variant)]),

@@ -3,6 +3,9 @@ extends SceneTree
 const Demo = preload("res://scenes/world_demo.gd")
 const Scene = preload("res://scenes/world_demo.tscn")
 const Atlas = Demo.Climate.Atlas
+const Scatter = Demo.Manager.Scatter
+const LUMINOUS_KINDS := [Scatter.Kind.LUMINOUS_TREE, Scatter.Kind.LUMINOUS_FLOWER,
+		Scatter.Kind.LUMINOUS_MUSHROOM, Scatter.Kind.LUMINOUS_FERN]
 var _demo: Demo
 var _failures: int
 
@@ -76,7 +79,14 @@ func _run() -> void:
 		if biome == 10:
 			_check(Demo.Manager.Scatter.Kind.SWAMP_TREE in kinds, "árvores de raízes expostas no pântano")
 		if biome == 11:
-			_check(Demo.Manager.Scatter.Kind.LUMINOUS_TREE in kinds, "árvores luminescentes instanciadas pelo streaming")
+			var nearby: Dictionary[int, MultiMeshInstance3D] = _visible_luminous()
+			limit = Time.get_ticks_msec() + 35000
+			while nearby.size() < LUMINOUS_KINDS.size() and Time.get_ticks_msec() < limit:
+				await process_frame
+				nearby = _visible_luminous()
+			for kind: int in LUMINOUS_KINDS:
+				_check(nearby.has(kind), "flora luminescente visível no entorno: %d" % kind)
+			_check(Demo.Manager.Scatter.Kind.MUSHROOM not in kinds, "cogumelos do bioma têm variante luminescente")
 		print("Bioma %02d %s · %.0f,%.0f · solo %.1f m · lotes %d · copas %d · formas %s · associações %d" % [
 			biome + 1, Atlas.NAMES[biome], destination.x, destination.y, _demo.stream.field.height(destination.x, destination.y),
 			chunk.nature.batches.size(), canopy, str(kinds.keys()),
@@ -84,12 +94,17 @@ func _run() -> void:
 		if not output.is_empty():
 			await _capture(output.path_join("bioma_%02d.png" % (biome + 1)))
 		if biome == 11:
+			_check(float(_demo.stream.painter.luminous.get_shader_parameter(&"night_emission")) < 0.25,
+					"a emissão é baixa durante o dia")
 			_demo.world_time.advance(posmod(23 * 60 - _demo.world_time.minute, 1440))
 			_demo._update_atmosphere()
 			_check(float(_demo.stream.painter.luminous.get_shader_parameter(&"night_emission")) > 0.65,
 					"o céu noturno ativa emissão")
 			if not output.is_empty():
 				await _capture(output.path_join("bioma_12_noite.png"))
+				var featured: MultiMeshInstance3D = _visible_luminous().get(Scatter.Kind.LUMINOUS_MUSHROOM)
+				if featured != null:
+					await _capture_mushrooms(featured, output)
 		if biome == 8:
 			var weather: Demo.Atmosphere.Weather = _demo.local_weather
 			weather.temperature = -7.0
@@ -100,6 +115,31 @@ func _run() -> void:
 				await _capture(output.path_join("bioma_09_nevasca_controlada.png"))
 	print("Biomas regionais em jogo: %d falhas." % _failures)
 	quit(int(_failures > 0))
+
+
+func _visible_luminous() -> Dictionary[int, MultiMeshInstance3D]:
+	var result: Dictionary[int, MultiMeshInstance3D] = {}
+	for key: Vector2i in _demo.stream.chunks:
+		if (key - _demo.stream.center).length_squared() > 4:
+			continue
+		var chunk: Demo.Manager.Chunk = _demo.stream.chunks[key]
+		for batch: int in chunk.nature.batches:
+			var kind: int = Scatter.kind_of(batch)
+			var node: MultiMeshInstance3D = chunk.nature.batches[batch]
+			if kind in LUMINOUS_KINDS and node.is_visible_in_tree() and node.material_override == _demo.stream.painter.luminous:
+				result[kind] = node
+	return result
+
+
+func _capture_mushrooms(node: MultiMeshInstance3D, output: String) -> void:
+	var target: Vector3 = node.to_global(node.multimesh.get_instance_transform(0).origin) + Vector3.UP * 0.48
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.position = target + Vector3(1.35, 0.65, 2.15)
+	camera.look_at(target)
+	camera.make_current()
+	await _capture(output.path_join("bioma_12_cogumelos.png"))
+	camera.queue_free()
 
 
 func _check_world_map(atlas: Atlas, output: String) -> void:

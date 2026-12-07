@@ -12,6 +12,7 @@ const CLIMATE_VERSION: int = 1
 const UNDERGROWTH_VERSION: int = 7
 const WILDFLOWER_VERSION: int = 1
 const BIOME_DETAIL_VERSION: int = 1
+const LUMINOUS_UNDERGROWTH_VERSION: int = 1
 const NATURE_MESH_VERSION: int = 2
 const SKY_VERSION: int = 1
 const MATERIAL_VERSION: int = 2

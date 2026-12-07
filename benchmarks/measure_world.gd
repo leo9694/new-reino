@@ -84,6 +84,15 @@ func _run() -> void:
 		Options.PROFILE_NAMES[profile], root.content_scale_size, root.size,
 		_demo.stream.radius, _demo.stream.options.shadows])
 	var climate: Climate = _demo.stream.field.climate
+	if args.has("--luminous-biome"):
+		_demo.world_time.paused = true
+		_demo.world_time.advance(posmod(23 * 60 - _demo.world_time.minute, 1440))
+		_demo.locate_geography(climate.atlas.destinations[11])
+		if not await _settle():
+			return
+		await _measure("floresta_luminescente_23h", 10.0)
+		quit(0)
+		return
 	var transition: Vector2i = climate.locate(Climate.Region.TRANSITION, Vector2i.ZERO)
 	var keys: Array[Vector2i] = [
 		climate.locate(Climate.Region.FOREST, transition),
