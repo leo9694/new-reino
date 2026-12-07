@@ -76,6 +76,7 @@ func _run() -> void:
 		if not selected_biomes.is_empty() and biome not in selected_biomes:
 			continue
 		if intra_only:
+			_demo.laboratory.hide()
 			await _capture_other_region(atlas, biome, output)
 			continue
 		var destination: Vector2 = atlas.destinations[biome]
