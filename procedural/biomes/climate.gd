@@ -4,6 +4,7 @@ const Settings = preload("res://core/configuration/terrain_settings.gd")
 const NoiseFactory = preload("res://procedural/noise/natural_noise.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
 const Math = preload("res://core/mathematics/world_math.gd")
+const Atlas = preload("res://procedural/biomes/regional_biome_atlas.gd")
 
 enum Region { FOREST, DESERT, TRANSITION }
 
@@ -15,11 +16,14 @@ class Sample:
 	var slope: float
 	var growth: float
 	var exposure: float
+	var biome: int = -1
+	var pigment := Color.WHITE
 
 var _heat: FastNoiseLite
 var _rain: FastNoiseLite
 var _cover: FastNoiseLite
 var _width: float
+var atlas: Atlas
 
 
 func _init(settings: Settings) -> void:
@@ -37,14 +41,20 @@ func _init(settings: Settings) -> void:
 
 
 func humidity(x: float, z: float) -> float:
+	if atlas != null:
+		return atlas.field_at(Vector2(x, z)).y
 	return clampf(0.5 + _rain.get_noise_2d(x, z) * 0.83, 0.0, 1.0)
 
 
 func baseline_heat(x: float, z: float) -> float:
+	if atlas != null:
+		return atlas.field_at(Vector2(x, z)).x
 	return clampf(0.5 + _heat.get_noise_2d(x, z) * 0.74, 0.0, 1.0)
 
 
 func desert_weight(x: float, z: float) -> float:
+	if atlas != null:
+		return atlas.pigment_at(Vector2(x, z)).a
 	return _weight(humidity(x, z), baseline_heat(x, z))
 
 
@@ -57,10 +67,20 @@ func sample(x: float, z: float, elevation: float, up: float) -> Sample:
 	var result := Sample.new()
 	result.altitude = elevation
 	result.slope = 1.0 - up
-	result.humidity = humidity(x, z)
-	var heat: float = baseline_heat(x, z)
+	var heat: float
+	if atlas != null:
+		var point := Vector2(x, z)
+		var regional: Vector4 = atlas.field_at(point)
+		result.biome = atlas.region_at(point)
+		result.pigment = atlas.pigment_at(point)
+		result.humidity = regional.y
+		heat = regional.x
+		result.desert = result.pigment.a
+	else:
+		result.humidity = humidity(x, z)
+		heat = baseline_heat(x, z)
+		result.desert = _weight(result.humidity, heat)
 	result.temperature = clampf(heat - maxf(elevation, 0.0) * 0.0022, 0.0, 1.0)
-	result.desert = _weight(result.humidity, heat)
 	var cover: float = Math.smooth_range(_cover.get_noise_2d(x, z), -0.5, 0.45)
 	result.growth = cover * lerpf(0.5, 1.0, result.humidity) * (1.0 - Math.smooth_range(result.slope, 0.035, 0.29))
 	result.exposure = Math.smooth_range(result.slope + (1.0 - cover) * 0.15 + maxf(elevation, 0.0) * 0.0016, 0.08, 0.37)
@@ -76,6 +96,12 @@ static func label(desert: float) -> String:
 
 
 func locate(region: Region, around: Vector2i, allowed: Callable = Callable()) -> Vector2i:
+	if atlas != null and region != Region.TRANSITION:
+		var point: Vector2 = atlas.destinations[int(region)]
+		if point.is_finite():
+			var destination := Vector2i((point / Settings.CHUNK_SIZE).floor())
+			if not allowed.is_valid() or allowed.call(destination):
+				return destination
 	var target: float = 0.5 if region == Region.TRANSITION else float(region)
 	var closest: Vector2i = around
 	var best: float = INF

@@ -1,9 +1,10 @@
 extends RefCounted
-## Experimental macrogeography. No caller in the world runtime until the expansion gate passes.
+## Immutable macrogeography shared by terrain and the consumers of a world field.
 
 const Geography = preload("res://procedural/terrain/world_geography.gd")
 const Seed = Geography.Seed
-const VERSION: int = 1
+const VERSION: int = Seed.REGIONAL_LANDSCAPE_VERSION
+const GRID: int = 65
 const NAMES := ["Floresta Baixa", "Grande Deserto", "Floresta Equatorial", "Floresta Tropical",
 	"Floresta dos Titãs", "Floresta Temperada", "Floresta Boreal", "Tundra Glacial",
 	"Cordilheiras Alpinas", "Savana Dourada", "Pântano Ancestral", "Floresta Luminescente"]
@@ -24,6 +25,8 @@ const ENVIRONMENT := [Vector4(0.56, 0.62, 16, 23), Vector4(0.86, 0.17, 23, 38),
 	Vector4(0.23, 0.49, 120, 76), Vector4(0.77, 0.42, 25, 16),
 	Vector4(0.74, 0.95, -24, 6), Vector4(0.51, 0.84, 18, 24)]
 const ECOTONE_WIDTH: float = 0.09
+const FIELD_FORMS := [0.68, 0.85, 0.65, 0.62, 0.55, 0.74, 0.65, 0.38, 1.50, 0.33, 0.16, 0.45]
+const CLIMATIC_ARIDITY := [0.05, 1.0, 0.0, 0.08, 0.03, 0.10, 0.13, 0.29, 0.20, 0.44, 0.04, 0.03]
 
 var geography: Geography
 var _rotation: float
@@ -31,6 +34,11 @@ var _sites := PackedVector2Array()
 var _area_bias := PackedFloat32Array()
 var _warp: FastNoiseLite
 var _relief: FastNoiseLite
+var _fields := PackedVector4Array()
+var _tints := PackedColorArray()
+var _regions := PackedByteArray()
+var destinations := PackedVector2Array()
+var area := PackedFloat32Array()
 
 
 func _init(settings: Geography.Settings) -> void:
@@ -43,7 +51,11 @@ func _init(settings: Geography.Settings) -> void:
 			FastNoiseLite.TYPE_SIMPLEX_SMOOTH, FastNoiseLite.FRACTAL_FBM, VERSION)
 	for index: int in range(SITES.size()):
 		_sites.append(SITES[index] + Vector2(rng.randf_range(-0.03, 0.03), rng.randf_range(-0.03, 0.03)))
-		_area_bias.append(log(TARGET_AREA[index] / 0.08) * 0.011)
+		var calibration: float = [0.006, 0.006, 0.019, 0.018, -0.014, -0.008,
+				0.0, 0.008, -0.032, -0.009, -0.008, 0.012][index]
+		_area_bias.append(log(TARGET_AREA[index] / 0.08) * 0.011 + calibration)
+	if settings.regional_version > 0:
+		_build_grid()
 
 
 func weights(point: Vector2) -> PackedFloat32Array:
@@ -77,3 +89,74 @@ func environment(point: Vector2, composition: PackedFloat32Array) -> Vector4:
 	var temperature: float = clampf(profile.x - maxf(0.0, altitude - profile.z) * 0.0012, 0.0, 1.0)
 	var moisture: float = clampf(profile.y + coast * 0.08, 0.0, 1.0)
 	return Vector4(temperature, moisture, altitude, profile.w)
+
+
+func _build_grid() -> void:
+	_fields.resize(GRID * GRID)
+	_tints.resize(GRID * GRID)
+	_regions.resize(GRID * GRID)
+	destinations.resize(NAMES.size())
+	area.resize(NAMES.size())
+	var confidence := PackedFloat32Array()
+	confidence.resize(NAMES.size())
+	destinations.fill(Vector2.INF)
+	var land: int = 0
+	for y: int in range(GRID):
+		for x: int in range(GRID):
+			var index: int = y * GRID + x
+			var p: Vector2 = (Vector2(x, y) * (2.0 / (GRID - 1)) - Vector2.ONE) * geography.half_extent
+			var composition: PackedFloat32Array = weights(p)
+			var pigment := Color(0.0, 0.0, 0.0, 0.0)
+			var terrain := Vector4.ZERO
+			var winner: int = 0
+			for region: int in range(composition.size()):
+				var weight: float = composition[region]
+				var profile: Vector4 = ENVIRONMENT[region]
+				terrain += Vector4(profile.x, profile.y, profile.z, FIELD_FORMS[region]) * weight
+				var paint: Color = COLORS[region]
+				paint.a = CLIMATIC_ARIDITY[region]
+				pigment += paint * weight
+				if weight > composition[winner]:
+					winner = region
+			_fields[index] = terrain
+			_tints[index] = pigment
+			_regions[index] = winner
+			var height: float = geography.surface(p, terrain.z)
+			if height <= Geography.SEA_LEVEL + 1.0:
+				continue
+			land += 1
+			area[winner] += 1.0
+			var value: float = composition[winner] + clampf((height - Geography.SEA_LEVEL) * 0.002, 0.0, 0.13)
+			if value > confidence[winner]:
+				confidence[winner] = value
+				destinations[winner] = p
+	for index: int in range(area.size()):
+		area[index] /= maxi(1, land)
+
+
+func _coordinates(point: Vector2) -> Vector2:
+	return ((point / geography.half_extent + Vector2.ONE) * ((GRID - 1) * 0.5)).clamp(
+			Vector2.ZERO, Vector2.ONE * (GRID - 1.0001))
+
+
+func region_at(point: Vector2) -> int:
+	var cell := Vector2i(_coordinates(point).round()).clamp(Vector2i.ZERO, Vector2i.ONE * (GRID - 1))
+	return _regions[cell.y * GRID + cell.x]
+
+
+func field_at(point: Vector2) -> Vector4:
+	var grid: Vector2 = _coordinates(point)
+	var cell := Vector2i(grid.floor())
+	var id: int = cell.y * GRID + cell.x
+	var blend: Vector2 = grid - Vector2(cell)
+	return _fields[id].lerp(_fields[id + 1], blend.x).lerp(
+			_fields[id + GRID].lerp(_fields[id + GRID + 1], blend.x), blend.y)
+
+
+func pigment_at(point: Vector2) -> Color:
+	var grid: Vector2 = _coordinates(point)
+	var cell := Vector2i(grid.floor())
+	var id: int = cell.y * GRID + cell.x
+	var blend: Vector2 = grid - Vector2(cell)
+	return _tints[id].lerp(_tints[id + 1], blend.x).lerp(
+			_tints[id + GRID].lerp(_tints[id + GRID + 1], blend.x), blend.y)

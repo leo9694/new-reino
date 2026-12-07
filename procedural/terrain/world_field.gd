@@ -25,6 +25,8 @@ func _init(settings: Settings) -> void:
 	geography = Geography.new(settings)
 	_inland_safe = minf(geography.half_extent.x, geography.half_extent.y) * Geography.INLAND * 0.7071
 	climate = Climate.new(settings)
+	if settings.regional_version > 0:
+		climate.atlas = Climate.Atlas.new(settings)
 	_height_scale = settings.amplitude
 	var scale: float = settings.geography_scale
 	_continental = _noise(settings, "continental", 0.00155 / scale, 2)
@@ -71,6 +73,9 @@ func _local_height(x: float, z: float) -> float:
 	desert -= gully * (0.075 + mountain * 0.32)
 	desert += grain * 0.29
 	var terrain_height: float = _height_scale * (base + lerpf(meadow, desert, climate.desert_weight(x, z)))
+	if climate.atlas != null:
+		var profile: Vector4 = climate.atlas.field_at(Vector2(x, z))
+		terrain_height = terrain_height * profile.w + profile.z
 	var shore_guard: float = Geography.SEA_LEVEL + 6.0
 	if terrain_height < shore_guard:
 		# Only the continental mask opens the ocean. Deep inland valleys remain above it.

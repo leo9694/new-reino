@@ -86,6 +86,8 @@ var _standing_eye: float
 
 
 func _ready() -> void:
+	if not OS.get_cmdline_user_args().has("--benchmark") or OS.get_cmdline_user_args().has("--regional"):
+		settings.regional_version = Seed.REGIONAL_LANDSCAPE_VERSION
 	_standing_eye = explorer.camera.position.y
 	Explorer.register_controls()
 	Style.atmosphere($Environment.environment, $Sun)
@@ -207,6 +209,7 @@ func restart_world() -> void:
 	if world_store == null:
 		return
 	var next: Settings = Settings.from_recipe(settings.recipe())
+	next.regional_version = Seed.REGIONAL_LANDSCAPE_VERSION
 	next.world_id = world_store.create(next)
 	if not next.world_id.is_empty():
 		request_generation(next)

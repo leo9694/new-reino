@@ -19,6 +19,7 @@ var octaves: int = DEFAULT_OCTAVES
 var width_km: int = DEFAULT_WORLD_KM
 var length_km: int = DEFAULT_WORLD_KM
 var world_id: String
+var regional_version: int
 
 var geography_scale: float = 1.0
 var biome_scale: float = 1.0
@@ -36,12 +37,17 @@ func ecology_key() -> String:
 
 
 func recipe() -> Dictionary:
-	return {"seed": world_seed, "size": Vector2i(width_km, length_km), "amplitude": amplitude,
+	var data := {"seed": world_seed, "size": Vector2i(width_km, length_km), "amplitude": amplitude,
 			"frequency": frequency, "octaves": octaves, "geography": geography_scale, "biomes": biome_scale,
 			"transition": transition_width}
+	if regional_version > 0:
+		data["regional"] = regional_version
+	return data
 
 
 static func from_recipe(data: Dictionary) -> RefCounted:
+	if data.get("regional", 0) not in [0, Seed.REGIONAL_LANDSCAPE_VERSION]:
+		return null
 	var size = data.get("size")
 	if not size is Vector2i or size.x not in WORLD_SIZES_KM or size.y not in WORLD_SIZES_KM:
 		return null
@@ -54,6 +60,7 @@ static func from_recipe(data: Dictionary) -> RefCounted:
 	result.width_km = size.x
 	result.length_km = size.y
 	result.world_seed = data.seed
+	result.regional_version = data.get("regional", 0)
 	result.amplitude = clampf(data.amplitude, 5.0, 70.0)
 	result.frequency = clampf(data.frequency, 0.003, 0.040)
 	result.octaves = data.octaves

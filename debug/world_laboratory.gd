@@ -450,6 +450,10 @@ func _commit_editor_values() -> void:
 
 func _settings_from_fields() -> Settings:
 	var next: Settings = super()
+	if _settings == null or next.world_seed != _settings.world_seed:
+		next.regional_version = Settings.Seed.REGIONAL_LANDSCAPE_VERSION
+	else:
+		next.regional_version = _settings.regional_version
 	next.geography_scale = _geography.value
 	next.biome_scale = _biomes.value
 	next.transition_width = _transition.value
