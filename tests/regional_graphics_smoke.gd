@@ -54,6 +54,10 @@ func _run() -> void:
 	_demo.world_time.paused = true
 	if not output.is_empty():
 		DirAccess.make_dir_recursive_absolute(output)
+	elif intra_only:
+		printerr("Informe --capture-dir com --intra-biome-only.")
+		quit(1)
+		return
 	var atlas: Atlas = _demo.stream.field.climate.atlas
 	if atlas == null:
 		printerr("A cena não iniciou com a receita regional.")
@@ -302,7 +306,8 @@ func _capture_other_region(atlas: Atlas, biome: int, output: String) -> void:
 	for distance: float in [1350.0, 850.0, 500.0]:
 		for direction: Vector2 in [Vector2.RIGHT, Vector2.UP, Vector2.LEFT, Vector2.DOWN]:
 			var point: Vector2 = destination + direction * distance
-			if atlas.region_at(point) == biome and _demo.stream.field.height(point.x, point.y) > 0.0:
+			if atlas.region_at(point) == biome and _demo.stream.field.height(point.x, point.y) > 0.0 \
+					and not _demo.stream.field.geography.oceanward(point):
 				secondary = point
 				break
 		if secondary != destination:
@@ -316,8 +321,13 @@ func _capture_other_region(atlas: Atlas, biome: int, output: String) -> void:
 	while (_demo.stream.center != key or not _demo.stream.ready_to_walk(_demo.explorer.position)
 			or _demo.stream.busy()) and Time.get_ticks_msec() < deadline:
 		await process_frame
-	_check(_demo.stream.ready_to_walk(_demo.explorer.position), "segunda região publicada em " + Atlas.NAMES[biome])
+	var ready: bool = _demo.stream.center == key and _demo.stream.ready_to_walk(_demo.explorer.position)
+	_check(ready, "segunda região publicada em " + Atlas.NAMES[biome])
+	if not ready:
+		return
+	_demo.explorer.camera.rotation.x = deg_to_rad(-9.0)
 	await _capture(output.path_join("bioma_%02d_outra_regiao.png" % (biome + 1)))
+	_demo.explorer.camera.rotation.x = 0.0
 
 
 func _visible_luminous() -> Dictionary[int, MultiMeshInstance3D]:
