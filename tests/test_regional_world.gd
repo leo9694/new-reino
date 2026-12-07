@@ -5,6 +5,7 @@ const Atlas = Field.Climate.Atlas
 const Ecology = preload("res://procedural/flora/world_ecology.gd")
 const Store = preload("res://core/configuration/world_store.gd")
 const Balance = preload("res://procedural/hydrology/water_balance.gd")
+const Climate = preload("res://procedural/biomes/climate_grid.gd")
 const Seeds := [3, 19, 28491, 63827, 930758057, -392, 0, 1, 2, 11, 5871, -2147483648, 2147483647]
 const GENERATED_SEEDS: int = 128
 var _failures: int
@@ -17,6 +18,8 @@ func _initialize() -> void:
 		_validate_world(int(hash("regional-check-%d" % serial)))
 	_validate_snow()
 	_validate_store()
+	if OS.get_cmdline_user_args().has("--long-stability"):
+		_audit_isolated_plots()
 	print("Mundo regional: %d seeds, %d falhas." % [Seeds.size() + GENERATED_SEEDS, _failures])
 	quit(int(_failures > 0))
 
@@ -54,6 +57,41 @@ func _validate_world(seed_value: int) -> void:
 		plot.step(7, 1.4)
 		var restored: Ecology.Population = Ecology.State.restore(catalog, Ecology.State.snapshot(plot, key))
 		_check(restored != null and restored.cells[key].soil.biome == biome, "estado ecológico regional preservado")
+
+
+func _audit_isolated_plots() -> void:
+	var settings := Field.Settings.new()
+	settings.regional_version = Atlas.VERSION
+	var field := Field.new(settings)
+	var atmosphere := Climate.new(settings)
+	var catalog := Ecology.Catalog.new(settings.world_seed, Ecology.Catalog.FOREST, Ecology.Catalog.DESERT, true)
+	var population := Ecology.Population.new(catalog)
+	var cells: Array[Vector2i] = []
+	var initial_counts := PackedInt32Array()
+	const DAYS_PER_STEP: int = 30
+	const MIDPOINT_DAY: int = 15
+	const CENTURY_STEPS: int = 1200
+	for point: Vector2 in field.climate.atlas.destinations:
+		var key := Vector2i((point / Ecology.Soil.CELL_METERS).floor())
+		var soil: Ecology.Soil = Ecology.Soil.sample(field, key)
+		soil.activate(Ecology.Soil.center(key), settings.world_seed)
+		population.add_cell(key, soil)
+		cells.append(key)
+		initial_counts.append(population.cells[key].residents.size())
+	for turn: int in range(CENTURY_STEPS):
+		var instant: int = (turn * DAYS_PER_STEP + MIDPOINT_DAY) * Climate.Clock.MINUTES_PER_DAY + 720
+		for key: Vector2i in cells:
+			var soil: Ecology.Soil = population.cells[key].soil
+			soil.current_weather = atmosphere.sample(Ecology.Soil.center(key), instant, soil.altitude)
+		population.step(DAYS_PER_STEP)
+	for index: int in range(cells.size()):
+		var cell: Ecology.Population.Cell = population.cells[cells[index]]
+		var bucket: Ecology.Soil.Bucket = cell.soil.bucket
+		_check(bucket.snow_mm >= 0.0 and bucket.snow_mm <= Ecology.Soil.Bucket.MAX_SNOW_WATER_MM
+				and is_equal_approx(bucket.snow_input, bucket.snow_mm + bucket.snow_melt + bucket.snow_export),
+				"balanço sazonal em " + Atlas.NAMES[index])
+		print("%s · coortes %d → %d · neve %.1f mm · cobertura %.1f%%" % [Atlas.NAMES[index],
+			initial_counts[index], cell.residents.size(), bucket.snow_mm, cell.soil.cover * 100.0])
 
 
 func _validate_snow() -> void:

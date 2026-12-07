@@ -111,7 +111,7 @@ function Invoke-Validation {
         if ($Persistencia) { $tests = @($tests | Where-Object Name -In @('test_finite_streaming.gd', 'test_world_ecology.gd', 'test_world_geography.gd', 'test_world_time.gd')) }
         if ($PerfilSuite -eq 'QUICK') { $tests = @($tests | Where-Object Name -In @('test_terrain.gd', 'test_world_time.gd', 'test_simulation_scheduler.gd', 'test_finite_streaming.gd', 'test_foundation.gd', 'test_regional_biome_atlas.gd', 'test_regional_world.gd')) }
         if ($PerfilSuite -eq 'INTEGRATION') { $tests = @($tests | Where-Object Name -In @('test_ecological_integration.gd', 'test_hydrology_audit.gd', 'test_climate_grid.gd', 'test_world_ecology.gd', 'test_soil_resources.gd')) }
-        if ($Prolongado) { $tests = @($tests | Where-Object Name -In @('test_flora.gd', 'test_world_ecology.gd', 'test_climate_grid.gd', 'test_soil_resources.gd', 'test_global_genome.gd', 'test_ecological_integration.gd')) }
+        if ($Prolongado) { $tests = @($tests | Where-Object Name -In @('test_flora.gd', 'test_world_ecology.gd', 'test_climate_grid.gd', 'test_soil_resources.gd', 'test_global_genome.gd', 'test_ecological_integration.gd', 'test_regional_world.gd')) }
         if ($Memoria) { $tests = @($tests | Where-Object Name -EQ 'test_streaming.gd') }
         if ($tests.Count -eq 0) { throw 'Nenhum teste encontrado.' }
         foreach ($test in $tests) { Invoke-GodotTest -Name $test.Name }
