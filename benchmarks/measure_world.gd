@@ -1023,7 +1023,10 @@ func _measure(label: String, seconds: float, start: Vector2 = Vector2.ZERO, fini
 			total_primitives += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 			total_render_objects += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
 			var absolute: Vector2 = _demo.global_flat()
-			climates[Climate.label(_demo.stream.field.climate.desert_weight(absolute.x, absolute.y))] = true
+			var local_climate: Climate = _demo.stream.field.climate
+			var region_name: String = (Climate.Atlas.NAMES[local_climate.atlas.region_at(absolute)] if local_climate.atlas != null
+					else Climate.label(local_climate.desert_weight(absolute.x, absolute.y)))
+			climates[region_name] = true
 	samples.sort()
 	environment.sort()
 	var worst: float = samples[-1]
