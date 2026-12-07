@@ -4,6 +4,8 @@ const Atlas = preload("res://procedural/biomes/regional_biome_atlas.gd")
 const Aquatic = preload("res://procedural/biomes/aquatic_habitat.gd")
 const Soil = preload("res://procedural/flora/soil_resources.gd")
 const Habitat = preload("res://procedural/flora/habitat_suitability.gd")
+const WaterBalance = preload("res://procedural/hydrology/water_balance.gd")
+const Materials = preload("res://procedural/geometry/procedural_material_generator.gd")
 const State = preload("res://procedural/flora/flora_state.gd")
 const Catalog = State.Catalog
 const Species = Catalog.Genome
@@ -14,11 +16,23 @@ var failures: int
 
 
 func _initialize() -> void:
+	_test_bed_patterns()
 	for seed_value: int in SEEDS:
 		_test_atlas(seed_value)
 		_test_habitats(seed_value)
 	print("Água e ecótonos: %d seeds, %d falhas." % [SEEDS.size(), failures])
 	quit(int(failures > 0))
+
+
+func _test_bed_patterns() -> void:
+	var image: Image = Materials.bake_bed_patterns()
+	_check(image.has_mipmaps() and image.get_data() == Materials.bake_bed_patterns().get_data(), "textura do leito determinística com mipmaps")
+	var earlier: Color = image.get_pixel(32, 32)
+	for channel: int in range(4):
+		var unique: bool = false
+		for i: int in range(1, 12):
+			unique = unique or absf(image.get_pixel(i * 5, i * 4)[channel] - earlier[channel]) > 0.16
+		_check(unique, "canal de leito com textura própria")
 
 
 func _test_atlas(seed_value: int) -> void:
@@ -70,10 +84,13 @@ func _test_chunk_interpolation(atlas: Atlas, boundary: Vector2) -> void:
 
 func _test_habitats(seed_value: int) -> void:
 	var book := Catalog.new(seed_value, Catalog.FOREST, Catalog.DESERT, true)
+	var ice_cover: float = WaterBalance.ice_cover(0.0, -12.0, 90.0 * 86400.0)
+	var thaw: float = WaterBalance.ice_cover(ice_cover, 18.0, 90.0 * 86400.0)
+	_check(ice_cover > 0.55 and thaw < 0.1, "congelamento e degelo da hidrologia")
 	for biome: int in range(Atlas.NAMES.size()):
 		var shore: Aquatic.Sample = Aquatic.sample(biome, 0.4, 0.08, true, false, 0.0, 0.05, 15.0, 0.61)
 		var underneath: Aquatic.Sample = Aquatic.sample(biome, 14.0, 0.08, true, false, 0.0, 0.05, 15.0, 0.61)
-		var frozen: Aquatic.Sample = Aquatic.sample(biome, 0.4, 0.08, true, false, 0.0, 0.05, -5.0, 0.61, 1.0)
+		var frozen: Aquatic.Sample = Aquatic.sample(biome, 0.4, 0.08, true, false, 0.0, 0.05, -5.0, 0.61, ice_cover)
 		_check(underneath.light < shore.light and underneath.density < shore.density and frozen.light < shore.light,
 				"luz por profundidade, turbidez e gelo")
 		_check(frozen.water == Aquatic.Water.FROZEN and shore.salinity < 0.1, "gelo interior e salinidade")
