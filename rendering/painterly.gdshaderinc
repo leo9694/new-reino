@@ -281,9 +281,9 @@ void fragment() {
 		ALBEDO = mix(ALBEDO, vec3(0.76, 0.86, 0.94), snow_mask * exposed * regional_snow);
 	}
 	if (luminous_plant) {
-		float veins = smoothstep(0.70, 0.98, sin(30.0 * UV.y + 10.0 * UV.x) * 0.5 + 0.5);
-		float bud = smoothstep(0.02, 0.24, pigment.b - pigment.r);
-		EMISSION = vec3(0.15, 0.74, 1.0) * (veins * 0.18 + bud * 0.55) * night_emission;
+		float veins = smoothstep(0.88, 0.995, sin(terrain_coord.y * 17.0 + terrain_coord.x * 5.0 + terrain_coord.z * 6.0) * 0.5 + 0.5);
+		float organ_glow = object_kind == PETAL ? 0.74 : (object_kind == LEAVES ? 0.04 + veins * 0.16 : 0.0);
+		EMISSION = vec3(0.20, 0.83, 1.0) * organ_glow * night_emission;
 	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

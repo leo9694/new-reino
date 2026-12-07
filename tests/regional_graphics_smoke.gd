@@ -63,6 +63,12 @@ func _run() -> void:
 				_demo.world_time.advance(posmod(23 * 60 - _demo.world_time.minute, 1440))
 				_demo._update_atmosphere()
 				await _capture(output.path_join("bioma_12_noite.png"))
+			if biome == 8:
+				var weather: Demo.Atmosphere.Weather = _demo.local_weather
+				weather.temperature = -7.0
+				weather.rain = 1.0
+				_demo._project_weather(true)
+				await _capture(output.path_join("bioma_09_nevasca_controlada.png"))
 	print("Biomas regionais em jogo: %d falhas." % _failures)
 	quit(int(_failures > 0))
 

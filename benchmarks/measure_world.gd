@@ -120,6 +120,8 @@ func _run() -> void:
 				return
 	var origin: Vector2 = Vector2(keys[0]) * Job.SIZE + Vector2(32, 32)
 	var finish: Vector2 = Vector2(keys[1]) * Job.SIZE + Vector2(32, 32)
+	if _demo.settings.regional_version > 0:
+		finish = origin + (finish - origin).normalized() * 128.0
 	_demo.travel_to(keys[0], Vector2(32, 32), 7.0)
 	if not await _settle():
 		return
