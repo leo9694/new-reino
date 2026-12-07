@@ -340,7 +340,7 @@ func _update_camera_water() -> void:
 	if Time.get_ticks_msec() >= _water_sample_at:
 		_water_sample_at = Time.get_ticks_msec() + 170
 		var temperature: float = local_weather.temperature if local_weather != null else 13.0
-		var habitat: Manager.Aquatic.Sample = stream.aquatic_at(global_flat(), temperature, 1.0 - smoothstep(-4.0, 1.0, temperature))
+		var habitat: Manager.Aquatic.Sample = stream.aquatic_at(global_flat(), temperature)
 		if habitat != null:
 			var dim: float = smoothstep(0.15, 23.0, depth)
 			_water_environment.background_color = habitat.tint.darkened(0.23 + dim * 0.41)

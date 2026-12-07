@@ -266,7 +266,7 @@ func set_camera_submerged(submerged: bool) -> void:
 	_water_material.set_shader_parameter(&"camera_submerged", submerged)
 
 
-func aquatic_at(point: Vector2, temperature: float = 13.0, ice: float = 0.0) -> Aquatic.Sample:
+func aquatic_at(point: Vector2, temperature: float = INF) -> Aquatic.Sample:
 	var key := Vector2i((point / Job.SIZE).floor())
 	var chunk: Chunk = chunks.get(key)
 	if chunk == null:
@@ -276,11 +276,15 @@ func aquatic_at(point: Vector2, temperature: float = 13.0, ice: float = 0.0) -> 
 	var depth: float = camera_water_depth(Vector3(chunk.position.x + local.x, floor_height + 0.015, chunk.position.z + local.y))
 	var region: int = field.climate.atlas.region_at(point) if field.climate.atlas != null else int(field.climate.desert_weight(point.x, point.y) > 0.5)
 	var river: Riverbed.Surface = chunk.flora_water.river_at(point.x, point.y) if chunk.flora_water != null else null
+	var lake: Riverbed.Surface = chunk.flora_water.lake_at(point.x, point.y, floor_height) if chunk.flora_water != null and depth > 0.035 else null
+	var ice: float = lake.lake.ice_cover if lake != null and lake.lake != null and lake.lake_footprint > 0.0 else 0.0
 	var flow: float = smoothstep(0.01, 1.2, river.discharge) if river != null and river.margin > 0.0 else 0.0
 	var marine: bool = floor_height < Field.Geography.SEA_LEVEL
 	var slope: float = absf(chunk.surface_height(local + Vector2.RIGHT) - floor_height)
 	var shelf: float = smoothstep(0.0, 20.0, depth) if marine else 0.0
-	var sample: Aquatic.Sample = Aquatic.sample(region, depth, slope, flow < 0.04, marine, shelf,
+	if not is_finite(temperature):
+		temperature = field.climate.sample(point.x, point.y, floor_height, 1.0).temperature * 30.0
+	var sample: Aquatic.Sample = Aquatic.sample(region, depth, slope, lake != null and lake.lake_footprint > 0.0, marine, shelf,
 			flow, temperature, field.climate.humidity(point.x, point.y), ice)
 	if field.climate.atlas != null:
 		sample.tint = Aquatic.blended_tint(field.climate.atlas.influences_at(point), shelf, sample.tint)

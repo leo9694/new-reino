@@ -95,15 +95,38 @@ func _capture_biome(atlas: Demo.Climate.Atlas, biome: int) -> void:
 	demo.locate_geography(atlas.destinations[biome])
 	await _wait_ground()
 	var site: Vector2 = demo.stream.nearest_aquatic_site(demo.global_flat())
+	var sample: Demo.Manager.Aquatic.Sample = demo.stream.aquatic_at(site) if site.is_finite() else null
+	if sample == null or sample.profile != biome:
+		site = _find_lake_in_region(atlas, biome)
 	_check(site.is_finite(), "água publicada no destino %d" % biome)
 	if not site.is_finite():
 		return
-	var sample: Demo.Manager.Aquatic.Sample = demo.stream.aquatic_at(site)
-	_check(sample != null and sample.profile == biome, "perfil hídrico do destino %d" % biome)
 	demo.locate_dive(site)
 	await _wait_water()
+	sample = demo.stream.aquatic_at(site)
+	_check(sample != null and sample.profile == biome, "perfil hídrico do destino %d" % biome)
+	if sample == null or sample.profile != biome or not demo._submerged:
+		return
+	print("Habitat %d · %s · %.2f m · %s" % [biome, Demo.Manager.Aquatic.LABELS[sample.water], sample.depth, str(site)])
 	_focus_submerged_flora(false)
 	await _capture("habitat-%02d" % biome)
+
+
+func _find_lake_in_region(atlas: Demo.Climate.Atlas, biome: int) -> Vector2:
+	var target := Vector2.INF
+	var score: float = INF
+	for region: Demo.Manager.Hydrology.Region in demo.stream.hydrology.cache.regions():
+		for lake: Demo.Manager.Hydrology.Depressions.Lake in region.lakes:
+			for index: int in lake.cells:
+				var depth: float = lake.level - lake.level_drop() - region.heights[index]
+				if depth < 1.5:
+					continue
+				var point: Vector2 = region.Rivers.position(region.key, index, region.side)
+				var distance: float = point.distance_squared_to(atlas.destinations[biome])
+				if distance < score and atlas.region_at(point) == biome:
+					target = point
+					score = distance
+	return target
 
 
 func _finish() -> void:
