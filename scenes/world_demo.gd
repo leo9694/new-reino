@@ -137,6 +137,7 @@ func _ready() -> void:
 	laboratory.edges_requested.connect(stream.set_edges)
 	laboratory.water_travel_requested.connect(locate_water)
 	laboratory.flora_travel_requested.connect(locate_flora)
+	laboratory.regional_lab.travel_requested.connect(locate_geography)
 	laboratory.sync_fields(settings)
 	explorer.ground_available = stream.ready_to_walk
 	if DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--benchmark"):
@@ -170,6 +171,10 @@ func request_generation(next: Settings) -> void:
 	laboratory.geography_lab.configure(next, ecology)
 	laboratory.sync_fields(next)
 	stream.configure(next, not changed_world)
+	laboratory.regional_lab.field = stream.field
+	laboratory.regional_lab.ecology = ecology
+	laboratory.regional_lab.clock = world_time
+	laboratory.regional_lab.atmosphere = climate_grid
 	ecology.changed = true
 	if changed_world:
 		var water_storage: String = ""
@@ -507,7 +512,7 @@ func _open_clock(next: Settings) -> bool:
 			world_time.restore(_runtime.clock)
 		folder = world_store.path_for(next.world_id).path_join("flora")
 		world_store.select_world(next.world_id)
-	ecology = Ecology.new(next.world_seed, folder)
+	ecology = Ecology.new(next.world_seed, folder, next.regional_version > 0)
 	ecology.integrated_resources = true
 	laboratory._flora_lab.ecology = ecology
 	_soil_tint = Vector4.ZERO
@@ -645,6 +650,15 @@ func _project_weather(instant: bool = false) -> void:
 	stream.painter.grass.set_shader_parameter(&"seasonal_canopy", tint)
 	stream.painter.foliage.set_shader_parameter(&"seasonal_canopy", tint)
 	stream.painter.solid.set_shader_parameter(&"seasonal_canopy", tint)
+	var snow: float = 0.0
+	if settings.regional_version > 0:
+		var cell: Ecology.Population.Cell = ecology.population.cells.get(ecology.center)
+		if cell != null and cell.soil.bucket != null:
+			snow = smoothstep(0.0, 36.0, cell.soil.bucket.snow_mm)
+		var regional: Vector4 = stream.field.climate.atlas.field_at(global_flat())
+		snow = maxf(snow, smoothstep(0.32, 0.12, regional.x) * (1.0 - smoothstep(-3.0, 5.0, weather.temperature)) * 0.82)
+	for material: ShaderMaterial in [stream.painter.ground, stream.painter.solid, stream.painter.foliage, stream.painter.grass]:
+		material.set_shader_parameter(&"regional_snow", snow)
 	stream.weather_ripples(smoothstep(0.09, 2.0, rain))
 
 
@@ -703,6 +717,10 @@ func _update_atmosphere() -> void:
 	direction = direction.normalized()
 	sun.look_at(sun.global_position - direction)
 	var daylight: float = smoothstep(-0.17, 0.26, direction.y)
+	stream.painter.luminous.set_shader_parameter(&"night_emission", 1.0 - daylight)
+	_living_flora.set_night(1.0 - daylight)
+	if is_instance_valid(_flora_specimen) and _marked_plant.light_emission > 0.0:
+		_flora_material.set_shader_parameter(&"emission_strength", _marked_plant.light_emission * (1.0 - daylight))
 	var twilight: float = (1.0 - smoothstep(0.02, 0.32, absf(direction.y)))
 	sun.light_color = sun.light_color.lerp(Color("#ff9d69"), twilight * 0.62)
 	sun.light_energy *= smoothstep(-0.025, 0.28, direction.y)
@@ -728,7 +746,13 @@ func _update_atmosphere() -> void:
 	_rain.shade_at(daylight)
 	_distant_landscape.shade_at(daylight, twilight)
 	_ocean.shade_at(direction, daylight, twilight)
-	stream.shade_water(daylight)
+	var ice: float = 0.0
+	if settings.regional_version > 0:
+		var region: Manager.Hydrology.Region = stream.hydrology.cache.touch(Manager.Hydrology.Watershed.key_at(global_flat()))
+		if region != null:
+			for lake: Manager.Hydrology.Depressions.Lake in region.lakes:
+				ice = maxf(ice, lake.ice_cover)
+	stream.shade_water(daylight, ice)
 
 
 func apply_graphics(use_current_resolution: bool = false) -> void:

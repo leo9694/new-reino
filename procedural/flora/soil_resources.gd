@@ -11,6 +11,7 @@ var altitude: float
 var slope: float
 var temperature: float
 var desert: float
+var biome: int = -1
 var humidity: float
 var inundated: bool
 var depth_m: float
@@ -29,7 +30,7 @@ var bucket: Bucket
 
 func activate(point: Vector2, seed: int) -> void:
 	if bucket == null:
-		var profile: Profile = Profile.sample(point, seed, slope, desert, humidity, bank_influence, altitude)
+		var profile: Profile = Profile.sample(point, seed, slope, desert, humidity, bank_influence, altitude, biome)
 		bucket = Bucket.new(profile, water / maxf(retention, 0.01), nutrients, organic)
 
 
@@ -48,6 +49,8 @@ func step_reservoirs(days: int, fallback_rain: float) -> void:
 		rain = days * 24.0 * (current_weather.rain * 0.35 + current_weather.rain_mean * 0.65)
 		demand = current_weather.evaporation
 		air = current_weather.temperature
+	if biome >= 0:
+		rain = bucket.seasonal_precipitation(rain, air, days)
 	bucket.rainfall(days, rain, demand, bank_influence, air)
 	bucket.decompose(days)
 	sync_indices()
@@ -85,6 +88,7 @@ static func sample_at(field: Field, point: Vector2, riverbed: Riverbed = null) -
 	result.slope = climate.slope
 	result.temperature = climate.temperature
 	result.desert = climate.desert
+	result.biome = climate.biome
 	result.humidity = climate.humidity
 	result.retention = clampf(0.44 + climate.humidity * 0.37 - climate.slope * 0.47, 0.20, 0.86)
 	result.fertility = clampf(0.23 + 0.43 * climate.humidity + 0.12 * climate.growth

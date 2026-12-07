@@ -48,8 +48,8 @@ var projected_rows: Dictionary[Vector2i, PackedVector4Array] = {}
 var _projection_cursor: int
 
 
-func _init(world_seed: int, folder: String = "") -> void:
-	population = Population.new(Catalog.new(world_seed))
+func _init(world_seed: int, folder: String = "", regional: bool = false) -> void:
+	population = Population.new(Catalog.new(world_seed, Catalog.FOREST, Catalog.DESERT, regional))
 	population.abundance = 0.35
 	storage = folder
 	if not storage.is_empty():

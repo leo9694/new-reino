@@ -1,0 +1,81 @@
+extends SceneTree
+
+const Demo = preload("res://scenes/world_demo.gd")
+const Scene = preload("res://scenes/world_demo.tscn")
+const Atlas = Demo.Climate.Atlas
+var _demo: Demo
+var _failures: int
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_demo = Scene.instantiate()
+	root.add_child(_demo)
+	var settings := Demo.Settings.new()
+	settings.regional_version = Atlas.VERSION
+	_demo.request_generation(settings)
+	_demo.world_time.paused = true
+	var output: String = ""
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--capture-dir="):
+			output = argument.trim_prefix("--capture-dir=")
+	if not output.is_empty():
+		DirAccess.make_dir_recursive_absolute(output)
+	var atlas: Atlas = _demo.stream.field.climate.atlas
+	var panel: Demo.Laboratory.RegionalLab = _demo.laboratory.regional_lab
+	_check(_demo.ecology.population.catalog.species.size() == 1000, "catálogo regional")
+	for biome: int in range(Atlas.NAMES.size()):
+		var destination: Vector2 = atlas.destinations[biome]
+		if not destination.is_finite():
+			_check(false, "destino disponível para " + Atlas.NAMES[biome])
+			continue
+		panel._names.select(biome)
+		panel._travel()
+		var limit: int = Time.get_ticks_msec() + 14000
+		while (not _demo.stream.ready_to_walk(_demo.explorer.position) or _demo.stream.chunks.size() < 23
+				or _demo.stream.pending_count() > 6) and Time.get_ticks_msec() < limit:
+			await process_frame
+		_check(_demo.stream.ready_to_walk(_demo.explorer.position), "colisão em " + Atlas.NAMES[biome])
+		_check(_demo.global_flat().distance_to(destination) < 2.0 and atlas.region_at(_demo.global_flat()) == biome,
+				"viagem real para " + Atlas.NAMES[biome])
+		var chunk: Demo.Manager.Chunk = _demo.stream.chunks.get(_demo.stream.center)
+		if chunk == null:
+			_check(false, "geometria publicada em " + Atlas.NAMES[biome])
+			continue
+		limit = Time.get_ticks_msec() + 7000
+		while not chunk.pending.is_empty() and Time.get_ticks_msec() < limit:
+			await process_frame
+		var canopy: int = 0
+		var kinds: Dictionary[int, bool] = {}
+		for batch: int in chunk.nature.batches:
+			var kind: int = Demo.Manager.Scatter.kind_of(batch)
+			kinds[kind] = true
+			if Demo.Manager.Scatter.is_canopy(kind):
+				canopy += chunk.nature.batches[batch].multimesh.instance_count
+		print("Bioma %02d %s · %.0f,%.0f · solo %.1f m · lotes %d · copas %d · formas %s · associações %d" % [
+			biome + 1, Atlas.NAMES[biome], destination.x, destination.y, _demo.stream.field.height(destination.x, destination.y),
+			chunk.nature.batches.size(), canopy, str(kinds.keys()),
+			_demo.ecology.population.catalog.registry.by_biome.get(biome, []).size()])
+		if not output.is_empty():
+			await _capture(output.path_join("bioma_%02d.png" % (biome + 1)))
+			if biome == 11:
+				_demo.world_time.advance(posmod(23 * 60 - _demo.world_time.minute, 1440))
+				_demo._update_atmosphere()
+				await _capture(output.path_join("bioma_12_noite.png"))
+	print("Biomas regionais em jogo: %d falhas." % _failures)
+	quit(int(_failures > 0))
+
+
+func _capture(path: String) -> void:
+	await create_timer(0.35).timeout
+	await RenderingServer.frame_post_draw
+	_check(root.get_texture().get_image().save_png(path) == OK, "gravação de " + path)
+
+
+func _check(condition: bool, message: String) -> void:
+	if not condition:
+		_failures += 1
+		printerr(message)

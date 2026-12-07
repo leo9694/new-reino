@@ -3,6 +3,7 @@ extends RefCounted
 
 const Genome = preload("res://procedural/flora/plant_genome.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
+const Atlas = preload("res://procedural/biomes/regional_biome_atlas.gd")
 const Form = Genome.Visual.Form
 const FAMILIES := ["Copas expansivas", "Árvores verticais", "Árvores pendentes", "Multitroncos", "Coníferas",
 		"Arbustos lenhosos", "Arbustos floridos", "Gramíneas", "Ervas", "Rosetas", "Samambaias",
@@ -23,6 +24,7 @@ var by_biome: Dictionary[int, Array] = {}
 var family_traits: Dictionary[int, Vector4] = {}
 var genus_traits: Dictionary[int, Vector4] = {}
 var _habitat_bins: Dictionary[int, Array] = {}
+var regional: bool
 
 
 func _init(seed_value: int, capacity: int = 1000) -> void:
@@ -56,12 +58,24 @@ func register(plant: Genome) -> bool:
 		plant.biome_affinities[1] = lerpf(0.57, 0.76, plant.drought_resistance)
 	elif plant.biome == 1 and plant.functional_type != Genome.Type.SUCCULENT and plant.temperature.x <= 0.70:
 		plant.biome_affinities[0] = lerpf(0.73, 0.60, plant.drought_resistance)
+	if regional:
+		var source: Vector4 = Atlas.ENVIRONMENT[plant.biome]
+		for biome: int in range(BIOME_CAPACITY):
+			if plant.biome_affinities[biome] > 0.0:
+				continue
+			var candidate: Vector4 = Atlas.ENVIRONMENT[biome]
+			var difference: float = absf(source.x - candidate.x) + absf(source.y - candidate.y) * 0.70 \
+					+ absf(source.z - candidate.z) * 0.0025
+			var tolerance: float = 0.29 + plant.drought_resistance * 0.12
+			if difference < tolerance and (plant.functional_type != Genome.Type.AQUATIC or candidate.y > 0.49):
+				plant.biome_affinities[biome] = lerpf(0.87, 0.48, difference / tolerance)
 	by_id[plant.id] = plant
 	_append(by_genus, plant.genus_id, plant)
 	for biome: int in range(BIOME_CAPACITY):
 		if plant.biome_affinities[biome] > 0.0:
 			_append(by_biome, biome, plant)
-	_index(plant)
+	if plant.biome < 2:
+		_index(plant)
 	return true
 
 

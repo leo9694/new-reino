@@ -3,6 +3,7 @@ extends RefCounted
 const Genome = preload("res://procedural/flora/plant_genome.gd")
 const Seed = preload("res://core/seeds/world_seed.gd")
 const Registry = preload("res://procedural/flora/genome_registry.gd")
+const Atlas = Registry.Atlas
 const Materials = preload("res://procedural/geometry/procedural_material_generator.gd").Kind
 
 const FOREST := [20, 15, 15, 20, 10, 5, 5, 5, 0, 5]
@@ -20,12 +21,51 @@ var world_seed: int
 var registry: Registry
 
 
-func _init(seed_value: int, forest: Array = FOREST, desert: Array = DESERT) -> void:
+func _init(seed_value: int, forest: Array = FOREST, desert: Array = DESERT, regional: bool = false) -> void:
 	world_seed = seed_value
 	registry = Registry.new(seed_value)
+	registry.regional = regional
 	by_id = registry.by_id
 	_generate(0, forest)
 	_generate(1, desert)
+	if regional:
+		_generate_regions()
+
+
+func _generate_regions() -> void:
+	for biome: int in range(2, Atlas.NAMES.size()):
+		var profile: Vector4 = Atlas.ENVIRONMENT[biome]
+		var kinds: Array[int] = [0, 0, 1, 2, 3, 4, 5, 6, 8 if biome == 9 else 7, 9]
+		if biome in [7, 8]:
+			kinds = [0, 1, 1, 2, 2, 3, 4, 6, 6, 9]
+		for ordinal: int in range(80):
+			var kind: int = kinds[ordinal % kinds.size()]
+			var rarity: int = Seed.derive(world_seed, "regional_rarity", Vector2i(biome, ordinal), Atlas.VERSION) % 100
+			var rank: int = 0 if rarity < 40 else (1 if rarity < 70 else (2 if rarity < 90 else (3 if rarity < 98 else 4)))
+			var plant: Genome = _genome(0, kind, (biome - 1) * 80 + ordinal, rank)
+			plant.id = registry.species_id((biome - 2) * 80 + ordinal)
+			plant.biome = biome
+			plant.name = "%s %s · %s %02d" % [ROOTS[ordinal % ROOTS.size()], EPITHETS[floori(ordinal / 10.0)],
+					Atlas.NAMES[biome], ordinal + 1]
+			plant.temperature.x = clampf(profile.x - maxf(profile.z, 0.0) * 0.0022, 0.08, 0.88)
+			plant.altitude_m.x = profile.z
+			plant.water = clampf(plant.water * lerpf(0.68, 1.25, profile.y), 0.14, 0.77)
+			plant.frost_tolerance = clampf(1.0 - profile.x, 0.0, 1.0)
+			if biome == 4 and kind in [Genome.Type.TREE, Genome.Type.FLOWER, Genome.Type.HERB]:
+				plant.height_m *= 4.5 if kind == Genome.Type.TREE else 2.6
+				plant.biomass *= 1.5
+				plant.nutrients *= 1.15
+			if biome == 11 and kind in [Genome.Type.TREE, Genome.Type.FLOWER, Genome.Type.EXOTIC]:
+				plant.light_emission = 0.35 + float(ordinal % 7) * 0.095
+				plant.nutrients *= 1.18
+				plant.reproduction *= 0.87
+				plant.pigment = Color("#62b9c4").lerp(Color("#766db4"), float(ordinal % 9) / 8.0)
+			plant.visual = Genome.Visual.derive(world_seed, plant.id, kind, 0, ordinal, plant.roots,
+					plant.leaf, plant.branching, plant.pigment)
+			if biome in [6, 8] and kind == Genome.Type.TREE:
+				plant.visual.form = Genome.Visual.Form.CONE
+			registry.register(plant)
+			species.append(plant)
 
 
 func _generate(biome: int, counts: Array) -> void:

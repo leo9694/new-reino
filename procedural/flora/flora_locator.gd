@@ -44,7 +44,11 @@ func _init(plant: Genome, field: Field, hydrology: Hydrology, origin: Vector2, e
 	_hydrology = hydrology
 	_aquatic = plant.functional_type == Genome.Type.AQUATIC
 	var here := Vector2i((origin / Settings.CHUNK_SIZE).floor())
-	var biome: Vector2i = field.climate.locate(plant.biome as Climate.Region, here)
+	var biome: Vector2i
+	if field.climate.atlas != null and field.climate.atlas.destinations[plant.biome].is_finite():
+		biome = Vector2i((field.climate.atlas.destinations[plant.biome] / Settings.CHUNK_SIZE).floor())
+	else:
+		biome = field.climate.locate(mini(plant.biome, 1) as Climate.Region, here)
 	var transition: Vector2i = field.climate.locate(Climate.Region.TRANSITION, here)
 	if _aquatic:
 		for offset: Vector2i in _rings(2):

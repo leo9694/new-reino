@@ -10,6 +10,13 @@ class Balance:
 	var overflow: float
 
 
+static func ice_cover(previous: float, temperature: float, seconds: float) -> float:
+	var hours: float = maxf(0.0, seconds) / 3600.0
+	if temperature <= -0.5:
+		return clampf(previous + (-temperature - 0.5) * 0.0035 * hours, 0.0, 1.0)
+	return clampf(previous - maxf(0.0, temperature) * 0.012 * hours, 0.0, 1.0)
+
+
 static func step(volume: float, capacity: float, inflow: float, evaporation: float,
 		infiltration: float, seconds: float) -> Balance:
 	var result := Balance.new()

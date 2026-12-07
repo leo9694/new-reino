@@ -40,7 +40,10 @@ static func cell_row(key: Vector2i, cell: Population.Cell) -> Array:
 		residents.append(entry)
 	var result: Array = [key, values, cell.soil.inundated, cell.pressure, cell.litter, residents]
 	if cell.soil.bucket != null:
-		result.append(cell.soil.bucket.snapshot())
+		var bucket: Dictionary = cell.soil.bucket.snapshot()
+		if cell.soil.biome >= 0:
+			bucket["biome"] = cell.soil.biome
+		result.append(bucket)
 	return result
 
 
@@ -63,8 +66,14 @@ static func restore(book: Catalog, data: Dictionary) -> Population:
 			soil.set(SOIL_PROPERTIES[i], row[1][i])
 		soil.inundated = row[2]
 		if row.size() == 7:
+			if not row[6] is Dictionary:
+				return null
+			var biome: Variant = row[6].get("biome", -1)
+			if not biome is int or biome < -1 or biome >= Catalog.Registry.BIOME_CAPACITY:
+				return null
+			soil.biome = biome
 			soil.activate(Soil.center(row[0]), book.world_seed)
-			if not row[6] is Dictionary or not soil.bucket.restore(row[6]):
+			if not soil.bucket.restore(row[6]):
 				return null
 			soil.sync_indices()
 		plot.add_cell(row[0], soil, false)

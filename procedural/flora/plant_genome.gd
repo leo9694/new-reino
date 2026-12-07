@@ -20,6 +20,8 @@ var genus_id: int
 var ancestry := Vector4(0.5, 0.5, 0.5, 0.5)
 var biome_affinities := PackedFloat32Array()
 var founder_range_key: int = -1
+var light_emission: float
+var frost_tolerance: float
 var functional_type: Type
 var rarity: Rarity
 var dispersal: Dispersal

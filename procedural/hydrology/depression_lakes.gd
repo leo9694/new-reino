@@ -7,6 +7,7 @@ const MAX_CELLS: int = 450
 
 
 class Lake:
+	var ice_cover: float
 	var cells := PackedInt32Array()
 	var spill: int
 	var bottom: float

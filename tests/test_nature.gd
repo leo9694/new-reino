@@ -54,8 +54,8 @@ func _initialize() -> void:
 				continue
 			var repeated: Job = _build(Field.new(settings), seed_value, key, topology, settings.amplitude)
 			check(_placements(job) == _placements(repeated), "natureza reproduzível fora da ordem de visita")
-	check(kinds.size() == Scatter.VARIANTS.size(), "todas as categorias presentes")
-	for kind: int in range(Scatter.VARIANTS.size()):
+	check(kinds.size() == Scatter.LEGACY_KIND_COUNT, "todas as categorias do mundo clássico presentes")
+	for kind: int in range(Scatter.LEGACY_KIND_COUNT):
 		var bounds: Dictionary[AABB, bool] = {}
 		for variant: int in range(Scatter.VARIANTS[kind]):
 			if Scatter.is_canopy(kind) or kind == Scatter.Kind.FLOWER:

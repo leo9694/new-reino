@@ -18,7 +18,7 @@ var kind: Kind
 
 
 static func sample(point: Vector2, seed: int, slope: float, desert: float, humidity: float,
-		bank: float, altitude: float) -> RefCounted:
+		bank: float, altitude: float, biome: int = -1) -> RefCounted:
 	var result := new()
 	var offset: float = float(posmod(seed, 65521)) * 0.037
 	var geology: float = 0.5 + 0.28 * sin(point.x * 0.004 + offset) * cos(point.y * 0.0031 - offset)
@@ -26,12 +26,21 @@ static func sample(point: Vector2, seed: int, slope: float, desert: float, humid
 	var sand: float = 0.18 + desert * 0.52 + geology * 0.18
 	var clay: float = 0.16 + (1.0 - geology) * 0.57 + humidity * 0.17
 	var silt: float = 0.24 + bank * 0.55 + humidity * 0.18 - desert * 0.13
+	if biome == 10:
+		clay *= 1.45
+		silt *= 1.30
+	elif biome in [7, 8]:
+		sand *= 1.22
 	result.texture = Vector3(sand, clay, silt) / (sand + clay + silt)
 	result.rock = clampf(slope * 0.72 + smoothstep(30.0, 130.0, altitude) * 0.35, 0.0, 0.85)
 	result.compaction = clampf(result.texture.y * 0.52 + (1.0 - humidity) * 0.22 - bank * 0.09, 0.0, 0.75)
 	result.depth = clampf(0.26 + humidity * 0.73 + bank * 0.31 - result.rock * 0.67, 0.14, 1.20)
+	if biome in [7, 8]:
+		result.depth *= 0.62
 	result.porosity = 0.34 + result.texture.y * 0.27 + humidity * 0.09 - result.compaction * 0.13
 	result.permeability = clampf(0.14 + result.texture.x * 0.76 - result.compaction * 0.39, 0.07, 0.70)
+	if biome == 10:
+		result.permeability *= 0.56
 	var storage: float = result.porosity * result.depth * (1.0 - result.rock) * 1000.0
 	result.capacity = Vector2(0.39, 0.61) * storage
 	result.field_capacity = result.capacity * (0.53 + result.texture.y * 0.25)

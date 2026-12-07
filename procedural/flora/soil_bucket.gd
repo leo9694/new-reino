@@ -21,6 +21,19 @@ var carbon_loss: float
 var weathered := Vector3.ZERO
 var mineralized := Vector3.ZERO
 var temperature: float
+var snow_mm: float
+var snow_input: float
+var snow_melt: float
+
+
+func seasonal_precipitation(precipitation: float, air_temperature: float, days: int) -> float:
+	var retained: float = maxf(0.0, precipitation) * (1.0 - smoothstep(-1.0, 2.0, air_temperature))
+	snow_input += retained
+	snow_mm += retained
+	var melted: float = minf(snow_mm, maxf(0.0, air_temperature) * 0.75 * days)
+	snow_melt += melted
+	snow_mm -= melted
+	return precipitation - retained + melted
 
 
 func _init(soil: Profile, hydration: float, fertility: float, organic: float) -> void:
@@ -112,7 +125,8 @@ func snapshot() -> Dictionary:
 	return {"format": FORMAT, "water": liquid, "surface": minerals, "deep": deep_minerals,
 		"parent": parent_material, "litter": litter, "temperature": temperature,
 		"water_fluxes": Vector4(water_input, water_export, evaporation, transpiration),
-		"recycled": mineralized, "weathered": weathered, "carbon_loss": carbon_loss}
+		"recycled": mineralized, "weathered": weathered, "carbon_loss": carbon_loss,
+		"snow": Vector3(snow_mm, snow_input, snow_melt)}
 
 
 func restore(data: Dictionary) -> bool:
@@ -149,4 +163,9 @@ func restore(data: Dictionary) -> bool:
 	var loss: Variant = data.get("carbon_loss")
 	if loss is float and is_finite(loss):
 		carbon_loss = maxf(0.0, loss)
+	var winter: Variant = data.get("snow")
+	if winter is Vector3 and winter.is_finite():
+		snow_mm = maxf(0.0, winter.x)
+		snow_input = maxf(0.0, winter.y)
+		snow_melt = maxf(0.0, winter.z)
 	return true

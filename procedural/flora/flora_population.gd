@@ -92,7 +92,7 @@ func add_cell(key: Vector2i, soil: Soil, established: bool = true) -> void:
 		var sample: float = _founder_at(species, key, fit)
 		if sample < 0.0:
 			continue
-		if soil.bucket != null and fit * Catalog.Registry.native_fit(species, soil.desert) \
+		if soil.biome < 0 and soil.bucket != null and fit * Catalog.Registry.native_fit(species, soil.desert) \
 				< 0.25 * Catalog.Registry.biome_fit(species, soil.desert):
 			# One additional founder can establish through the shared range. Subsequent
 			# immigration still goes through the normal seed bank and competition.
@@ -123,6 +123,7 @@ func _founders(region: Vector2i, soil: Soil) -> Array:
 		var heat: int = clampi(floori(soil.temperature * Catalog.Registry.TEMPERATURE_BINS), 0, Catalog.Registry.TEMPERATURE_BINS - 1)
 		var dry: int = clampi(floori(soil.desert * Catalog.Registry.ARIDITY_BINS), 0, Catalog.Registry.ARIDITY_BINS - 1)
 		var bin: int = (heat * Catalog.Registry.ARIDITY_BINS + dry) * 2 + int(soil.inundated)
+		bin += (soil.biome + 1) * Catalog.Registry.TEMPERATURE_BINS * Catalog.Registry.ARIDITY_BINS * 2
 		if not _indexed_regions.has(region):
 			if _indexed_regions.size() >= MAX_INDEXED_REGIONS:
 				_indexed_regions.erase(_indexed_regions.keys()[0])
@@ -130,7 +131,12 @@ func _founders(region: Vector2i, soil: Soil) -> Array:
 		var entries: Dictionary = _indexed_regions[region]
 		if not entries.has(bin):
 			var suitable: Array[Genome] = []
-			for plant: Genome in catalog.registry.candidates(soil.temperature, soil.desert, soil.inundated):
+			var candidates: Array = catalog.registry.by_biome.get(soil.biome, []) if soil.biome >= 0 else \
+					catalog.registry.candidates(soil.temperature, soil.desert, soil.inundated)
+			for plant: Genome in candidates:
+				if soil.biome >= 0 and ((plant.functional_type == Genome.Type.AQUATIC) != soil.inundated
+						or absf(plant.temperature.x - soil.temperature) > plant.temperature.y + 0.16):
+					continue
 				if _in_range(plant, region):
 					suitable.append(plant)
 			entries[bin] = suitable
@@ -345,6 +351,8 @@ func advance_cohort(key: Vector2i, cell: Cell, species: Genome, cohort: Cohort, 
 	if cell.soil.current_weather != null:
 		var temperature: float = cell.soil.current_weather.temperature
 		var extreme: float = maxf(smoothstep(39.0, 50.0, temperature), 1.0 - smoothstep(-8.0, 0.0, temperature))
+		if temperature < 0.0:
+			extreme *= 1.0 - species.frost_tolerance * 0.82
 		stress += extreme * (1.0 - species.drought_resistance * 0.7) * 0.012
 	var crowding: float = maxf(0.0, cell.pressure - 0.54) * (1.0 - species.competition) * 0.011
 	var survival: float = exp(-(stress + crowding) * days)
