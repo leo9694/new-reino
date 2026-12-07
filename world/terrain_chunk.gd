@@ -20,6 +20,7 @@ var contacts: MeshInstance3D
 var heights: PackedFloat32Array
 var ground: StaticBody3D
 var _edge: MeshInstance3D
+var _floating_batches: Array[MultiMeshInstance3D] = []
 
 
 func publish(job: Job, material: Material, contact_material: Material, water_material: Material = null) -> void:
@@ -136,9 +137,29 @@ func surface_height(point: Vector2) -> float:
 func grow(bank: Library, options: Options, gap: float) -> void:
 	if pending.is_empty():
 		return
-	var kind: int = pending.pop_front()
-	nature.create(self, bank, kind, groups[kind], options, gap)
-	groups.erase(kind)
+	var batch: int = pending.pop_front()
+	nature.create(self, bank, batch, groups[batch], options, gap)
+	if Job.Scatter.kind_of(batch) == Job.Scatter.Kind.FLOATING_LEAF:
+		_floating_batches.append(nature.batches[batch])
+	groups.erase(batch)
+
+
+func float_leaves(rain: float, groundwater: float, losses: float) -> void:
+	if _floating_batches.is_empty() or water_volume == null:
+		return
+	for node: MultiMeshInstance3D in _floating_batches:
+		if not node.visible:
+			continue
+		var batch: MultiMesh = node.multimesh
+		for i: int in range(batch.visible_instance_count):
+			var leaf: Transform3D = batch.get_instance_transform(i)
+			var ground: float = surface_height(Vector2(leaf.origin.x, leaf.origin.z))
+			var point := Vector3(leaf.origin.x, ground, leaf.origin.z)
+			var depth: float = water_volume.depth_at(point, rain, groundwater, losses)
+			var level: float = ground + depth + 0.019 if depth > 0.035 else ground - 0.24
+			if absf(leaf.origin.y - level) > 0.009:
+				leaf.origin.y = level
+				batch.set_instance_transform(i, leaf)
 
 
 func show_edge(enabled: bool, line_material: Material) -> void:

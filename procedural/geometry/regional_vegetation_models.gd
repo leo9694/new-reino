@@ -89,9 +89,7 @@ static func floating_leaves(mesh: Builder, variant: int, tier: int) -> void:
 	var sides: int = 10 if tier == 0 else 6
 	for leaf: int in range(3 if tier < 2 else 2):
 		var angle: float = leaf * 2.39 + variant
-		var center := Vector3(cos(angle) * leaf * 0.22, 0.58 + leaf * 0.06, sin(angle) * leaf * 0.22)
-		mesh.tube(PackedVector3Array([Vector3.DOWN * 0.12, center]), PackedFloat32Array([0.022, 0.012]),
-				4, Color("#62793f"))
+		var center := Vector3(cos(angle) * leaf * 0.22, 0.016 + leaf * 0.009, sin(angle) * leaf * 0.22)
 		var radius: float = 0.26 - leaf * 0.048
 		for i: int in range(sides - 1):
 			var a: float = angle + TAU * i / sides

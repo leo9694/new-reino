@@ -44,6 +44,8 @@ static func _bounds(placements: Array, local: AABB, kind: int) -> AABB:
 		var item: Scatter.Placement = placements[i]
 		result = result.merge(item.transform * local)
 	var margin: float = 3.3 if kind == Scatter.Kind.TREE else 0.85
+	if kind == Scatter.Kind.FLOATING_LEAF:
+		margin = 1.85
 	return result.grow(margin)
 
 
@@ -92,6 +94,8 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 		range_end = 72.0 + 14.0 * options.radius
 	node.visibility_range_end = range_end
 	var count: int = roundi(limit * node.multimesh.instance_count)
+	if kind == Scatter.Kind.FLOATING_LEAF:
+		count = mini(count, 12)
 	if _preview_counts.has(batch):
 		count = mini(count, _preview_counts[batch])
 	if count != node.multimesh.visible_instance_count:

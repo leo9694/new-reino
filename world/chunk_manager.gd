@@ -56,6 +56,7 @@ var _material: StandardMaterial3D
 var _water_material: ShaderMaterial
 var _water_look := Vector3(-1.0, -1.0, -1.0)
 var _lake_clock: int = -1
+var _floating_check_at: int
 var _water_flags := Vector3i(-1, -1, -1)
 var external_hydro_clock: bool
 var _job: Job
@@ -280,6 +281,14 @@ func _sync_water_material() -> void:
 		_water_material.set_shader_parameter(&"weather", weather.x)
 		_water_material.set_shader_parameter(&"losses", weather.y)
 		_water_material.set_shader_parameter(&"groundwater", weather.z)
+	var now: int = Time.get_ticks_msec()
+	if field != null and field.uses_regional_landforms and now >= _floating_check_at:
+		_floating_check_at = now + 400
+		for y: int in range(-1, 2):
+			for x: int in range(-1, 2):
+				var neighbor: Chunk = chunks.get(center + Vector2i(x, y))
+				if neighbor != null and neighbor.visible:
+					neighbor.float_leaves(weather.x, weather.z, weather.y)
 	var flags := Vector3i(int(hydrology.visible), int(hydrology.falls_visible), int(not hydrology.compare_material))
 	if flags != _water_flags:
 		_water_flags = flags
