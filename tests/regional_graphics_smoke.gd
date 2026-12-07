@@ -13,10 +13,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_demo = Scene.instantiate()
+	_demo.settings.regional_version = Atlas.VERSION
 	root.add_child(_demo)
-	var settings := Demo.Settings.new()
-	settings.regional_version = Atlas.VERSION
-	_demo.request_generation(settings)
 	_demo.world_time.paused = true
 	var output: String = ""
 	for argument: String in OS.get_cmdline_user_args():

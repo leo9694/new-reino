@@ -13,6 +13,7 @@ func _initialize() -> void:
 	for seed_value: int in Seeds:
 		_validate_world(seed_value)
 	_validate_snow()
+	_validate_store()
 	print("Mundo regional: %d seeds, %d falhas." % [Seeds.size(), _failures])
 	quit(int(_failures > 0))
 
@@ -59,6 +60,27 @@ func _validate_snow() -> void:
 	var melted: float = bucket.seasonal_precipitation(4.0, 6.0, 4)
 	_check(is_equal_approx(melted + bucket.snow_mm, 34.0) and bucket.snow_mm > 0.0, "degelo conserva massa")
 	_check(Balance.ice_cover(Balance.ice_cover(0.0, -10.0, 144000.0), 8.0, 144000.0) == 0.0, "gelo derrete")
+
+
+func _validate_store() -> void:
+	var folder: String = "user://regional_world_test_%d" % OS.get_process_id()
+	var worlds := Store.new(folder)
+	var settings := Field.Settings.new()
+	var before: String = worlds.create(settings)
+	settings.regional_version = Atlas.VERSION
+	var after: String = worlds.create(settings)
+	_check(not before.is_empty() and not after.is_empty() and before != after, "WorldIDs separados")
+	var legacy: Field.Settings = worlds.open(before)
+	var regional: Field.Settings = worlds.open(after)
+	_check(legacy != null and regional != null and legacy.regional_version == 0
+			and regional.regional_version == Atlas.VERSION and regional.world_seed == legacy.world_seed,
+			"mundos clássico e regional persistem lado a lado")
+	for id: String in [before, after]:
+		if id.is_empty():
+			continue
+		DirAccess.remove_absolute(worlds.path_for(id).path_join("manifest.dat"))
+		DirAccess.remove_absolute(worlds.path_for(id))
+	DirAccess.remove_absolute(folder)
 
 
 func _check(condition: bool, message: String) -> void:
