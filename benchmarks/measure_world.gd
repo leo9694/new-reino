@@ -92,9 +92,11 @@ func _run() -> void:
 		_demo.world_time.advance(posmod(23 * 60 - _demo.world_time.minute, 1440))
 		var point: Vector2 = climate.atlas.destinations[11]
 		_demo.locate_geography(point)
-		if not await _settle():
+		var started: int = Time.get_ticks_msec()
+		if not await _settle(110000):
 			return
 		print("Bioma %s · seed %d · XZ %s" % [climate.atlas.NAMES[11], _demo.settings.world_seed, point])
+		print("preparacao_ms=%d" % (Time.get_ticks_msec() - started))
 		await _measure("floresta_luminescente_23h", 10.0)
 		print("geracao chunks=%d media_ms=%.3f maior_fatia_ms=%.3f" % [
 			_demo.stream.completed, _demo.stream.build_total_ms / maxi(_demo.stream.completed, 1), _demo.stream.max_slice_ms])
@@ -613,13 +615,14 @@ func _compare_layers(keys: Array[Vector2i]) -> bool:
 	return true
 
 
-func _settle() -> bool:
+func _settle(minimum_deadline_ms: int = 0) -> bool:
 	var limit_ms: int = 24000 if _materials or _sky or _biome_detail or _hydrology else 14000
 	# The presets now stream the full 7 × 7 area.
 	if _demo.stream.radius >= 3:
 		limit_ms = maxi(limit_ms, 60000)
 	if _soil:
 		limit_ms = maxi(limit_ms, 90000)
+	limit_ms = maxi(limit_ms, minimum_deadline_ms)
 	var deadline: int = Time.get_ticks_msec() + limit_ms
 	while _demo.waiting or _demo.stream.busy():
 		await process_frame
