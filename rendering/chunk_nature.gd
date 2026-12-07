@@ -183,8 +183,7 @@ func _preview_batch(batch: int, kind: int, cells: Dictionary[Vector2i, PackedVec
 func apply_materials(painter: Painter, enabled: bool) -> void:
 	for batch: int in batches:
 		var kind: int = Scatter.kind_of(batch)
-		var blades: bool = kind in [Scatter.Kind.GRASS, Scatter.Kind.FLOWER, Scatter.Kind.DRY, Scatter.Kind.FERN,
-				Scatter.Kind.AGAVE, Scatter.Kind.TALL_GRASS, Scatter.Kind.GLACIAL_FLOWER, Scatter.Kind.FLOATING_LEAF]
+		var node: MultiMeshInstance3D = batches[batch]
 		var override: Material = null
 		if kind in [Scatter.Kind.LUMINOUS_TREE, Scatter.Kind.LUMINOUS_FLOWER, Scatter.Kind.LUMINOUS_FERN,
 				Scatter.Kind.LUMINOUS_MUSHROOM] or (kind == Scatter.Kind.CRYSTAL and Scatter.variant_of(batch) >= 22):
@@ -192,8 +191,10 @@ func apply_materials(painter: Painter, enabled: bool) -> void:
 		elif kind == Scatter.Kind.LUMINOUS_GRASS or (kind == Scatter.Kind.GRASS and enabled):
 			override = painter.grass
 		elif enabled:
-			override = painter.foliage if blades else painter.solid
-		batches[batch].material_override = override
+			var base_material: BaseMaterial3D = node.multimesh.mesh.surface_get_material(0) as BaseMaterial3D
+			var two_sided: bool = base_material != null and base_material.cull_mode == BaseMaterial3D.CULL_DISABLED
+			override = painter.foliage if two_sided else painter.solid
+		node.material_override = override
 
 
 func count_active() -> int:

@@ -82,11 +82,16 @@ func _run() -> void:
 			await process_frame
 		var canopy: int = 0
 		var kinds: Dictionary[int, bool] = {}
+		var palm: MultiMeshInstance3D
 		for batch: int in chunk.nature.batches:
-			var kind: int = Demo.Manager.Scatter.kind_of(batch)
+			var kind: int = Scatter.kind_of(batch)
+			var node: MultiMeshInstance3D = chunk.nature.batches[batch]
 			kinds[kind] = true
-			if Demo.Manager.Scatter.is_canopy(kind):
-				canopy += chunk.nature.batches[batch].multimesh.instance_count
+			if Scatter.is_canopy(kind):
+				canopy += node.multimesh.instance_count
+			if kind == Scatter.Kind.PALM and biome == 3:
+				_check(node.material_override == _demo.stream.painter.foliage, "palmeira tropical usa folhagem de duas faces")
+				palm = node
 		if biome == 3:
 			_check(Demo.Manager.Scatter.Kind.PALM in kinds, "palmeiras instanciadas pelo streaming tropical")
 		if biome == 4:
@@ -117,6 +122,8 @@ func _run() -> void:
 				await process_frame
 			_demo.laboratory.visible = show_hud
 			await _capture(output.path_join("bioma_%02d.png" % (biome + 1)))
+			if palm != null:
+				await _capture_palm(palm, output)
 		if biome == 11:
 			_verify_luminous_coverage(atlas)
 			_check(float(_demo.stream._water_material.get_shader_parameter(&"sunlight")) > 0.75,
@@ -207,6 +214,25 @@ func _near_has_swamp_trees() -> bool:
 			if Scatter.kind_of(batch) == Scatter.Kind.SWAMP_TREE:
 				return true
 	return false
+
+
+func _capture_palm(node: MultiMeshInstance3D, output: String) -> void:
+	var instance: Transform3D = node.multimesh.get_instance_transform(0)
+	var bounds: AABB = node.multimesh.mesh.get_aabb()
+	var target: Vector3 = node.to_global(instance * Vector3(bounds.get_center().x, bounds.end.y * 0.89, bounds.get_center().z))
+	var camera := Camera3D.new()
+	var original: Camera3D = root.get_camera_3d()
+	root.add_child(camera)
+	camera.position = node.to_global(instance.origin) + Vector3(4.4, 1.7, 5.8)
+	camera.look_at(target)
+	camera.make_current()
+	var material: Material = node.material_override
+	node.material_override = _demo.stream.painter.solid
+	await _capture(output.path_join("copa_palmeira_uma_face.png"))
+	node.material_override = material
+	await _capture(output.path_join("copa_palmeira_duas_faces.png"))
+	original.make_current()
+	camera.queue_free()
 
 
 func _capture_undergrowth(node: MultiMeshInstance3D, path: String, height: float) -> void:

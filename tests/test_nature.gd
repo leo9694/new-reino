@@ -7,6 +7,7 @@ const Job = preload("res://world/chunk_job.gd")
 const Climate = preload("res://procedural/biomes/climate.gd")
 const Scatter = preload("res://procedural/biomes/scatter.gd")
 const Library = preload("res://rendering/nature_library.gd")
+const Nature = preload("res://rendering/chunk_nature.gd")
 
 const SEEDS: Array[int] = [0, 1, -42, 28491, 2147483647]
 var failures: int
@@ -70,8 +71,51 @@ func _initialize() -> void:
 			for tier: int in range(3):
 				var landmark: AABB = bank.mesh_for(kind, tier, 1).get_aabb()
 				check(landmark.size.y > common.size.y * 2.5, "marco rochoso reconhecível em todos os LODs")
+	_check_regional_foliage(bank)
 	print("Natureza: %d seeds, %d falhas." % [SEEDS.size(), failures])
 	quit(1 if failures > 0 else 0)
+
+
+func _check_regional_foliage(bank: Library) -> void:
+	var nature := Nature.new()
+	var painter := Nature.Painter.new()
+	var crowns: int = 0
+	for kind: int in range(Scatter.VARIANTS.size()):
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = MultiMesh.new()
+		node.multimesh.mesh = bank.mesh_for(kind)
+		nature.batches[kind] = node
+		if not Scatter.is_canopy(kind) or kind == Scatter.Kind.CACTUS:
+			continue
+		for variant: int in range(Scatter.VARIANTS[kind]):
+			for tier: int in range(3):
+				var mesh: ArrayMesh = bank.mesh_for(kind, tier, variant)
+				var data: Array = mesh.surface_get_arrays(0)
+				var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+				var materials: PackedVector2Array = data[Mesh.ARRAY_TEX_UV]
+				var bounds := AABB()
+				for index: int in range(vertices.size()):
+					if int(materials[index].x) in [Library.MaterialIds.Kind.LEAF, Library.Regional.DECIDUOUS_LEAF]:
+						bounds = bounds.expand(vertices[index]) if bounds != AABB() else AABB(vertices[index], Vector3.ZERO)
+				var context: String = "copa do objeto %d, LOD %d, variante %d" % [kind, tier, variant]
+				check(bounds.end.y > mesh.get_aabb().end.y * 0.6 and bounds.size.x > 0.3 and bounds.size.z > 0.3,
+						"folhagem presente no alto: " + context)
+				if kind == Scatter.Kind.PALM:
+					check(bounds.size.y > 1.0, "folhas arqueadas: " + context)
+					_check_mesh(bank, kind, tier, variant)
+				crowns += 1
+	nature.apply_materials(painter, true)
+	for kind: int in nature.batches:
+		var node: MultiMeshInstance3D = nature.batches[kind]
+		var base: BaseMaterial3D = node.multimesh.mesh.surface_get_material(0) as BaseMaterial3D
+		if base.cull_mode == BaseMaterial3D.CULL_DISABLED:
+			var override: ShaderMaterial = node.material_override as ShaderMaterial
+			check(override != null and override.shader == painter.foliage.shader, "material de duas faces preservado: %d" % kind)
+		if kind in [Scatter.Kind.PALM, Scatter.Kind.REEDS]:
+			check(node.material_override == painter.foliage, "folhagem Painterly nas duas faces: %d" % kind)
+		node.free()
+	nature.batches.clear()
+	print("Copas verificadas: %d combinações de espécie, variante e LOD." % crowns)
 
 
 func _triangle_height(job: Job, local: Vector2) -> float:

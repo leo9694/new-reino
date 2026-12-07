@@ -36,7 +36,7 @@ static func palm(mesh: Builder, variant: int, tier: int) -> void:
 		var reach: float = 2.15 + (index % 3) * 0.54
 		var elbow: Vector3 = top + ray * reach * 0.46 + Vector3.UP * (0.68 - (index % 3) * 0.12)
 		var end: Vector3 = top + ray * reach - Vector3.UP * (0.25 + index % 2 * 0.40)
-		_blade(mesh, top, elbow, end, ray, 0.43 if tier < 2 else 0.32, shade, light, tier)
+		_blade(mesh, top, elbow, end, ray, 0.43 if tier < 2 else 0.32, shade, light, tier, true)
 
 
 static func titan_tree(mesh: Builder, variant: int, tier: int) -> void:
@@ -334,10 +334,10 @@ static func _wildflower_petal(mesh: Builder, center: Vector3, axis: Vector3, up:
 
 
 static func _blade(mesh: Builder, base: Vector3, bend: Vector3, tip: Vector3, outward: Vector3,
-		width: float, bottom: Color, top: Color, tier: int) -> void:
+		width: float, bottom: Color, top: Color, tier: int, keep_bend: bool = false) -> void:
 	var side: Vector3 = outward.cross(Vector3.UP) * width
 	var normal: Vector3 = outward * -0.65 + Vector3.UP
-	if tier > 0:
+	if tier > 0 and not keep_bend:
 		var up := PackedVector3Array([normal.normalized(), normal.normalized(), normal.normalized()])
 		mesh.painted_triangle(base - side, base + side, tip, up, PackedColorArray([bottom, bottom, top]), 0.24)
 		return
@@ -345,7 +345,7 @@ static func _blade(mesh: Builder, base: Vector3, bend: Vector3, tip: Vector3, ou
 	var right: Vector3 = bend + side * 0.66
 	var smooth := PackedVector3Array([normal.normalized(), normal.normalized(), normal.normalized()])
 	var middle: Color = bottom.lerp(top, 0.43)
-	if width >= 0.035:
+	if width >= 0.035 and tier == 0:
 		var ridge: Vector3 = bend + smooth[0] * width * 0.31
 		var lit: Color = middle.lerp(top, 0.18)
 		mesh.painted_triangle(base - side, base + side, ridge, smooth, PackedColorArray([bottom, bottom, lit]), 0.46)

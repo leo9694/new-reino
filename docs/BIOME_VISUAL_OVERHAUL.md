@@ -29,6 +29,10 @@ Os depósitos cristalinos substituem os antigos marcos rochosos altos na geraç�
 
 Na floresta temperada, as copas passaram a usar o calendário local para variar entre verde novo, verde fechado, cobre e tons frios. A cobertura de folhas no solo ganha peso no outono. No pântano, as folhas flutuantes próximas consultam a profundidade efetiva e acompanham o nível publicado da água.
 
+Na Floresta Tropical, o acabamento Painterly respeita o material de duas faces das palmeiras. A correção também vale para os juncos. As folhas das palmeiras mantêm a curvatura nos modelos simplificados, com 18 triângulos adicionais por palmeira no LOD intermediário e 14 no distante. As malhas continuam compartilhadas. O teste de natureza verifica a folhagem de 72 combinações de árvore, variante e LOD. A comparação abaixo alterna o material na mesma malha, câmera e seed `-1252060816`.
+
+[Copa com o material anterior](screenshots/biome-overhaul/antes/copa_palmeira.png) · [Copa com o material corrigido](screenshots/biome-overhaul/depois/copa_palmeira.png)
+
 Na Floresta Luminescente, todos os tufos de grama têm pontas turquesa ou violáceas. Eles usam o mesmo vento, a mesma projeção ecológica e o mesmo LOD da grama comum. Em rios e lagos, o brilho azul-turquesa segue as ondulações e aumenta à noite. A máscara da água é interpolada a partir do atlas. [Lago e gramíneas às 23h](screenshots/biome-overhaul/depois/bioma_12_agua.png)
 
 ## Galeria comparativa
@@ -79,6 +83,8 @@ A primeira medição da reformulação encontrou o limite de parâmetros por ins
 Com os tufos luminescentes, a build `4c824d1` registrou 118,44 FPS de média, 63,23 FPS no 1% low, p95 de 9,37 ms, p99 de 13,05 ms e pico de 538,3 MiB no mesmo roteiro. A preparação levou 51,73 s, e a geração média dos 49 chunks foi de 195,34 ms. O teste gráfico confirmou a baixa emissão de dia e a ativação à noite.
 
 Com toda a grama e a água luminescentes, a build `3f65493` registrou 61,60 FPS de média, 27,05 FPS no 1% low, p95 de 27,07 ms, p99 de 33,49 ms e pico de 556,5 MiB. A preparação levou 97,54 s. Outra instância da Godot estava em execução durante a medição, que descreve o desempenho sob essa carga compartilhada.
+
+Na build de trabalho sobre `e22784a` com a correção das copas, `./Medir.ps1 -Perfil Leve -Regional -Seed -1252060816` percorreu a Floresta Baixa, o Grande Deserto e a Savana Dourada com raio 3 e sombras ligadas. A média ficou entre 116,01 e 116,71 FPS nas câmeras fixas. A travessia de 128 m na Floresta Baixa registrou 77,70 FPS, p95 de 22,23 ms e p99 de 33,59 ms. A geração levou 185,68 ms em média para 210 chunks e a RAM residente chegou a 626,6 MiB. Mesma Intel UHD, i5-1235U, Godot 4.7.2 Compatibility e resolução de 1280 × 720. O teste gráfico visitou os 12 destinos da mesma seed e confirmou a correção na Floresta Tropical.
 
 ## Limites da revisão
 
