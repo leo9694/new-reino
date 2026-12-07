@@ -118,6 +118,9 @@ func _run() -> void:
 			_demo.laboratory.visible = show_hud
 			await _capture(output.path_join("bioma_%02d.png" % (biome + 1)))
 		if biome == 11:
+			_verify_luminous_coverage(atlas)
+			_check(float(_demo.stream._water_material.get_shader_parameter(&"sunlight")) > 0.75,
+					"a água recebe luz diurna")
 			_check(float(_demo.stream.painter.luminous.get_shader_parameter(&"night_emission")) < 0.25,
 					"a emissão é baixa durante o dia")
 			_check(float(_demo.stream.painter.grass.get_shader_parameter(&"night_emission")) < 0.25,
@@ -128,6 +131,8 @@ func _run() -> void:
 					"o céu noturno ativa emissão")
 			_check(float(_demo.stream.painter.grass.get_shader_parameter(&"night_emission")) > 0.65,
 					"o céu noturno ativa a emissão da grama")
+			_check(float(_demo.stream._water_material.get_shader_parameter(&"sunlight")) < 0.35,
+					"o céu noturno ativa o brilho da água")
 			if not output.is_empty():
 				await _capture(output.path_join("bioma_12_noite.png"))
 				var featured: MultiMeshInstance3D = _visible_luminous().get(Scatter.Kind.LUMINOUS_MUSHROOM)
@@ -161,6 +166,36 @@ func _visible_luminous() -> Dictionary[int, MultiMeshInstance3D]:
 			if kind in LUMINOUS_KINDS and node.is_visible_in_tree() and node.material_override == material:
 				result[kind] = node
 	return result
+
+
+func _verify_luminous_coverage(atlas: Atlas) -> void:
+	var grass: int = 0
+	var ordinary: int = 0
+	var water: int = 0
+	for key: Vector2i in _demo.stream.chunks:
+		if (key - _demo.stream.center).length_squared() > 4:
+			continue
+		var chunk: Demo.Manager.Chunk = _demo.stream.chunks[key]
+		var origin: Vector2 = Vector2(key) * Demo.Manager.Job.SIZE
+		if chunk.water != null:
+			var glow: Variant = chunk.water.get_instance_shader_parameter(&"biome_water_glow")
+			water += int(glow is Vector4 and glow.length_squared() > 0.0)
+		for batch: int in chunk.nature.batches:
+			var kind: int = Scatter.kind_of(batch)
+			if kind not in [Scatter.Kind.GRASS, Scatter.Kind.LUMINOUS_GRASS, Scatter.Kind.DRY]:
+				continue
+			if kind == Scatter.Kind.DRY and Scatter.variant_of(batch) != 1:
+				continue
+			var instances: MultiMesh = chunk.nature.batches[batch].multimesh
+			for i: int in range(instances.instance_count):
+				var point: Vector3 = instances.get_instance_transform(i).origin
+				if atlas.region_at(origin + Vector2(point.x, point.z)) == 11:
+					grass += 1
+					ordinary += int(kind != Scatter.Kind.LUMINOUS_GRASS)
+	_check(grass > 0 and ordinary == 0, "todos os %d tufos no bioma são bioluminescentes (%d comuns)" % [grass, ordinary])
+	if _demo.settings.world_seed == -1252060816:
+		_check(water > 0, "o lago da seed de referência recebe máscara de bioluminescência")
+	print("Bioluminescência · %d tufos · %d tufos comuns · %d chunks de água com brilho" % [grass, ordinary, water])
 
 
 func _near_has_swamp_trees() -> bool:

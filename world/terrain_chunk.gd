@@ -61,6 +61,8 @@ func publish(job: Job, material: Material, contact_material: Material, water_mat
 				water.set_instance_shader_parameter(&"biome_water_ne", job.water_style[1])
 				water.set_instance_shader_parameter(&"biome_water_sw", job.water_style[2])
 				water.set_instance_shader_parameter(&"biome_water_se", job.water_style[3])
+				if job.water_glow != Vector4.ZERO:
+					water.set_instance_shader_parameter(&"biome_water_glow", job.water_glow)
 			water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(water)
 			_water_lakes.assign(job.water_mesh.lakes)

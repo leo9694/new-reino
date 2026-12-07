@@ -25,6 +25,7 @@ var paint_uv := PackedVector2Array()
 var uv := PackedVector2Array()
 var biome_surface := PackedFloat32Array()
 var water_style := PackedVector4Array()
+var water_glow := Vector4.ZERO
 var biome_recipe: int = -1
 var groups: Dictionary[int, Array] = {}
 var work_usec: int
@@ -64,7 +65,9 @@ func _init(field: Field, key: Vector2i, topology: PackedInt32Array, amplitude: f
 		biome_surface.resize(grid.vertices.size() * 2)
 		if riverbed != null:
 			for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
-				water_style.append(Biomes.water_style(field.climate.atlas.weights(_origin + corner * SIZE)))
+				var weights: PackedFloat32Array = field.climate.atlas.weights(_origin + corner * SIZE)
+				water_glow[water_style.size()] = weights[11]
+				water_style.append(Biomes.water_style(weights))
 
 
 func advance(deadline: int) -> bool:

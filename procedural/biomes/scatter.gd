@@ -93,7 +93,8 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 			clampf(climate.humidity + marsh * 0.18, 0.0, 1.0), climate.desert)
 	if climate.biome >= 2:
 		kind = _regional_kind(climate, band, roll, patch, kind)
-	if kind == Kind.GRASS and climate.biome == 11 and _blooms.get_noise_2d(point.x, point.y) > 0.06:
+	var fill_grass: bool = kind == Kind.GRASS
+	if band == 2 and climate.biome == 11 and kind in [Kind.GRASS, Kind.DRY]:
 		kind = Kind.LUMINOUS_GRASS
 	if band == 2 and not desert and path < 0.42 and climate.slope < 0.13 and climate.biome not in [7, 8, 11]:
 		_add_wildflowers(groups, cell, local, point, patch, growth, kind == Kind.FLOWER,
@@ -134,7 +135,7 @@ func candidate(cell: Vector2i, band: int, key: Vector2i, field: Field, surface: 
 		var ground: Color = pigment_at.call(local)
 		var multiplier := Color(0.74 + ground.r * 0.32, 0.72 + ground.g * 0.39, 0.78 + ground.b * 0.52)
 		placement.tint *= multiplier
-		if path < 0.40:
+		if fill_grass and path < 0.40:
 			_fill_grass(groups, variant, local, point, size, patch, climate.desert, field, surface, appearance, multiplier, moisture_at)
 
 
@@ -235,7 +236,10 @@ func _fill_grass(groups: Dictionary[int, Array], variant: int, local: Vector2, p
 		var blade: Placement = _make_placement(Kind.GRASS, variant, neighbor, sample.x, blade_size, rng)
 		if moisture_at.is_valid() and float(moisture_at.call(neighbor)) < 0.0:
 			continue
-		_append_placement(groups, Kind.GRASS, variant, blade)
+		var nearby_kind: int = Kind.GRASS
+		if field.climate.atlas != null and field.climate.atlas.region_at(absolute) == 11:
+			nearby_kind = Kind.LUMINOUS_GRASS
+		_append_placement(groups, nearby_kind, variant, blade)
 		blade.tint *= multiplier
 
 

@@ -13,6 +13,7 @@ instance uniform vec4 biome_water_nw;
 instance uniform vec4 biome_water_ne;
 instance uniform vec4 biome_water_sw;
 instance uniform vec4 biome_water_se;
+instance uniform vec4 biome_water_glow = vec4(0.0);
 uniform bool show_water = true;
 uniform bool camera_submerged = false;
 uniform bool show_falls = true;
@@ -33,10 +34,13 @@ varying vec4 water_data;
 varying float wet_depth;
 varying flat float lake_mask;
 varying vec4 biome_water;
+varying float water_glow;
 
 void vertex() {
 	vec2 tile = clamp(VERTEX.xz * (1.0 / 64.0), vec2(0.0), vec2(1.0));
 	biome_water = mix(mix(biome_water_nw, biome_water_ne, tile.x), mix(biome_water_sw, biome_water_se, tile.x), tile.y);
+	water_glow = mix(mix(biome_water_glow.x, biome_water_glow.y, tile.x),
+			mix(biome_water_glow.z, biome_water_glow.w, tile.x), tile.y);
 	world_point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_point.xz += world_offset;
 	current = UV;
@@ -127,6 +131,13 @@ void fragment() {
 		ALPHA = mix(0.96, 0.66, facing) * edge;
 	}
 	ALBEDO *= mix(vec3(0.29, 0.36, 0.55), vec3(1.0), sunlight);
+	if (painted && FRONT_FACING && water_glow > 0.01) {
+		float night = 1.0 - smoothstep(0.10, 0.70, sunlight);
+		float streaks = smoothstep(0.52, 0.95, wash.x) * smoothstep(0.32, 0.78, wash.y);
+		float shimmer = min(1.0, streaks * 1.15 + shore * 0.53 + waterfall * 0.18);
+		vec3 glow = mix(vec3(0.06, 0.45, 0.82), vec3(0.04, 0.89, 0.68), shimmer);
+		ALBEDO += glow * water_glow * (0.047 + (0.21 + shimmer * detail * 0.48) * night);
+	}
 	if (lake_mask > 0.5 && regional_ice > 0.0) {
 		float veins = abs(sin(world_point.x * 0.73 + sin(world_point.z * 0.37) * 2.0));
 		vec3 ice = mix(vec3(0.37, 0.58, 0.72), vec3(0.72, 0.87, 0.94), smoothstep(0.68, 0.98, veins));

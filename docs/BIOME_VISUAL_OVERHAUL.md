@@ -29,7 +29,7 @@ Os depósitos cristalinos substituem os antigos marcos rochosos altos na geraç�
 
 Na floresta temperada, as copas passaram a usar o calendário local para variar entre verde novo, verde fechado, cobre e tons frios. A cobertura de folhas no solo ganha peso no outono. No pântano, as folhas flutuantes próximas consultam a profundidade efetiva e acompanham o nível publicado da água.
 
-Na Floresta Luminescente, manchas procedurais transformam parte dos tufos existentes em gramíneas com pontas turquesa ou violáceas. Elas usam o mesmo vento, a mesma projeção ecológica e o mesmo LOD da grama comum. A emissão acompanha a luz do dia. [Tufos às 23h](screenshots/biome-overhaul/depois/bioma_12_grama.png)
+Na Floresta Luminescente, todos os tufos de grama têm pontas turquesa ou violáceas. Eles usam o mesmo vento, a mesma projeção ecológica e o mesmo LOD da grama comum. Em rios e lagos, o brilho azul-turquesa segue as ondulações e aumenta à noite. A máscara da água é interpolada a partir do atlas.
 
 ## Galeria comparativa
 
