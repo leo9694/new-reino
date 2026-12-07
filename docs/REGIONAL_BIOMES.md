@@ -1,6 +1,6 @@
 # Etapa 15 — Biomas regionais no mundo jogável
 
-O jogo abre com a geração regional de 12 biomas. Se o último save ativo for clássico, a primeira abertura prepara uma versão regional com a mesma seed, dimensões, posição em terra firme e horário. A geografia mudou, então o clima, a hidrologia e a ecologia passam a usar o estado inicial da versão regional. Se a posição a pé ficar no mar, o jogador começa na Floresta Baixa. O save clássico continua disponível na lista com seu WorldID de origem. Em **F1 → Biomas**, escolha um destino e clique em **Viajar para o bioma selecionado**.
+O jogo abre com a receita regional vigente. Se o último save ativo usar uma receita anterior, a primeira abertura prepara a versão atual com a mesma seed, dimensões, posição em terra firme e horário. A geografia mudou, então o clima, a hidrologia e a ecologia passam a usar o estado inicial da nova receita. Se a posição a pé ficar no mar, o jogador começa na Floresta Baixa. O save anterior continua disponível na lista com seu WorldID de origem. Em **F1 → Biomas**, escolha um destino e clique em **Viajar para o bioma selecionado**. [Reformulação visual e galeria comparativa](BIOME_VISUAL_OVERHAUL.md)
 
 A tecla **M** mostra a cor do bioma dominante em cada ponto e a legenda dos 12 biomas. O mundo continua misturando relevo, vegetação e pigmentos nas transições. O mapa dos saves anteriores mantém a aparência clássica, identificada pelo título. [Mapa regional no jogo](screenshots/phase15/mapa_biomas.png)
 

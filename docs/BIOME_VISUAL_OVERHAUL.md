@@ -1,0 +1,79 @@
+# Reformulação visual dos biomas
+
+## Geração no mundo jogável
+
+A receita regional v2 conserva os contornos e destinos do atlas v1. As novas formas de relevo são combinadas com pesos contínuos em coordenadas globais. O deserto ganha dunas mais largas e cortes arenosos, as cordilheiras ganham cristas altas, a savana perde parte do relevo de fundo e o pântano ganha baixadas e canais. A hidrologia usa esse terreno para rotear vazão e calcular volume e nível das depressões. Na região alagada, ela admite bacias mais rasas. O solo e a vegetação continuam consultando inundação e umidade.
+
+A abertura prepara a v2 automaticamente se o último mundo era anterior. A seed, as dimensões e o relógio passam para outro WorldID. A posição a pé é reprojetada para o terreno novo, com retorno ao ponto de entrada caso ela caia no mar. A simulação de água, flora e clima da nova geografia recomeça nesse WorldID. Os arquivos anteriores seguem acessíveis pela lista de saves.
+
+## Identidades visuais
+
+| Bioma | Relevo, solo e flora |
+| --- | --- |
+| Floresta Baixa | Colinas, manchas de verde luminoso, terra clara e árvores arredondadas |
+| Grande Deserto | Dunas mais largas, cortes de terracota, cristas de areia e cristais âmbar |
+| Floresta Equatorial | Dossel alto e fechado, raízes tabulares, trepadeiras pendentes e manchas orgânicas escuras |
+| Floresta Tropical | Solo avermelhado, palmeiras, árvores frutíferas e clareiras com mais flores |
+| Floresta dos Titãs | Gigantes de 35 m antes da variação de escala, raízes largas, samambaias grandes e depósitos violetas |
+| Floresta Temperada | Copas caducifólias, solo de cobre e padrões de serrapilheira |
+| Floresta Boreal | Coníferas em cone, sub-bosque escuro, musgo e cristais azul-gelo |
+| Tundra Glacial | Solo congelado, flores rasteiras e depósitos ciano |
+| Cordilheiras Alpinas | Picos mais altos, paredes de pedra cinza-azulada, cascalho e vegetação esparsa |
+| Savana Dourada | Relevo mais aberto, gramíneas altas e árvores de copa larga |
+| Pântano Ancestral | Baixada com lama escura, água lenta, raízes arqueadas, musgo pendente e folhas flutuantes |
+| Floresta Luminescente | Raízes e cascas com emissão, frutos pendentes, copas azuladas, cristais e manchas emissivas no solo |
+
+Os 12 materiais regionais usam superfícies procedurais de 64 × 64, repetição periódica e mipmaps. O banco existente gera as imagens em segundo plano e publica um array de texturas compartilhado. A influência regional diminui nas fronteiras e nas encostas. A umidade vem do mesmo campo usado para as margens. A lama, os depósitos congelados, a serrapilheira e as dunas usam padrões distintos. A água interpola tons por vértice a partir do atlas.
+
+Os depósitos cristalinos substituem os antigos marcos rochosos altos na geração regional. A malha compartilhada contém prismas de quatro a seis lados com pontas inclinadas e fragmentos menores. O espaçamento continua seguindo a geologia do espalhador. A flora mantém projeção por cobertura ecológica, MultiMesh e LOD. As variantes botânicas preservam SpeciesID, família e gênero enquanto ajustam formatos de folha e copa. Os efeitos emissivos usam shaders compartilhados.
+
+Na floresta temperada, as copas passaram a usar o calendário local para variar entre verde novo, verde fechado, cobre e tons frios. A cobertura de folhas no solo ganha peso no outono. No pântano, as folhas flutuantes próximas consultam a profundidade efetiva e acompanham o nível publicado da água.
+
+## Galeria comparativa
+
+Seed `-1252060816`, perfil Leve, 1280 × 720, sombras ligadas e Godot 4.7.2 Compatibility. O teste visita os destinos pelo laboratório, usa o rumo original da câmera, mantém o horário em 12h nas visitas diurnas e captura a Floresta Luminescente também às 23h. O piso novo altera a altura absoluta da câmera. As imagens estão sem a identificação do HUD.
+
+| Bioma | Antes | Depois |
+| --- | --- | --- |
+| Floresta Baixa | [Abrir](screenshots/biome-overhaul/antes/bioma_01.png) | [Abrir](screenshots/biome-overhaul/depois/bioma_01.png) |
+| Grande Deserto | [Abrir](screenshots/biome-overhaul/antes/bioma_02.png) | [Abrir](screenshots/biome-overhaul/depois/bioma_02.png) |
+| Floresta Equatorial | [Abrir](screenshots/biome-overhaul/antes/bioma_03.png) | [Abrir](screenshots/biome-overhaul/depois/bioma_03.png) |
+| Floresta Tropical | [Abrir](screenshots/biome-overhaul/antes/bioma_04.png) | [Abrir](screenshots/biome-overhaul/depois/bioma_04.png) |
+| Floresta dos Titãs | [Abrir](screenshots/biome-overhaul/antes/bioma_05.png) | [Abrir](screenshots/biome-overhaul/depois/bioma_05.png) |
+| Floresta Temperada | [Abrir](screenshots/biome-overhaul/antes/bioma_06.png) | [Abrir](screenshots/biome-overhaul/depois/bioma_06.png) |
+| Floresta Boreal | [Abrir](screenshots/biome-overhaul/antes/bioma_07.png) | [Abrir](screenshots/biome-overhaul/depois/bioma_07.png) |
+| Tundra Glacial | [Abrir](screenshots/biome-overhaul/antes/bioma_08.png) | [Abrir](screenshots/biome-overhaul/depois/bioma_08.png) |
+| Cordilheiras Alpinas | [Abrir](screenshots/biome-overhaul/antes/bioma_09.png) | [Abrir](screenshots/biome-overhaul/depois/bioma_09.png) |
+| Savana Dourada | [Abrir](screenshots/biome-overhaul/antes/bioma_10.png) | [Abrir](screenshots/biome-overhaul/depois/bioma_10.png) |
+| Pântano Ancestral | [Abrir](screenshots/biome-overhaul/antes/bioma_11.png) | [Abrir](screenshots/biome-overhaul/depois/bioma_11.png) |
+| Floresta Luminescente, 12h | [Abrir](screenshots/biome-overhaul/antes/bioma_12.png) | [Abrir](screenshots/biome-overhaul/depois/bioma_12.png) |
+| Floresta Luminescente, 23h | [Abrir](screenshots/biome-overhaul/antes/bioma_12_noite.png) | [Abrir](screenshots/biome-overhaul/depois/bioma_12_noite.png) |
+
+## Validação ambiental
+
+A regressão headless incluiu clima, hidrologia, materiais, flora, persistência e streaming. A auditoria de destinos usou 141 seeds. Nos arredores do Pântano Ancestral, a auditoria visitou cinco quadrículas hidrográficas por seed e conferiu a altura do fundo e o volume relativo à capacidade das bacias.
+
+| Seed do pântano | Células em bacias | Trechos de água | Volume inicial amostrado |
+| --- | ---: | ---: | ---: |
+| -1252060816 | 7.994 | 3.192 | 393.740,6 m³ |
+| 28491 | 8.053 | 4.365 | 407.885,5 m³ |
+| 19 | 3.973 | 4.189 | 153.545,9 m³ |
+
+## Desempenho
+
+`./Medir.ps1 -Perfil Leve -Luminescencia -Seed -1252060816`. Câmera fixa às 23h em XZ (2000, -6000), 10 segundos após o streaming, raio 3, sombras ligadas e 1280 × 720. Godot 4.7.2 Compatibility, Intel Core i5-1235U, Intel UHD Graphics e 16 GB. Builds `df486a3` e `7bf509f`.
+
+| Medida | Antes | Depois |
+| --- | ---: | ---: |
+| FPS médio | 118,62 | 119,81 |
+| 1% low | 67,37 FPS | 85,57 FPS |
+| Frame time p95 | 9,48 ms | 9,13 ms |
+| Frame time p99 | 13,93 ms | 9,61 ms |
+| Geração média de 49 chunks | 93,95 ms | 83,08 ms |
+| Pico de RAM residente | 521,9 MiB | 541,9 MiB |
+
+A primeira medição da reformulação encontrou o limite de parâmetros por instância do Compatibility. As copas sazonais passaram a usar os dados da malha, e os parâmetros de bioma ficaram restritos ao material de terreno. Os números descrevem a cena noturna depois do streaming. A travessia prolongada e o custo isolado dos outros biomas seguem sem medição nesta revisão.
+
+## Limites da revisão
+
+A inspeção mostrou áreas tropicais mais abertas em encostas e diferenças de composição com a seed. As quedas d’água seguem a rede de drenagem existente e aparecem conforme a geografia. As comunidades emissivas do solo e os efeitos de água foram validados nas capturas e consultas locais. A estabilidade genética e hídrica em escalas de séculos permanece nos ensaios de fundação.
