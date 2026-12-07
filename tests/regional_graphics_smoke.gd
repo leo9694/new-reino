@@ -276,9 +276,13 @@ func _capture_other_region(atlas: Atlas, biome: int, output: String) -> void:
 	if secondary == destination:
 		return
 	_demo.locate_geography(secondary)
+	await process_frame
+	var key := Vector2i((secondary / Demo.Manager.Job.SIZE).floor())
 	var deadline: int = Time.get_ticks_msec() + 50000
-	while _demo.stream.busy() and Time.get_ticks_msec() < deadline:
+	while (_demo.stream.center != key or not _demo.stream.ready_to_walk(_demo.explorer.position)
+			or _demo.stream.busy()) and Time.get_ticks_msec() < deadline:
 		await process_frame
+	_check(_demo.stream.ready_to_walk(_demo.explorer.position), "segunda região publicada em " + Atlas.NAMES[biome])
 	await _capture(output.path_join("bioma_%02d_outra_regiao.png" % (biome + 1)))
 
 
