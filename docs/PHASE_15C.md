@@ -50,15 +50,20 @@ Capturas do mundo jogável com Godot 4.7.2 Compatibility, Intel UHD, 1280 × 720
 
 | Registro | Cena |
 | --- | --- |
+| Doze biomas | [Galeria dos perfis submersos](screenshots/phase15c/galeria-submersa.jpg), capturada com raio 1 em todos os destinos |
 | Floresta Luminescente | [Superfície](screenshots/phase15c/luminescente-superficie.png), [submersa de dia](screenshots/phase15c/luminescente-dia.png) e [à noite](screenshots/phase15c/luminescente-noite.png) |
 | Oceano | [Plataforma oceânica](screenshots/phase15c/oceano.png) |
 | Pântano Ancestral | [Leito turvo](screenshots/phase15c/habitat-10.png) e comparação entre [15B](screenshots/phase15c/pantano-antes.png) e [15C](screenshots/phase15c/pantano-depois.png) |
-| Tundra Glacial | [Lago da tundra](screenshots/phase15c/habitat-07.png) |
-| Ecótono terrestre | [Entrada](screenshots/phase15c/ecotone-1.png), [centro](screenshots/phase15c/ecotone-2.png) e [saída](screenshots/phase15c/ecotone-3.png), com 180 m entre cada ponto |
+| Tundra Glacial | [Lago da tundra](screenshots/phase15c/habitat-07.png) e [vista por baixo do gelo](screenshots/phase15c/tundra-sob-gelo.png), após 28 h de frio controlado a −14 °C no modelo hídrico |
+| Ecótono terrestre | [Entrada](screenshots/phase15c/ecotone-1.png), [centro](screenshots/phase15c/ecotone-2.png) e [saída](screenshots/phase15c/ecotone-3.png) de uma travessia contínua, com 180 m entre cada ponto |
+| Encontro triplo | [Três influências no mesmo vale](screenshots/phase15c/ecotono-triplo.png), aproximadamente 34%, 33% e 33% |
+| Rio em ecótono | [Canal em fronteira regional](screenshots/phase15c/rio-na-fronteira.png), com mistura de flora e pigmentação nas margens |
 
 As capturas distinguem a água fria da tundra do leito turvo do pântano, e mostram a emissão noturna de flora aquática da Floresta Luminescente. Os perfis continuam com contraste e densidade distintos, incluindo fundos oceânicos escuros e esparsos. Na primeira tentativa, um parâmetro de shader compartilhado esgotou o limite de instâncias do Compatibility. A corrente passou para os dados do próprio MultiMesh. O roteiro de mergulho, saída e ecótono repetiu com zero falhas e registrou 102 exemplares de flora submersa no entorno da Floresta Luminescente. A renderização reutiliza o lote de clima para partículas de suspensão, com até 48 partículas próximas da câmera.
 
 A comparação do pântano usa XZ `(-20996, 2988)`, altura de câmera `-9,87 m`, cerca de `0,60 m` abaixo da superfície, a mesma orientação e raio 2 para os dois builds. A rocha e o relevo de referência mantêm a posição. A revisão mostra sedimento esverdeado, vegetação apoiada no leito e partículas de suspensão.
+
+A galeria dos 12 destinos passou com zero falhas, do pântano raso a um lago alpino de 21,11 m. As imagens confirmam contrastes de substrato, cor e cobertura. Lagos profundos e oásis têm vegetação mais esparsa. Algumas margens permanecem angulares quando vistas de perto, especialmente junto de rochas grandes e saliências do leito.
 
 ## Desempenho
 
@@ -75,6 +80,12 @@ Roteiro `Medir.ps1 -Perfil Leve -Regional -Seed -1252060816 -PreparacaoSegundos 
 | Pico ambiental em travessia | 8,75 ms | 8,34 ms | 6,42 ms |
 
 Os pontos fixos dos dois ensaios ficaram entre 104,63 e 116,76 FPS. A travessia teve zero amostras sem colisão em ambos. A fase ficou abaixo de 1 GB de RAM no perfil Leve e acima de 60 FPS de média na travessia. A variação das duas rodadas e os 1% lows registram quadros abaixo da meta. O orçamento ambiental experimental de 2 ms ficou acima do alvo no p99. O campo guarda máscaras compactas de adjacência para evitar amostragem de biomas sem influência e interpola por chunk quando seus quatro cantos pertencem à mesma célula do atlas.
+
+A revisão `f121400` foi medida no mesmo percurso com `-Travessia`, que dispensa as três vistas fixas e reduz o aquecimento e o conjunto de chunks gerados antes do trecho. Registrou **95,32 FPS** de média, 30,51 FPS no 1% low, p95 de 15,48 ms, p99 de 27,02 ms e 602,1 MiB de RAM de pico. A geração média ficou em 203,64 ms em 63 chunks. O p99 ambiental foi de 2,96 ms e o pico de 7,05 ms. O roteiro teve colisão disponível nas 76 amostras. As diferenças de preparo impedem comparar diretamente a média de geração dos 63 chunks com a dos 210 nos ensaios completos.
+
+No teste gráfico, dois trechos fixos de cinco segundos com a câmera submersa marcaram 77,30 FPS na Floresta Luminescente e 118,21 FPS na plataforma oceânica. O p95 / p99 foi de 19,29 / 22,45 ms no lago, com dois chunks pendentes, e de 11,87 / 14,01 ms no oceano, com a fila vazia. Esses números descrevem as duas vistas, com condições de geração e densidade visual diferentes.
+
+O teste final do oceano confirmou a correção da faixa clara no limite de visão e registrou 120,41 FPS de média, p95 de 8,89 ms e p99 de 9,36 ms, com a fila vazia. O domo passa a usar a cor submersa, enquanto a superfície marítima distante converge para o mesmo tom.
 
 ## Pendências para o próximo gate
 
