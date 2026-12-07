@@ -188,7 +188,8 @@ func _run() -> void:
 
 func _capture_signature(atlas: Atlas, biome: int, output: String) -> PhotoSubject:
 	var mineral: PhotoSubject = _find_subject(atlas, biome, [Scatter.Kind.CRYSTAL])
-	var flora: PhotoSubject = _find_subject(atlas, biome, [Scatter.Kind.SIGNATURE_MID])
+	var flora: PhotoSubject = _find_subject(atlas, biome, [Scatter.Kind.SIGNATURE_MID],
+			[1, 2, 0, 2, 0, 1, 2, 3, 1, 3, 0, 0][biome])
 	var low: PhotoSubject = _find_subject(atlas, biome, [Scatter.Kind.SIGNATURE_GROUND])
 	_check(mineral != null, "cristal publicado em " + Atlas.NAMES[biome])
 	_check(flora != null and low != null, "flora assinatura publicada em " + Atlas.NAMES[biome])
@@ -205,9 +206,19 @@ func _capture_signature(atlas: Atlas, biome: int, output: String) -> PhotoSubjec
 	return mineral
 
 
-func _find_subject(atlas: Atlas, biome: int, kinds: Array[int]) -> PhotoSubject:
+func _find_subject(atlas: Atlas, biome: int, kinds: Array[int], form: int = -1) -> PhotoSubject:
 	var best: PhotoSubject
 	var explorer: Vector3 = _demo.explorer.position
+	var trunks := PackedVector2Array()
+	for chunk: Demo.Manager.Chunk in _demo.stream.chunks.values():
+		for batch: int in chunk.nature.batches:
+			var kind: int = Scatter.kind_of(batch)
+			if not Scatter.is_canopy(kind) or kind == Scatter.Kind.CACTUS:
+				continue
+			var tree: MultiMeshInstance3D = chunk.nature.batches[batch]
+			for i: int in range(tree.multimesh.visible_instance_count):
+				var point: Vector3 = tree.to_global(tree.multimesh.get_instance_transform(i).origin)
+				trunks.append(Vector2(point.x, point.z))
 	for key: Vector2i in _demo.stream.chunks:
 		var chunk: Demo.Manager.Chunk = _demo.stream.chunks[key]
 		var origin: Vector2 = Vector2(key) * Demo.Manager.Job.SIZE
@@ -224,9 +235,18 @@ func _find_subject(atlas: Atlas, biome: int, kinds: Array[int]) -> PhotoSubject:
 				var placement: Transform3D = instances.get_instance_transform(i)
 				var point: Vector3 = node.to_global(placement.origin)
 				var distance: float = explorer.distance_squared_to(point)
+				if form >= 0 and variant % Scatter.Signature.FORMS_PER_BIOME != form:
+					distance += 2100.0
 				if best != null and distance >= best.distance:
 					continue
 				if atlas.region_at(origin + Vector2(placement.origin.x, placement.origin.z)) != biome:
+					continue
+				var floor_point := Vector2(point.x, point.z)
+				for trunk: Vector2 in trunks:
+					if trunk.distance_squared_to(floor_point) < (9.0 if biome in [4, 10] else 3.24):
+						distance += 3600.0
+						break
+				if best != null and distance >= best.distance:
 					continue
 				best = PhotoSubject.new()
 				best.distance = distance
@@ -242,12 +262,15 @@ func _capture_subject(subject: PhotoSubject, path: String) -> void:
 	var origin: Vector2 = Vector2(_demo.stream.anchor) * Demo.Manager.Job.SIZE
 	var best: Vector3
 	var rise: float = INF
-	for direction: Vector3 in [Vector3(0.68, 0.38, 0.74), Vector3(-0.68, 0.38, 0.74),
-			Vector3(0.68, 0.38, -0.74), Vector3(-0.68, 0.38, -0.74)]:
+	for direction: Vector3 in [Vector3(0.68, 0.50, 0.74), Vector3(-0.68, 0.50, 0.74),
+			Vector3(0.68, 0.50, -0.74), Vector3(-0.68, 0.50, -0.74)]:
 		var point: Vector3 = target + distance * direction
-		var plane: Vector2 = origin + Vector2(point.x, point.z)
-		var ground: float = _demo.stream.field.height(plane.x, plane.y)
-		var lift: float = maxf(0.0, ground - point.y + 0.28)
+		var lift: float = 0.0
+		for at: float in [0.28, 0.56, 0.80, 1.0]:
+			var view_point: Vector3 = target.lerp(point, at)
+			var plane: Vector2 = origin + Vector2(view_point.x, view_point.z)
+			var ground: float = _demo.stream.field.height(plane.x, plane.y)
+			lift = maxf(lift, (ground - view_point.y + 0.22) / at)
 		if lift < rise:
 			best = point + Vector3.UP * lift
 			rise = lift
