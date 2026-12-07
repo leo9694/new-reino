@@ -14,6 +14,8 @@ var atmosphere: Atmosphere
 var _names := OptionButton.new()
 var _details := Label.new()
 var _visit := Button.new()
+var _confirm := ConfirmationDialog.new()
+var _season_shift: int
 var _refresh_at: int
 
 
@@ -32,6 +34,18 @@ func _ready() -> void:
 		button.text = "%02d:00" % choice.x
 		button.pressed.connect(_jump_hour.bind(choice.x))
 		time.add_child(button)
+	var seasons := OptionButton.new()
+	for title: String in ["Selecionar estação", "Primavera", "Verão", "Outono", "Inverno"]:
+		seasons.add_item(title)
+	seasons.item_selected.connect(func(index: int) -> void:
+		if index > 0 and clock != null:
+			_choose_season(index - 1)
+		seasons.select(0))
+	add_child(seasons)
+	add_child(_confirm)
+	_confirm.confirmed.connect(func() -> void:
+		if clock != null:
+			clock.advance(_season_shift))
 	_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_details)
 	visibility_changed.connect(func() -> void: set_process(is_visible_in_tree()))
@@ -85,3 +99,12 @@ func _jump_hour(hour: int) -> void:
 	if clock != null:
 		var delta: int = posmod(hour * 60 - clock.minute, Clock.MINUTES_PER_DAY)
 		clock.advance(delta)
+
+
+func _choose_season(season: int) -> void:
+	var year: int = clock.days_per_month * clock.months_per_year * Clock.MINUTES_PER_DAY
+	var target: int = roundi(year * (float(season) + 0.24) / 4.0)
+	_season_shift = posmod(target + 12 * 60 - clock.minute, year)
+	_confirm.dialog_text = "Avançar %.1f dias no mundo para chegar à estação escolhida?" % (
+			float(_season_shift) / Clock.MINUTES_PER_DAY)
+	_confirm.popup_centered()

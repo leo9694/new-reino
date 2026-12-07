@@ -64,7 +64,7 @@ func _ready() -> void:
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_status)
-	_biomes = _select(self, ["Todos os biomas"] + Catalog.Atlas.NAMES)
+	_biomes = _select(self, ["Todos os biomas"] + Catalog.Atlas.NAMES.slice(0, 2))
 	var filters := HBoxContainer.new()
 	add_child(filters)
 	_families = _select(filters, ["Todas as famílias"] + Catalog.Registry.FAMILIES)
@@ -193,6 +193,10 @@ func _process(delta: float) -> void:
 	if _field != stream.field:
 		_field = stream.field
 		_catalog = ecology.population.catalog if ecology != null else Catalog.new(world_seed)
+		_biomes.clear()
+		_biomes.add_item("Todos os biomas")
+		for region: String in Catalog.Atlas.NAMES.slice(0, Catalog.Atlas.NAMES.size() if _catalog.registry.regional else 2):
+			_biomes.add_item(region)
 		_gallery.reset_selection()
 		_plot = null
 		_filter_genera(0)

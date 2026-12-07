@@ -1,0 +1,67 @@
+extends SceneTree
+
+const Field = preload("res://procedural/terrain/world_field.gd")
+const Atlas = Field.Climate.Atlas
+const Ecology = preload("res://procedural/flora/world_ecology.gd")
+const Store = preload("res://core/configuration/world_store.gd")
+const Balance = preload("res://procedural/hydrology/water_balance.gd")
+const Seeds := [3, 19, 28491, 63827, 930758057, -392, 0, 1, 2, 11, 5871, -2147483648, 2147483647]
+var _failures: int
+
+
+func _initialize() -> void:
+	for seed_value: int in Seeds:
+		_validate_world(seed_value)
+	_validate_snow()
+	print("Mundo regional: %d seeds, %d falhas." % [Seeds.size(), _failures])
+	quit(int(_failures > 0))
+
+
+func _validate_world(seed_value: int) -> void:
+	var settings := Field.Settings.new()
+	settings.world_seed = seed_value
+	var legacy: Field.Settings = Field.Settings.from_recipe(settings.recipe())
+	_check(legacy.regional_version == 0, "receita clássica")
+	settings.regional_version = Atlas.VERSION
+	var reopened: Field.Settings = Field.Settings.from_recipe(settings.recipe())
+	_check(reopened != null and reopened.recipe() == settings.recipe(), "receita regional restaura a seed")
+	var field := Field.new(reopened)
+	var atlas: Atlas = field.climate.atlas
+	for biome: int in range(Atlas.NAMES.size()):
+		var p: Vector2 = atlas.destinations[biome]
+		_check(p.is_finite() and atlas.region_at(p) == biome and field.height(p.x, p.y) > Field.Geography.SEA_LEVEL,
+			"destino terrestre na seed %d, bioma %s" % [seed_value, Atlas.NAMES[biome]])
+	if seed_value != 28491:
+		return
+	var catalog := Ecology.Catalog.new(seed_value, Ecology.Catalog.FOREST, Ecology.Catalog.DESERT, true)
+	var legacy_book := Ecology.Catalog.new(seed_value)
+	_check(catalog.by_id.size() == 1000 and catalog.species.size() == 1000, "espécies únicas")
+	for plant: Ecology.Catalog.Genome in legacy_book.species:
+		_check(catalog.by_id.has(plant.id), "ID legado preservado")
+	for biome: int in range(Atlas.NAMES.size()):
+		var point: Vector2 = atlas.destinations[biome]
+		var key := Vector2i((point / Ecology.Soil.CELL_METERS).floor())
+		var soil: Ecology.Soil = Ecology.Soil.sample(field, key)
+		soil.activate(Ecology.Soil.center(key), seed_value)
+		var plot := Ecology.Population.new(catalog)
+		plot.add_cell(key, soil)
+		plot.step(7, 1.4)
+		var restored: Ecology.Population = Ecology.State.restore(catalog, Ecology.State.snapshot(plot, key))
+		_check(restored != null and restored.cells[key].soil.biome == biome, "estado ecológico regional preservado")
+
+
+func _validate_snow() -> void:
+	var soil := Ecology.Soil.new()
+	soil.activate(Vector2.ZERO, 28491)
+	var bucket: Ecology.Soil.Bucket = soil.bucket
+	var frozen: float = bucket.seasonal_precipitation(30.0, -7.0, 2)
+	_check(is_zero_approx(frozen) and is_equal_approx(bucket.snow_mm, 30.0), "nevasca acumula sem chuva duplicada")
+	var melted: float = bucket.seasonal_precipitation(4.0, 6.0, 4)
+	_check(is_equal_approx(melted + bucket.snow_mm, 34.0) and bucket.snow_mm > 0.0, "degelo conserva massa")
+	_check(Balance.ice_cover(Balance.ice_cover(0.0, -10.0, 144000.0), 8.0, 144000.0) == 0.0, "gelo derrete")
+
+
+func _check(condition: bool, message: String) -> void:
+	if not condition:
+		_failures += 1
+		printerr(message)
