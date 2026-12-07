@@ -27,6 +27,7 @@ func _run() -> void:
 	var comparison: bool = false
 	var show_hud: bool = true
 	var signature_gallery: bool = false
+	var intra_only: bool = false
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--capture-dir="):
 			output = argument.trim_prefix("--capture-dir=")
@@ -39,6 +40,9 @@ func _run() -> void:
 			show_hud = false
 		if argument == "--signature-gallery":
 			signature_gallery = true
+		if argument == "--intra-biome-only":
+			intra_only = true
+			show_hud = false
 		if argument.begins_with("--biome="):
 			var index: String = argument.trim_prefix("--biome=")
 			if not index.is_valid_int() or not int(index) in range(1, Atlas.NAMES.size() + 1):
@@ -57,7 +61,8 @@ func _run() -> void:
 		return
 	var panel: Demo.Laboratory.RegionalLab = _demo.laboratory.regional_lab
 	_check(_demo.ecology.population.catalog.species.size() == 1000, "catálogo regional")
-	await _check_world_map(atlas, output)
+	if not intra_only:
+		await _check_world_map(atlas, output)
 	var reference: Demo.Manager.Job.Field
 	if comparison:
 		var original: Demo.Settings = Demo.Settings.from_recipe(_demo.settings.recipe())
@@ -65,6 +70,9 @@ func _run() -> void:
 		reference = Demo.Manager.Job.Field.new(original, atlas)
 	for biome: int in range(Atlas.NAMES.size()):
 		if not selected_biomes.is_empty() and biome not in selected_biomes:
+			continue
+		if intra_only:
+			await _capture_other_region(atlas, biome, output)
 			continue
 		var destination: Vector2 = atlas.destinations[biome]
 		if not destination.is_finite():
