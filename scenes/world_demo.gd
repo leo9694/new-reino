@@ -657,6 +657,7 @@ func _project_weather(instant: bool = false) -> void:
 	stream.painter.grass.set_shader_parameter(&"seasonal_canopy", tint)
 	stream.painter.foliage.set_shader_parameter(&"seasonal_canopy", tint)
 	stream.painter.solid.set_shader_parameter(&"seasonal_canopy", tint)
+	stream.painter.luminous.set_shader_parameter(&"seasonal_canopy", tint)
 	var snow: float = 0.0
 	if settings.regional_version > 0:
 		var cell: Ecology.Population.Cell = ecology.population.cells.get(ecology.center)

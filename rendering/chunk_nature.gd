@@ -104,7 +104,8 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 		node.multimesh.visible_instance_count = count
 	node.visible = count > 0 and (rock or (options.vegetation and (canopy or options.secondary_vegetation)))
 	var small_caster: bool = Scatter.is_biome_detail(kind) and gap < options.near_detail + 18.0 \
-			and kind not in [Scatter.Kind.LUMINOUS_MUSHROOM, Scatter.Kind.LUMINOUS_FERN, Scatter.Kind.LUMINOUS_FLOWER]
+			and kind not in [Scatter.Kind.LUMINOUS_MUSHROOM, Scatter.Kind.LUMINOUS_FERN, Scatter.Kind.LUMINOUS_FLOWER,
+					Scatter.Kind.SIGNATURE_GROUND]
 	var caster: bool = rock or canopy or small_caster or (kind == Scatter.Kind.SHRUB and options.shadow_quality >= Options.Profile.BALANCED)
 	node.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if options.dynamic_shadows() and gap < options.shadow_distance + 46.0 and caster
 			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
