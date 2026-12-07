@@ -5,6 +5,7 @@ const ShaderFile = preload("res://rendering/painterly_rain.gdshader")
 const Weather = preload("res://procedural/biomes/weather_state.gd")
 
 var _material := ShaderMaterial.new()
+var _submerged: bool
 
 
 func _ready() -> void:
@@ -31,7 +32,7 @@ func _ready() -> void:
 
 
 func update_weather(rain: float, wind: Vector2, density: float, snow: float = 0.0) -> void:
-	if multimesh == null:
+	if multimesh == null or _submerged:
 		return
 	visible = rain >= Weather.VISIBLE_RAIN
 	if visible:
@@ -40,6 +41,22 @@ func update_weather(rain: float, wind: Vector2, density: float, snow: float = 0.
 		_material.set_shader_parameter(&"wind", wind)
 		_material.set_shader_parameter(&"amount", amount)
 		_material.set_shader_parameter(&"snow_fraction", snow)
+
+
+func set_submerged(active: bool) -> void:
+	_submerged = active
+	_material.set_shader_parameter(&"submerged", active)
+	if not active:
+		hide()
+
+
+func update_underwater(turbidity: float, current: float) -> void:
+	if multimesh == null:
+		return
+	show()
+	multimesh.visible_instance_count = roundi(lerpf(16.0, 48.0, turbidity))
+	_material.set_shader_parameter(&"amount", turbidity)
+	_material.set_shader_parameter(&"wind", Vector2(0.24, 0.1) * current)
 
 
 func follow(camera: Camera3D) -> void:

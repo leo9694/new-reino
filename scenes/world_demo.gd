@@ -319,6 +319,7 @@ func _update_camera_water() -> void:
 	if submerged != _submerged:
 		_submerged = submerged
 		stream.set_camera_submerged(submerged)
+		_rain.set_submerged(submerged)
 		painted_sky.visible = not submerged
 		_distant_landscape.visible = not submerged
 		_water_sample_at = 0
@@ -347,6 +348,7 @@ func _update_camera_water() -> void:
 			_water_environment.background_color = haze
 			_water_environment.fog_light_color = haze
 			_ocean.set_underwater_haze(haze)
+			_rain.update_underwater(habitat.turbidity, habitat.current)
 			_water_environment.fog_depth_end = lerpf(37.0, 8.0, habitat.turbidity)
 			_water_environment.ambient_light_color = habitat.tint.lightened(0.30 - dim * 0.24)
 			_water_environment.ambient_light_energy = lerpf(0.75, 0.22, dim)
