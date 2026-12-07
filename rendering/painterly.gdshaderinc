@@ -258,7 +258,11 @@ void fragment() {
 		glaze *= 1.0 - soil_state.x * 0.18 - soil_state.y * 0.11;
 		paint *= mix(vec3(1.0), glaze, near_soil * soil_state.w);
 	}
+#ifdef PAINT_TERRAIN
+	const bool crystal = false;
+#else
 	bool crystal = object_kind == CRYSTAL || object_kind == CRYSTAL_GLASS || object_kind == CRYSTAL_ORE || object_kind == CRYSTAL_GLOW_GLASS;
+#endif
 #ifdef PAINT_CRYSTAL_GLASS
 	ALPHA = 1.0;
 #endif

@@ -87,7 +87,7 @@ func _update_batch(node: MultiMeshInstance3D, bank: Library, batch: int, options
 	elif kind in [Scatter.Kind.GRASS, Scatter.Kind.LUMINOUS_GRASS]:
 		range_end = 97.0
 	elif kind == Scatter.Kind.SIGNATURE_GROUND:
-		range_end = 46.0
+		range_end = 37.0
 	elif ground_cover:
 		range_end = 32.0 + 26.0 * limit
 	elif Scatter.is_biome_detail(kind):
