@@ -83,12 +83,31 @@ func _initialize() -> void:
 	_check(texture_signatures.size() == 200, "uma assinatura de textura por espécie")
 	_check(silhouettes.size() == 200 and forms.size() >= 28 and close_pairs < 10, "diversidade estrutural do catálogo")
 	_check_worker(book.species[0], art)
+	for plant: Genome in book.species:
+		if plant.functional_type == Genome.Type.TREE:
+			_check_inherited_anatomy(plant, art)
+			break
 	print("Flora visual | %d arquiteturas, %d malhas normalizadas, %d pares próximos, %d triângulos médios, pico %d, %.2f ms" % [
 			forms.size(), silhouettes.size(), close_pairs, vertices / 600, peak, (Time.get_ticks_usec() - started) / 1000.0])
 	print("Flora preparo CPU | geometria adulta %.3f ms, texturas por arquitetura 128² %.2f ms / 64² %.2f ms" % [
 			mesh_usec / 200000.0, bake_usec.x / (1000.0 * forms.size()), bake_usec.y / (1000.0 * forms.size())])
 	print("Flora visual: %d falhas." % _failures)
 	quit(int(_failures > 0))
+
+
+func _check_inherited_anatomy(plant: Genome, art: Art) -> void:
+	var compact: Array = Specimen.generate_data(plant, art, 1, 1.0, false, false, 0, 0)
+	var spreading: Array = Specimen.generate_data(plant, art, 1, 1.0, false, false, 0, 1)
+	var ripe: Array = Specimen.generate_data(plant, art, 1, 1.0, false, true, 0, 1)
+	var woody_uv: PackedVector2Array = spreading[Mesh.ARRAY_TEX_UV]
+	var fruit_uv: PackedVector2Array = ripe[Mesh.ARRAY_TEX_UV]
+	var present: bool = false
+	for organ: Vector2 in woody_uv:
+		_check(int(organ.x) != Genome.Visual.Organ.FRUIT, "sem fruto no estado vegetativo")
+	for organ: Vector2 in fruit_uv:
+		present = present or int(organ.x) == Genome.Visual.Organ.FRUIT
+	_check(compact[Mesh.ARRAY_VERTEX] != spreading[Mesh.ARRAY_VERTEX] and present,
+			"linhagens lenhosas diferem na anatomia e produzem formas reconhecíveis de fruto")
 
 
 func _check_worker(plant: Genome, art: Art) -> void:

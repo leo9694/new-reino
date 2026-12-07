@@ -20,6 +20,7 @@ class Recruit:
 	var season := Vector4.ONE
 	var seasonal_tint := Color.WHITE
 	var genetic_scale: float = 1.0
+	var strain: int
 	var genetic_tint := Color.WHITE
 	var individual_id: int
 
@@ -78,9 +79,9 @@ static func _recruit(key: Vector2i, cell: Population.Cell, plant: Genome, cohort
 	if cell.soil.bucket != null:
 		result.individual_id = Registry.individual_id(plant, key, born, result.slot)
 		var local_type: int = Registry.ecotype(cell.soil.desert, cell.soil.bank_influence)
-		var strain: int = cohort.strain if cohort.strain >= 0 else Registry.variety(plant, key)
+		result.strain = cohort.strain if cohort.strain >= 0 else Registry.variety(plant, key)
 		result.genetic_scale = Registry.phenotype_scale(plant, local_type, result.individual_id)
-		result.genetic_tint = Registry.phenotype_tint(local_type, strain)
+		result.genetic_tint = Registry.phenotype_tint(local_type, result.strain)
 	var patch := Vector2(result.slot % 4, floori(result.slot / 4.0))
 	result.point = Vector2(key) * Soil.CELL_METERS + (patch + Vector2(rng.randf_range(0.16, 0.84),
 			rng.randf_range(0.16, 0.84))) * (Soil.CELL_METERS / 4.0)

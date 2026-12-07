@@ -42,15 +42,15 @@ class BotanicalMesh extends Builder:
 
 
 static func generate(plant: Genome, look: Art, fallback: Material, tier: int = 0,
-		maturity: float = 1.0, bloom: bool = true, fruiting: bool = true, individual: int = 0) -> ArrayMesh:
+		maturity: float = 1.0, bloom: bool = true, fruiting: bool = true, individual: int = 0, strain: int = 0) -> ArrayMesh:
 	var result := ArrayMesh.new()
-	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, generate_data(plant, look, tier, maturity, bloom, fruiting, individual))
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, generate_data(plant, look, tier, maturity, bloom, fruiting, individual, strain))
 	result.surface_set_material(0, fallback)
 	return result
 
 
 static func generate_data(plant: Genome, look: Art, tier: int,
-		maturity: float, bloom: bool, fruiting: bool, individual: int = 0) -> Array:
+		maturity: float, bloom: bool, fruiting: bool, individual: int = 0, strain: int = 0) -> Array:
 	var mesh := BotanicalMesh.new()
 	var dna: DNA = plant.visual
 	var rng: RandomNumberGenerator = Seed.generator(plant.id, "botanical_individual", Vector2i(individual, 0), Seed.FLORA_VISUAL_VERSION)
@@ -63,7 +63,7 @@ static func generate_data(plant: Genome, look: Art, tier: int,
 		return mesh.finish(look)
 	match plant.functional_type:
 		Genome.Type.TREE, Genome.Type.SHRUB:
-			_woody(mesh, dna, plant.functional_type == Genome.Type.SHRUB, phase, detail, maturity, bloom, fruiting)
+			_woody(mesh, dna, plant.functional_type == Genome.Type.SHRUB, phase, detail, maturity, bloom, fruiting, strain)
 		Genome.Type.FLOWER:
 			_flowers(mesh, dna, phase, detail, maturity, bloom)
 		Genome.Type.SUCCULENT:
@@ -72,7 +72,7 @@ static func generate_data(plant: Genome, look: Art, tier: int,
 			_vine(mesh, dna, phase, detail, maturity)
 		Genome.Type.EXOTIC:
 			if dna.form == Form.SCULPTED:
-				_woody(mesh, dna, false, phase, detail, maturity, bloom, fruiting)
+				_woody(mesh, dna, false, phase, detail, maturity, bloom, fruiting, strain)
 			else:
 				_flowers(mesh, dna, phase, detail, maturity, bloom)
 		_:
@@ -166,12 +166,13 @@ static func _wood_radius(form: int, t: float) -> float:
 
 
 static func _woody(mesh: BotanicalMesh, dna: DNA, shrub: bool, phase: float, tier: int,
-		maturity: float, bloom: bool, fruiting: bool) -> void:
+		maturity: float, bloom: bool, fruiting: bool, strain: int) -> void:
 	var h: float = (0.62 if shrub else 1.0) * lerpf(0.46, 1.0, maturity)
 	var trunk_width: float = (0.031 if shrub else 0.049) * lerpf(0.66, 1.0, maturity)
 	var bark: Color = dna.palette[Organ.BARK]
 	var leaves: Color = dna.palette[Organ.LEAF]
 	var crown: float = 0.23 * dna.spread
+	var spreading: bool = strain == 1
 	if dna.form in [Form.SPIRE, Form.CONE]:
 		crown *= 0.57
 	elif dna.form in [Form.CARPET, Form.UMBRELLA]:
@@ -194,13 +195,16 @@ static func _woody(mesh: BotanicalMesh, dna: DNA, shrub: bool, phase: float, tie
 		_organ(mesh, Organ.BARK)
 		mesh.tube(PackedVector3Array([foot - Vector3.UP * 0.014, foot + Vector3.UP * height * 0.22 - lean * 0.29, fork, top]),
 				PackedFloat32Array([trunk_width, trunk_width * 0.75, trunk_width * 0.60, trunk_width * 0.10]), 6 - tier, bark, 0.68)
-		var branches: int = maxi(2, roundi(dna.forks * (0.66 + 0.34 * maturity)) - tier * 2 - trunk * 2)
+		var branches: int = maxi(2, roundi(dna.forks * (0.66 + 0.34 * maturity)) - tier * 2 - trunk * 2 + int(spreading and tier < 2))
 		for i: int in range(branches):
 			var t: float = float(i + 1) / (branches + 1)
 			var side: Vector3 = _axis(turn + i * dna.phyllotaxis)
 			var start: Vector3 = fork.lerp(top, t * 0.74) - Vector3.UP * height * (1.0 - t) * 0.21
 			var reach: float = _wood_radius(dna.form, t) * dna.spread * lerpf(0.64, 1.0, maturity)
 			var lift: float = (-0.12 if dna.form == Form.WEEPING else (0.025 if dna.form == Form.LAYERED else 0.135)) * height
+			if spreading:
+				reach *= lerpf(1.27, 1.06, t)
+				lift -= (1.0 - t) * height * 0.077
 			var end: Vector3 = start + side * reach + Vector3.UP * lift
 			_organ(mesh, Organ.BARK)
 			mesh.tube(PackedVector3Array([start, start.lerp(end, 0.54) + Vector3.UP * height * 0.083, end]),

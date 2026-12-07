@@ -138,10 +138,12 @@ func _refresh(item: Exhibit, stream: Manager, bank: Botanical) -> bool:
 	state.seasonal_foliage = lerpf(0.70, 1.0, candidate.season.w)
 	state.seasonal_tint = candidate.seasonal_tint * candidate.genetic_tint
 	state.fruit_ripeness = candidate.season.z
-	var phase := Vector4i(state.stage, int(state.blooming), int(state.fruiting), hash(stream.art.paint_signature()))
+	var woody: bool = plant.functional_type in [Genome.Type.TREE, Genome.Type.SHRUB] or plant.visual.form == Genome.Visual.Form.SCULPTED
+	var strain: int = candidate.strain if woody else 0
+	var phase := Vector4i(state.stage, int(state.blooming), int(state.fruiting), hash([stream.art.paint_signature(), strain]))
 	var remesh: bool = phase != item.phase
 	if remesh:
-		var prepared: ArrayMesh = bank.request_mesh(plant, stream.art, 1, state.stage, state.blooming, state.fruiting)
+		var prepared: ArrayMesh = bank.request_mesh(plant, stream.art, 1, state.stage, state.blooming, state.fruiting, strain)
 		if prepared == null:
 			item.dirty = true
 			return false

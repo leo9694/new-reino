@@ -58,9 +58,9 @@ func mesh(plant: Genome, art: Art, tier: int, stage: int, bloom: bool, fruit: bo
 	return _meshes[key]
 
 
-func request_mesh(plant: Genome, art: Art, tier: int, stage: int, bloom: bool, fruit: bool) -> ArrayMesh:
+func request_mesh(plant: Genome, art: Art, tier: int, stage: int, bloom: bool, fruit: bool, strain: int = 0) -> ArrayMesh:
 	mesh_requests += 1
-	var key: String = _mesh_key(plant, art, tier, stage, bloom, fruit, 0)
+	var key: String = _mesh_key(plant, art, tier, stage, bloom, fruit, 0, strain)
 	if _meshes.has(key):
 		mesh_hits += 1
 		_touch_mesh(key)
@@ -69,13 +69,13 @@ func request_mesh(plant: Genome, art: Art, tier: int, stage: int, bloom: bool, f
 		var pigment := Art.new()
 		pigment.saturation = art.saturation
 		pigment.contrast = art.contrast
-		_pending_meshes[key] = [plant, pigment, tier, [0.04, 0.35, 0.74, 1.0][stage], bloom, fruit]
+		_pending_meshes[key] = [plant, pigment, tier, [0.04, 0.35, 0.74, 1.0][stage], bloom, fruit, strain]
 	return null
 
 
-static func _mesh_key(plant: Genome, art: Art, tier: int, stage: int, bloom: bool, fruit: bool, individual: int) -> String:
-	return "%d/%d/%d/%d/%d/%d/%d/%d/%d" % [plant.id, Seed.FLORA_VISUAL_VERSION, Seed.FLORA_ANATOMY_VERSION,
-			hash(art.paint_signature()), tier, stage, int(bloom), int(fruit), individual]
+static func _mesh_key(plant: Genome, art: Art, tier: int, stage: int, bloom: bool, fruit: bool, individual: int, strain: int = 0) -> String:
+	return "%d/%d/%d/%d/%d/%d/%d/%d/%d/%d" % [plant.id, Seed.FLORA_VISUAL_VERSION, Seed.FLORA_ANATOMY_VERSION,
+			hash(art.paint_signature()), tier, stage, int(bloom), int(fruit), individual, strain]
 
 
 func _touch_mesh(key: String) -> void:
@@ -161,7 +161,7 @@ func stats() -> Vector4i:
 
 static func _prepare_mesh(job: Array) -> Array:
 	var start: int = Time.get_ticks_usec()
-	var data: Array = Morphology.generate_data(job[0], job[1], job[2], job[3], job[4], job[5])
+	var data: Array = Morphology.generate_data(job[0], job[1], job[2], job[3], job[4], job[5], 0, job[6])
 	return [data, Time.get_ticks_usec() - start]
 
 
