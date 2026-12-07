@@ -23,6 +23,8 @@ param(
     [switch]$EscalaGenetica,
     [ValidateSet(10, 30, 60)]
     [int]$ExploracaoMinutos,
+    [ValidateRange(60, 180)]
+    [int]$PreparacaoSegundos,
     [string]$Relatorio
 )
 
@@ -59,6 +61,9 @@ if ($Regional -and -not $Referencia) { $arguments += '--regional' }
 if ($Luminescencia) { $arguments += @('--regional', '--luminous-biome') }
 if ($PSBoundParameters.ContainsKey('Seed')) { $arguments += "--seed=$Seed" }
 if ($ExploracaoMinutos -gt 0 -and -not $Referencia) { $arguments += "--endurance-minutes=$ExploracaoMinutos" }
+if ($PSBoundParameters.ContainsKey('PreparacaoSegundos') -and -not $Referencia) {
+    $arguments += "--settle-seconds=$PreparacaoSegundos"
+}
 $process = Start-Process -FilePath $GodotGui -WorkingDirectory $ProjectPath -ArgumentList $arguments -PassThru
 $peakWorkingSet = 0L
 $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -66,6 +71,9 @@ $passed = $false
 $output = @()
 try {
     $timeout = if ($Referencia) { 110 } elseif ($ExploracaoMinutos -gt 0) { 60 * $ExploracaoMinutos + 300 } elseif ($Fundacao -or $Clima -or $Solo) { 420 } else { 225 }
+    if ($PSBoundParameters.ContainsKey('PreparacaoSegundos') -and -not $Referencia) {
+        $timeout += 4 * ($PreparacaoSegundos - 60)
+    }
     $deadline = [DateTime]::UtcNow.AddSeconds($timeout)
     while (-not $process.HasExited -and [DateTime]::UtcNow -lt $deadline) {
         $process.Refresh()

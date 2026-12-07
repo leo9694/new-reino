@@ -29,6 +29,7 @@ var _fields: bool
 var _materials: bool
 var _sky: bool
 var _biome_detail: bool
+var _settle_override_ms: int
 var _hydrology: bool
 var _foundation: bool
 var _climate: bool
@@ -54,6 +55,9 @@ func _run() -> void:
 	_materials = args.has("--materials")
 	_sky = args.has("--sky")
 	_biome_detail = args.has("--biome-detail")
+	for argument: String in args:
+		if argument.begins_with("--settle-seconds="):
+			_settle_override_ms = clampi(int(argument.get_slice("=", 1)), 60, 180) * 1000
 	_hydrology = args.has("--hydrology")
 	_foundation = args.has("--foundation")
 	_climate = args.has("--climate")
@@ -622,7 +626,7 @@ func _settle(minimum_deadline_ms: int = 0) -> bool:
 		limit_ms = maxi(limit_ms, 60000)
 	if _soil:
 		limit_ms = maxi(limit_ms, 90000)
-	limit_ms = maxi(limit_ms, minimum_deadline_ms)
+	limit_ms = maxi(limit_ms, maxi(minimum_deadline_ms, _settle_override_ms))
 	var deadline: int = Time.get_ticks_msec() + limit_ms
 	while _demo.waiting or _demo.stream.busy():
 		await process_frame
