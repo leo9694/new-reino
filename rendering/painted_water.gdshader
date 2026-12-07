@@ -132,11 +132,9 @@ void fragment() {
 	}
 	ALBEDO *= mix(vec3(0.29, 0.36, 0.55), vec3(1.0), sunlight);
 	if (painted && FRONT_FACING && water_glow > 0.01) {
-		float night = 1.0 - smoothstep(0.10, 0.70, sunlight);
-		float streaks = smoothstep(0.52, 0.95, wash.x) * smoothstep(0.32, 0.78, wash.y);
-		float shimmer = min(1.0, streaks * 1.15 + shore * 0.53 + waterfall * 0.18);
-		vec3 glow = mix(vec3(0.06, 0.45, 0.82), vec3(0.04, 0.89, 0.68), shimmer);
-		ALBEDO += glow * water_glow * (0.047 + (0.21 + shimmer * detail * 0.48) * night);
+		float shimmer = max(stroke, shore * 0.50);
+		float glow = water_glow * (0.045 + (1.0 - sunlight) * (0.25 + shimmer * detail * 0.62));
+		ALBEDO += vec3(0.045, 0.73, 0.81) * glow;
 	}
 	if (lake_mask > 0.5 && regional_ice > 0.0) {
 		float veins = abs(sin(world_point.x * 0.73 + sin(world_point.z * 0.37) * 2.0));
