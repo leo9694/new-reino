@@ -1,6 +1,8 @@
 # Etapa 15 — Biomas regionais no mundo jogável
 
-Novos mundos finitos de 64 × 64 km usam a geração regional. Mundos clássicos salvos continuam disponíveis com seu WorldID e sua receita de origem. Para testar, abra **F1 → Mundo → Seed aleatória**. Para criar um mundo regional com a seed atual, use **F1 → Geografia → Reiniciar com a mesma seed**. Depois, em **F1 → Biomas**, escolha um destino e clique em **Viajar para o bioma selecionado**. O mapa da tecla **M** usa o mesmo atlas.
+Novos mundos finitos de 64 × 64 km usam a geração regional. Mundos clássicos salvos continuam disponíveis com seu WorldID e sua receita de origem. Para testar, abra **F1 → Mundo → Seed aleatória**. Para criar um mundo regional com a seed atual, use **F1 → Geografia → Reiniciar com a mesma seed**. Depois, em **F1 → Biomas**, escolha um destino e clique em **Viajar para o bioma selecionado**.
+
+A tecla **M** mostra a cor do bioma dominante em cada ponto e a legenda dos 12 biomas. O mundo continua misturando relevo, vegetação e pigmentos nas transições. O mapa dos saves anteriores mantém a aparência clássica, identificada pelo título. [Mapa regional no jogo](screenshots/phase15/mapa_biomas.png)
 
 ## Geração e integração
 

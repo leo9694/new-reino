@@ -36,6 +36,7 @@ func _run() -> void:
 		return
 	var panel: Demo.Laboratory.RegionalLab = _demo.laboratory.regional_lab
 	_check(_demo.ecology.population.catalog.species.size() == 1000, "catálogo regional")
+	await _check_world_map(atlas, output)
 	for biome: int in range(Atlas.NAMES.size()):
 		if selected_biome >= 0 and biome != selected_biome:
 			continue
@@ -99,6 +100,45 @@ func _run() -> void:
 				await _capture(output.path_join("bioma_09_nevasca_controlada.png"))
 	print("Biomas regionais em jogo: %d falhas." % _failures)
 	quit(int(_failures > 0))
+
+
+func _check_world_map(atlas: Atlas, output: String) -> void:
+	var key := InputEventKey.new()
+	key.keycode = KEY_M
+	key.pressed = true
+	root.push_input(key, true)
+	var overlay: Demo.TravelMap = _demo._travel_map
+	var deadline: int = Time.get_ticks_msec() + 7000
+	while overlay._map.texture == null and Time.get_ticks_msec() < deadline:
+		await process_frame
+	_check(overlay.visible and overlay._biome_key.is_visible_in_tree()
+			and overlay._biome_key.get_child_count() == Atlas.NAMES.size(), "mapa M exibe legenda regional")
+	if overlay._map.texture != null:
+		var image: Image = overlay._map.texture.get_image()
+		for id: int in range(Atlas.NAMES.size()):
+			var uv: Vector2 = (atlas.destinations[id] / atlas.geography.half_extent + Vector2.ONE) * 0.5
+			var pixel := Vector2i((uv * Vector2(image.get_size())).floor())
+			_check(image.get_pixelv(pixel).to_html(false) == Atlas.COLORS[id].to_html(false),
+					"cor do destino " + Atlas.NAMES[id] + " no mapa M")
+		if not output.is_empty():
+			while not _demo.stream.ready_to_walk(_demo.explorer.position) and Time.get_ticks_msec() < deadline:
+				await process_frame
+			await _capture(output.path_join("mapa_biomas.png"))
+	else:
+		_check(false, "mapa M publica a textura regional")
+	root.push_input(key, true)
+	_check(not overlay.visible, "atalho M fecha o mapa regional")
+	if overlay._map.texture != null:
+		root.push_input(key, true)
+		await process_frame
+		var destination: Vector2 = atlas.destinations[0]
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		click.position = overlay._map.get_global_transform_with_canvas() * overlay._map._project(destination)
+		root.push_input(click, true)
+		_check(not overlay.visible and _demo.global_flat().distance_to(destination) < 1.0,
+				"mapa regional teleporta para a coordenada selecionada")
 
 
 func _capture(path: String) -> void:

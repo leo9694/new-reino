@@ -377,7 +377,7 @@ func _toggle_travel_map() -> void:
 	laboratory.hide_panel()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_minimap.hide()
-	_travel_map.open_map(settings, global_flat())
+	_travel_map.open_map(settings, global_flat(), stream.field.climate.atlas)
 
 
 func _close_travel_map() -> void:

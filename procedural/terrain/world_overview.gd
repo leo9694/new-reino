@@ -3,6 +3,7 @@ extends RefCounted
 
 const Settings = preload("res://core/configuration/terrain_settings.gd")
 const Field = preload("res://procedural/terrain/world_field.gd")
+const Atlas = Field.Climate.Atlas
 const Basins = preload("res://procedural/hydrology/watershed_generator.gd")
 const SIDE: int = 128
 const TITLES: Array[String] = ["Continente", "Altitude", "Relevo", "Biomas", "Hidrologia regional",
@@ -13,8 +14,9 @@ var area_land_km2: float
 var area_sea_km2: float
 
 
-static func build_travel_map(settings: Settings) -> Image:
-	var field := Field.new(settings)
+static func build_travel_map(settings: Settings, atlas: Atlas = null) -> Image:
+	var field := Field.new(settings, atlas)
+	atlas = field.climate.atlas
 	var image := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGB8)
 	var half: Vector2 = field.geography.half_extent
 	var step: Vector2 = half * 2.0 / SIDE
@@ -23,13 +25,13 @@ static func build_travel_map(settings: Settings) -> Image:
 			var point: Vector2 = (Vector2(x, y) + Vector2.ONE * 0.5) * step - half
 			var height: float = field.height(point.x, point.y)
 			var color := Color("#203b56").lerp(Color("#4d8f9d"), smoothstep(-70.0, Field.Geography.SEA_LEVEL, height))
-			if height >= Field.Geography.SEA_LEVEL:
+			if height >= Field.Geography.SEA_LEVEL and atlas != null:
+				color = Atlas.COLORS[atlas.region_at(point)]
+			elif height >= Field.Geography.SEA_LEVEL:
 				var climate: Field.Climate.Sample = field.climate.sample(point.x, point.y, height, 1.0)
 				var grass: Color = Color("#a1b77e").lerp(Color("#416e54"), climate.growth)
 				var sand: Color = Color("#d7b98b").lerp(Color("#af906b"), climate.growth * 0.8)
 				var ground: Color = grass.lerp(sand, climate.desert)
-				if climate.biome >= 0:
-					ground = climate.pigment
 				ground = ground.lerp(Color("#a7aebe"), smoothstep(18.0, 48.0, height) * 0.7)
 				color = Color("#e1d1a1").lerp(ground, smoothstep(Field.Geography.SEA_LEVEL, -39.0, height))
 			image.set_pixel(x, y, color)
@@ -38,6 +40,7 @@ static func build_travel_map(settings: Settings) -> Image:
 
 static func build(settings: Settings) -> RefCounted:
 	var field := Field.new(settings)
+	var atlas: Atlas = field.climate.atlas
 	var result := new()
 	var size: Vector2 = field.geography.half_extent * 2.0
 	var step: Vector2 = size / SIDE
@@ -67,7 +70,7 @@ static func build(settings: Settings) -> RefCounted:
 			var dz: float = heights[mini(SIDE - 1, y + 1) * SIDE + x] - heights[maxi(0, y - 1) * SIDE + x]
 			result.maps[2].set_pixelv(pixel, terrain.lightened(clampf((dz - dx) * 0.011, -0.48, 0.48)))
 			var desert: float = field.climate.desert_weight(p.x, p.y)
-			var biome_color: Color = field.climate.atlas.pigment_at(p) if field.climate.atlas != null else Color("#3f9970").lerp(Color("#d9a363"), desert)
+			var biome_color: Color = Atlas.COLORS[atlas.region_at(p)] if atlas != null else Color("#3f9970").lerp(Color("#d9a363"), desert)
 			result.maps[3].set_pixelv(pixel, biome_color if not sea else blue)
 			result.maps[4].set_pixelv(pixel, terrain.darkened(0.31) if not sea else blue)
 			var region := Vector2i((p / Field.Geography.ECO_METERS).floor())
