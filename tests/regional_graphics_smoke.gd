@@ -13,19 +13,32 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_demo = Scene.instantiate()
-	_demo.settings.regional_version = Atlas.VERSION
 	root.add_child(_demo)
 	_demo.world_time.paused = true
 	var output: String = ""
+	var selected_biome: int = -1
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--capture-dir="):
 			output = argument.trim_prefix("--capture-dir=")
+		if argument.begins_with("--biome="):
+			var index: String = argument.trim_prefix("--biome=")
+			if not index.is_valid_int() or not int(index) in range(1, Atlas.NAMES.size() + 1):
+				printerr("Bioma de teste deve ser um índice entre 1 e %d." % Atlas.NAMES.size())
+				quit(1)
+				return
+			selected_biome = int(index) - 1
 	if not output.is_empty():
 		DirAccess.make_dir_recursive_absolute(output)
 	var atlas: Atlas = _demo.stream.field.climate.atlas
+	if atlas == null:
+		printerr("A cena não iniciou com a receita regional.")
+		quit(1)
+		return
 	var panel: Demo.Laboratory.RegionalLab = _demo.laboratory.regional_lab
 	_check(_demo.ecology.population.catalog.species.size() == 1000, "catálogo regional")
 	for biome: int in range(Atlas.NAMES.size()):
+		if selected_biome >= 0 and biome != selected_biome:
+			continue
 		var destination: Vector2 = atlas.destinations[biome]
 		if not destination.is_finite():
 			_check(false, "destino disponível para " + Atlas.NAMES[biome])
@@ -53,6 +66,8 @@ func _run() -> void:
 			kinds[kind] = true
 			if Demo.Manager.Scatter.is_canopy(kind):
 				canopy += chunk.nature.batches[batch].multimesh.instance_count
+		if biome == 3:
+			_check(Demo.Manager.Scatter.Kind.PALM in kinds, "palmeiras instanciadas pelo streaming tropical")
 		if biome == 4:
 			_check(Demo.Manager.Scatter.Kind.TITAN in kinds, "árvores monumentais instanciadas pelo streaming")
 		if biome == 6:
@@ -67,18 +82,20 @@ func _run() -> void:
 			_demo.ecology.population.catalog.registry.by_biome.get(biome, []).size()])
 		if not output.is_empty():
 			await _capture(output.path_join("bioma_%02d.png" % (biome + 1)))
-			if biome == 11:
-				_demo.world_time.advance(posmod(23 * 60 - _demo.world_time.minute, 1440))
-				_demo._update_atmosphere()
-				_check(float(_demo.stream.painter.luminous.get_shader_parameter(&"night_emission")) > 0.65,
-						"o céu noturno ativa emissão")
+		if biome == 11:
+			_demo.world_time.advance(posmod(23 * 60 - _demo.world_time.minute, 1440))
+			_demo._update_atmosphere()
+			_check(float(_demo.stream.painter.luminous.get_shader_parameter(&"night_emission")) > 0.65,
+					"o céu noturno ativa emissão")
+			if not output.is_empty():
 				await _capture(output.path_join("bioma_12_noite.png"))
-			if biome == 8:
-				var weather: Demo.Atmosphere.Weather = _demo.local_weather
-				weather.temperature = -7.0
-				weather.rain = 1.0
-				_demo._project_weather(true)
-				_check(float(_demo._rain._material.get_shader_parameter(&"snow_fraction")) > 0.95, "nevasca usa flocos")
+		if biome == 8:
+			var weather: Demo.Atmosphere.Weather = _demo.local_weather
+			weather.temperature = -7.0
+			weather.rain = 1.0
+			_demo._project_weather(true)
+			_check(float(_demo._rain._material.get_shader_parameter(&"snow_fraction")) > 0.95, "nevasca usa flocos")
+			if not output.is_empty():
 				await _capture(output.path_join("bioma_09_nevasca_controlada.png"))
 	print("Biomas regionais em jogo: %d falhas." % _failures)
 	quit(int(_failures > 0))

@@ -281,9 +281,12 @@ void fragment() {
 		ALBEDO = mix(ALBEDO, vec3(0.76, 0.86, 0.94), snow_mask * exposed * regional_snow);
 	}
 	if (luminous_plant) {
-		float veins = smoothstep(0.88, 0.995, sin(terrain_coord.y * 17.0 + terrain_coord.x * 5.0 + terrain_coord.z * 6.0) * 0.5 + 0.5);
-		float organ_glow = object_kind == PETAL ? 0.74 : (object_kind == LEAVES ? 0.04 + veins * 0.16 : 0.0);
-		EMISSION = vec3(0.20, 0.83, 1.0) * organ_glow * night_emission;
+		float organ_glow = object_kind == PETAL ? 0.86 : 0.0;
+		if (object_kind == LEAVES && night_emission > 0.0) {
+			float pigment_mask = texture(brush, terrain_coord.xz * 0.43 + vec2(0.19, 0.37)).r;
+			organ_glow = 0.055 + smoothstep(0.38, 0.81, pigment_mask) * 0.16;
+		}
+		EMISSION = vec3(0.27, 0.77, 1.0) * organ_glow * night_emission;
 	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

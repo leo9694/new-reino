@@ -28,7 +28,9 @@ func _init() -> void:
 	luminous.set_shader_parameter(&"luminous_plant", true)
 	grass.set_shader_parameter(&"grass_motion", true)
 	ground.set_shader_parameter(&"terrain_surface", true)
-	ground.set_shader_parameter(&"brush", GroundMaterial.painter_brush())
+	var brush: Texture2D = GroundMaterial.painter_brush()
+	ground.set_shader_parameter(&"brush", brush)
+	luminous.set_shader_parameter(&"brush", brush)
 
 
 func poll_materials() -> void:

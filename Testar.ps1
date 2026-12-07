@@ -38,6 +38,7 @@ function Invoke-GodotTest {
     if ($Interactive) {
         $arguments += @('--audio-driver', 'Dummy', '--quit-after', [string]($TempoGrafico * 120), '--', '--benchmark')
         if ($CapturarGenoma) { $arguments += '--capture-genome' }
+        if ($UserArguments) { $arguments += $UserArguments }
         $timeout = $TempoGrafico * 1000
     } else {
         $arguments += @('--headless', '--fixed-fps', '60', '--max-fps', '0', '--quit-after', '10000')
@@ -116,7 +117,7 @@ function Invoke-Validation {
         foreach ($test in $tests) { Invoke-GodotTest -Name $test.Name }
     }
     if ($Grafico) { Invoke-GodotTest -Name 'graphics_smoke.gd' -Interactive }
-    if ($Regional) { Invoke-GodotTest -Name 'regional_graphics_smoke.gd' -Interactive }
+    if ($Regional) { Invoke-GodotTest -Name 'regional_graphics_smoke.gd' -Interactive -UserArguments @('--regional') }
     Write-Host ('Suite concluida em {0:F2} s.' -f $suite.Elapsed.TotalSeconds)
 }
 
