@@ -38,6 +38,9 @@ var _fields := PackedVector4Array()
 var _landforms := PackedVector4Array()
 var _tints := PackedColorArray()
 var _regions := PackedByteArray()
+var _ecotones := PackedFloat32Array()
+var _ecotone_tints := PackedColorArray()
+var _neighbors := PackedInt32Array()
 var destinations := PackedVector2Array()
 var area := PackedFloat32Array()
 
@@ -60,22 +63,28 @@ func _init(settings: Geography.Settings) -> void:
 
 
 func weights(point: Vector2) -> PackedFloat32Array:
-	var position: Vector2 = (point / geography.half_extent).rotated(_rotation)
-	var deformation := Vector2(_warp.get_noise_2d(position.x, position.y),
-			_warp.get_noise_2d(position.x + 7.0, position.y - 4.0))
-	position += deformation * 0.13
-	var result := PackedFloat32Array()
-	result.resize(_sites.size())
+	var result: PackedFloat32Array = _scores(point)
 	var nearest: float = INF
-	for index: int in range(_sites.size()):
-		result[index] = position.distance_squared_to(_sites[index]) - _area_bias[index]
-		nearest = minf(nearest, result[index])
+	for score: float in result:
+		nearest = minf(nearest, score)
 	var total: float = 0.0
 	for index: int in range(result.size()):
 		result[index] = 1.0 - smoothstep(0.0, ECOTONE_WIDTH, result[index] - nearest)
 		total += result[index]
 	for index: int in range(result.size()):
 		result[index] /= total
+	return result
+
+
+func _scores(point: Vector2) -> PackedFloat32Array:
+	var position: Vector2 = (point / geography.half_extent).rotated(_rotation)
+	var deformation := Vector2(_warp.get_noise_2d(position.x, position.y),
+			_warp.get_noise_2d(position.x + 7.0, position.y - 4.0))
+	position += deformation * 0.13
+	var result := PackedFloat32Array()
+	result.resize(_sites.size())
+	for index: int in range(_sites.size()):
+		result[index] = position.distance_squared_to(_sites[index]) - _area_bias[index]
 	return result
 
 
@@ -137,6 +146,146 @@ func _build_grid() -> void:
 				destinations[winner] = p
 	for index: int in range(area.size()):
 		area[index] /= maxi(1, land)
+	_build_ecotones()
+
+
+static func boundary_width(a: int, b: int) -> float:
+	var first: Vector4 = ENVIRONMENT[a]
+	var other: Vector4 = ENVIRONMENT[b]
+	var moisture_gap: float = absf(first.y - other.y)
+	var heat_gap: float = absf(first.x - other.x)
+	var escarpment: float = smoothstep(30.0, 115.0, absf(first.z - other.z))
+	var stretch: float = 0.053 + 0.041 * moisture_gap + 0.035 * heat_gap
+	if mini(a, b) == 1 and maxi(a, b) == 9:
+		stretch += 0.038
+	if a == 10 or b == 10:
+		stretch += 0.026
+	return stretch * lerpf(1.0, 0.57, escarpment)
+
+
+func _build_ecotones() -> void:
+	var count: int = NAMES.size()
+	_neighbors.resize(count)
+	_ecotones.resize(GRID * GRID * count)
+	_ecotone_tints.resize(GRID * GRID)
+	for y: int in range(GRID):
+		for x: int in range(GRID):
+			var cell: int = y * GRID + x
+			var first: int = _regions[cell]
+			if x + 1 < GRID:
+				_link_neighbors(first, _regions[cell + 1])
+			if y + 1 < GRID:
+				_link_neighbors(first, _regions[cell + GRID])
+	var widths := PackedFloat32Array()
+	widths.resize(count * count)
+	for a: int in range(count):
+		for b: int in range(count):
+			widths[a * count + b] = boundary_width(a, b)
+	for y: int in range(GRID):
+		for x: int in range(GRID):
+			var cell: int = y * GRID + x
+			var point: Vector2 = (Vector2(x, y) * (2.0 / (GRID - 1)) - Vector2.ONE) * geography.half_extent
+			var scores: PackedFloat32Array = _scores(point)
+			var winner: int = _regions[cell]
+			var mask: int = _neighbors[winner] | (1 << winner)
+			var total: float = 0.0
+			var tint := Color(0.0, 0.0, 0.0, 0.0)
+			for a: int in range(count):
+				if (mask & (1 << a)) == 0:
+					continue
+				var influence: float = 1.0
+				var competitors: int = _neighbors[a] & mask
+				for b: int in range(count):
+					if (competitors & (1 << b)) != 0 and scores[a] > scores[b]:
+						influence = minf(influence, 1.0 - smoothstep(0.0, widths[a * count + b], scores[a] - scores[b]))
+				_ecotones[cell * count + a] = influence
+				total += influence
+			for a: int in range(count):
+				var index: int = cell * count + a
+				_ecotones[index] /= total
+				var pigment: Color = COLORS[a]
+				pigment.a = CLIMATIC_ARIDITY[a]
+				tint += pigment * _ecotones[index]
+			_ecotone_tints[cell] = tint
+
+
+func _link_neighbors(a: int, b: int) -> void:
+	if a != b:
+		_neighbors[a] |= 1 << b
+		_neighbors[b] |= 1 << a
+
+
+func neighbors(biome: int) -> int:
+	return _neighbors[biome]
+
+
+func influences_at(point: Vector2) -> PackedFloat32Array:
+	var grid: Vector2 = _coordinates(point)
+	var cell := Vector2i(grid.floor())
+	var blend: Vector2 = grid - Vector2(cell)
+	var count: int = NAMES.size()
+	var base: int = (cell.y * GRID + cell.x) * count
+	var bottom: int = base + GRID * count
+	var result := PackedFloat32Array()
+	result.resize(count)
+	for i: int in range(count):
+		result[i] = lerpf(lerpf(_ecotones[base + i], _ecotones[base + count + i], blend.x),
+				lerpf(_ecotones[bottom + i], _ecotones[bottom + count + i], blend.x), blend.y)
+	return result
+
+
+func material_regions(point: Vector2) -> Vector3i:
+	var weights_at_point: PackedFloat32Array = influences_at(point)
+	var result := Vector3i(-1, -1, -1)
+	for slot: int in range(3):
+		var best: int = 0
+		for id: int in range(1, weights_at_point.size()):
+			if weights_at_point[id] > weights_at_point[best]:
+				best = id
+		if weights_at_point[best] <= 0.00001:
+			break
+		result[slot] = best
+		weights_at_point[best] = 0.0
+	return result
+
+
+func material_weights(point: Vector2, recipes: Vector3i) -> Vector3:
+	var grid: Vector2 = _coordinates(point)
+	var cell := Vector2i(grid.floor())
+	var blend: Vector2 = grid - Vector2(cell)
+	var count: int = NAMES.size()
+	var base: int = (cell.y * GRID + cell.x) * count
+	var result := Vector3.ZERO
+	for slot: int in range(3):
+		if recipes[slot] < 0:
+			break
+		var index: int = base + recipes[slot]
+		var bottom: int = index + GRID * count
+		result[slot] = lerpf(lerpf(_ecotones[index], _ecotones[index + count], blend.x),
+				lerpf(_ecotones[bottom], _ecotones[bottom + count], blend.x), blend.y)
+	return result
+
+
+func select_flora(point: Vector2, dominant: int, roll: float, slope: float, humidity: float) -> int:
+	if material_weights(point, Vector3i(dominant, -1, -1)).x >= 0.995:
+		return dominant
+	var influences: PackedFloat32Array = influences_at(point)
+	var total: float = 0.0
+	for id: int in range(influences.size()):
+		var moisture_fit: float = 1.0 - absf(humidity - ENVIRONMENT[id].y) * 0.45
+		var slope_fit: float = 1.0 - smoothstep(0.12, 0.50, slope) * (0.15 if id == 8 else 0.37)
+		influences[id] *= moisture_fit * slope_fit
+		total += influences[id]
+	var ticket: float = total * roll
+	for id: int in range(influences.size()):
+		ticket -= influences[id]
+		if ticket < 0.0:
+			return id
+	return dominant
+
+
+func ecotone_pigment_at(point: Vector2) -> Color:
+	return _interpolate_color(_ecotone_tints, point)
 
 
 func _coordinates(point: Vector2) -> Vector2:
@@ -180,9 +329,13 @@ func _interpolate(values: PackedVector4Array, point: Vector2) -> Vector4:
 
 
 func pigment_at(point: Vector2) -> Color:
+	return _interpolate_color(_tints, point)
+
+
+func _interpolate_color(values: PackedColorArray, point: Vector2) -> Color:
 	var grid: Vector2 = _coordinates(point)
 	var cell := Vector2i(grid.floor())
 	var id: int = cell.y * GRID + cell.x
 	var blend: Vector2 = grid - Vector2(cell)
-	return _tints[id].lerp(_tints[id + 1], blend.x).lerp(
-			_tints[id + GRID].lerp(_tints[id + GRID + 1], blend.x), blend.y)
+	return values[id].lerp(values[id + 1], blend.x).lerp(
+			values[id + GRID].lerp(values[id + GRID + 1], blend.x), blend.y)
