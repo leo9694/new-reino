@@ -1,6 +1,6 @@
 # Procedural World Engine
 
-Explore um mundo procedural de fantasia natural com floresta baixa, deserto e litoral. A cena principal tem 64 × 64 km por padrão e gera terreno, água e flora durante a exploração. Projeto para Godot 4.7.2 Standard, renderizador Compatibility e execução offline.
+Explore um mundo procedural de fantasia natural com 12 biomas terrestres, ecótonos e habitats submersos. A cena principal tem 64 × 64 km por padrão e gera terreno, água e flora durante a exploração. Projeto para Godot 4.7.2 Standard, renderizador Compatibility e execução offline.
 
 ## Jogar no Windows
 
@@ -30,6 +30,8 @@ Os quatro perfis usam densidade integral e raio de três chunks. **Ultra Leve** 
 **F1 → Mundo** permite trocar seed e dimensões. **F1 → Geografia** abre seus saves e o atlas. **F1 → Desempenho** mostra os custos da fila ambiental e permite exportar uma medição. [Mundos finitos, saves e agenda](docs/WORLD_FOUNDATION.md)
 
 **F1 → Clima** mostra a estação, o tempo local e nove camadas climáticas. Clique no mapa para inspecionar outra região. Os ensaios permitem ver a resposta de uma espécie a chuva intensa, seca, calor ou frio. O avanço do calendário pede confirmação. [Clima e estações](docs/CLIMATE.md)
+
+**F1 → Água e ecótonos** leva a habitats reais e regiões de transição. Consulte profundidade, substrato, condições da água, flora aquática e pesos dos biomas. Use a câmera livre de **F2** para explorar a coluna d’água. [Ambientes submersos e ecótonos](docs/PHASE_15C.md)
 
 | Comando PowerShell | Uso |
 | --- | --- |
