@@ -8,6 +8,7 @@ var surfaces := Texture2DArray.new()
 var small_colors := Texture2DArray.new()
 var small_surfaces := Texture2DArray.new()
 var biome_colors := Texture2DArray.new()
+var bed_patterns: ImageTexture
 var preview_budget_mib: int = 8:
 	set(value):
 		preview_budget_mib = clampi(value, 1, 32)
@@ -36,6 +37,7 @@ func poll() -> bool:
 	var regional: Array[Image] = []
 	regional.assign(baked.regional)
 	var regional_ready: bool = biome_colors.create_from_images(regional) == OK
+	bed_patterns = ImageTexture.create_from_image(baked.bed)
 	var albedo: Array[Image] = []
 	var detail: Array[Image] = []
 	var low_albedo: Array[Image] = []
@@ -54,7 +56,7 @@ func poll() -> bool:
 
 
 static func _bake() -> Dictionary:
-	return {"library": Generator.bake_set(), "regional": Biomes.bake()}
+	return {"library": Generator.bake_set(), "regional": Biomes.bake(), "bed": Generator.bake_bed_patterns()}
 
 
 func close() -> void:

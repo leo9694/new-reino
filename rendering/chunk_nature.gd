@@ -22,20 +22,19 @@ func create(parent: Node3D, bank: Library, batch: int, placements: Array, option
 	var instances := MultiMesh.new()
 	instances.transform_format = MultiMesh.TRANSFORM_3D
 	instances.use_colors = not Scatter.is_rock(kind)
+	instances.use_custom_data = kind == Scatter.Kind.AQUATIC
 	instances.mesh = bank.mesh_for(kind, tier, Scatter.variant_of(batch))
 	instances.custom_aabb = _bounds(placements, instances.mesh.get_aabb(), kind)
 	instances.instance_count = placements.size()
-	var flow := Vector2.ZERO
 	for index: int in range(placements.size()):
 		var placement: Scatter.Placement = placements[index]
 		instances.set_instance_transform(index, placement.transform)
 		if instances.use_colors:
 			instances.set_instance_color(index, placement.tint)
-		if kind == Scatter.Kind.AQUATIC:
-			flow += placement.aquatic_flow
+		if instances.use_custom_data:
+			var flow: Vector2 = placement.aquatic_flow * 0.5 + Vector2.ONE * 0.5
+			instances.set_instance_custom_data(index, Color(flow.x, flow.y, placement.rank, 1.0))
 	node.multimesh = instances
-	if kind == Scatter.Kind.AQUATIC:
-		node.set_instance_shader_parameter(&"aquatic_current", flow / placements.size())
 	node.set_meta(&"tier", tier)
 	batches[batch] = node
 	_update_batch(node, bank, batch, options, gap)

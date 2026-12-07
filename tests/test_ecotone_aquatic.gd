@@ -53,7 +53,19 @@ func _test_atlas(seed_value: int) -> void:
 			_check(width > 0.0 and is_equal_approx(width, Atlas.boundary_width(b, a)), "perfil simétrico de fronteira")
 	var boundary: Vector2 = atlas.nearest_boundary(atlas.destinations[0])
 	_check(boundary.is_finite() and triple > 0 and pairs.size() >= 8, "fronteiras e encontros múltiplos")
+	_test_chunk_interpolation(atlas, boundary)
 	print("Seed %d: %d pares observados, %d pontos com três ou mais influências." % [seed_value, pairs.size(), triple])
+
+
+func _test_chunk_interpolation(atlas: Atlas, boundary: Vector2) -> void:
+	var start: Vector2 = (boundary / 64.0).floor() * 64.0 + Vector2(128.0, 128.0)
+	var end: Vector2 = start + Vector2(64.0, 64.0)
+	_check(atlas.is_single_ecotone_cell(start, end), "chunk interno ao quadrante do atlas")
+	var recipes: Vector3i = atlas.material_regions(start + Vector2(32.0, 32.0))
+	var left: Vector3 = atlas.material_weights(start, recipes).lerp(atlas.material_weights(Vector2(start.x, end.y), recipes), 0.37)
+	var right: Vector3 = atlas.material_weights(Vector2(end.x, start.y), recipes).lerp(atlas.material_weights(end, recipes), 0.37)
+	var direct: Vector3 = atlas.material_weights(start + Vector2(0.62, 0.37) * 64.0, recipes)
+	_check(left.lerp(right, 0.62).distance_to(direct) < 0.00001, "interpolação do chunk mantém os pesos globais")
 
 
 func _test_habitats(seed_value: int) -> void:

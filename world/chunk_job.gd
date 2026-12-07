@@ -47,6 +47,8 @@ var _amplitude: float
 var _cursor: int
 var _art: Art
 var _coastal: bool
+var _ecotone_weights := PackedVector3Array()
+var _ecotone_paints := PackedColorArray()
 
 
 func _init(field: Field, key: Vector2i, topology: PackedInt32Array, amplitude: float, flora: Scatter = null, art: Art = null, water: Riverbed = null) -> void:
@@ -64,7 +66,14 @@ func _init(field: Field, key: Vector2i, topology: PackedInt32Array, amplitude: f
 	paint_uv.resize(colors.size())
 	uv.resize(grid.vertices.size())
 	if field.climate.atlas != null:
-		biome_recipes = field.climate.atlas.material_regions(_origin + Vector2.ONE * SIZE * 0.5)
+		var atlas: Field.Climate.Atlas = field.climate.atlas
+		biome_recipes = atlas.material_regions(_origin + Vector2.ONE * SIZE * 0.5)
+		if atlas.is_single_ecotone_cell(_origin, _origin + Vector2.ONE * SIZE):
+			# The atlas is already bilinear here, so four exact samples give the same field.
+			for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
+				var point: Vector2 = _origin + corner * SIZE
+				_ecotone_weights.append(atlas.material_weights(point, biome_recipes))
+				_ecotone_paints.append(atlas.ecotone_pigment_at(point))
 		biome_surface.resize(grid.vertices.size() * 4)
 		if _coastal or riverbed != null:
 			aquatic_bed.resize(grid.vertices.size() * 2)
@@ -103,9 +112,18 @@ func advance(deadline: int) -> bool:
 		colors[_cursor] = terrain_color
 		var paint: Color = Palette.painted_ground(env, grid.tint[_cursor], _amplitude, grid.normals[_cursor], _art, trail)
 		if env.biome >= 0:
-			var point: Vector2 = _origin + Vector2(vertex.x, vertex.z)
-			var regional: Color = _field.climate.atlas.ecotone_pigment_at(point).lerp(Color("#a8b4c5"), smoothstep(0.15, 0.34, env.slope) * 0.55)
-			var weights: Vector3 = _field.climate.atlas.material_weights(point, biome_recipes)
+			var local := Vector2(vertex.x, vertex.z)
+			var regional: Color
+			var weights: Vector3
+			if _ecotone_weights.is_empty():
+				var point: Vector2 = _origin + local
+				regional = _field.climate.atlas.ecotone_pigment_at(point)
+				weights = _field.climate.atlas.material_weights(point, biome_recipes)
+			else:
+				var blend: Vector2 = local / SIZE
+				regional = _ecotone_paints[0].lerp(_ecotone_paints[1], blend.x).lerp(_ecotone_paints[2].lerp(_ecotone_paints[3], blend.x), blend.y)
+				weights = _ecotone_weights[0].lerp(_ecotone_weights[1], blend.x).lerp(_ecotone_weights[2].lerp(_ecotone_weights[3], blend.x), blend.y)
+			regional = regional.lerp(Color("#a8b4c5"), smoothstep(0.15, 0.34, env.slope) * 0.55)
 			var moisture: float = water_mesh.wet_ground[_cursor] if water_mesh != null else 0.0
 			biome_surface[_cursor * 4] = weights.x
 			biome_surface[_cursor * 4 + 1] = weights.y

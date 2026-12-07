@@ -308,6 +308,10 @@ func ecotone_pigment_at(point: Vector2) -> Color:
 	return _interpolate_color(_ecotone_tints, point)
 
 
+func is_single_ecotone_cell(minimum: Vector2, maximum: Vector2) -> bool:
+	return _coordinates(minimum).floor() == _coordinates(maximum).floor()
+
+
 func _coordinates(point: Vector2) -> Vector2:
 	return ((point / geography.half_extent + Vector2.ONE) * ((GRID - 1) * 0.5)).clamp(
 			Vector2.ZERO, Vector2.ONE * (GRID - 1.0001))

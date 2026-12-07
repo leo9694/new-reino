@@ -4,7 +4,6 @@ uniform bool micro_normals = false;
 uniform bool slope_projection = false;
 uniform bool grass_motion = false;
 uniform bool aquatic_motion = false;
-instance uniform vec2 aquatic_current = vec2(0.12, 0.05);
 uniform vec2 weather_wind = vec2(0.24, 0.13);
 uniform float weather_wetness = 0.0;
 uniform vec3 seasonal_canopy = vec3(1.0);
@@ -14,6 +13,7 @@ uniform sampler2DArray material_colors : source_color, repeat_enable, filter_lin
 uniform sampler2DArray material_surfaces : repeat_enable, filter_linear_mipmap;
 #ifdef PAINT_TERRAIN
 uniform sampler2DArray biome_colors : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D bed_patterns : repeat_enable, filter_linear_mipmap;
 instance uniform vec3 biome_style = vec3(-1.0);
 const float BIOME_SCALE[12] = { 1.50, 1.00, 1.25, 1.75, 1.00, 1.50, 1.25, 1.25, 2.00, 1.00, 0.75, 1.25 };
 #endif
@@ -175,8 +175,8 @@ void vertex() {
 	terrain_coord = VERTEX;
 	terrain_normal = NORMAL;
 	if (aquatic_motion) {
-		vec2 anchor = MODEL_MATRIX[3].xz;
-		float bend = sin(TIME * 1.17 + dot(anchor, vec2(0.18, 0.27)));
+		float bend = sin(TIME * 1.17 + INSTANCE_CUSTOM.b * 6.283185);
+		vec2 aquatic_current = INSTANCE_CUSTOM.rg * 2.0 - 1.0;
 		vec3 drift = vec3(aquatic_current.x, 0.0, aquatic_current.y);
 		vec2 local_flow = vec2(dot(drift, normalize(MODEL_MATRIX[0].xyz)), dot(drift, normalize(MODEL_MATRIX[2].xyz)));
 		VERTEX.xz += local_flow * (0.14 + bend * 0.12) * min(2.2, VERTEX.y * VERTEX.y);
@@ -332,17 +332,26 @@ void fragment() {
 	}
 #ifdef PAINT_TERRAIN
 	if (aquatic_bed.x > 0.015) {
-		float silt = smoothstep(0.08, 0.34, aquatic_bed.y) * (1.0 - smoothstep(0.33, 0.49, aquatic_bed.y));
-		float stony = smoothstep(0.28, 0.52, aquatic_bed.y);
+		float silt = max(0.0, 1.0 - abs(aquatic_bed.y - 0.25) * 4.0);
+		float gravel = max(0.0, 1.0 - abs(aquatic_bed.y - 0.50) * 4.0);
+		float organic = max(0.0, 1.0 - abs(aquatic_bed.y - 0.75) * 4.0);
+		float mineral = smoothstep(0.73, 1.0, aquatic_bed.y);
+		float stony = max(gravel, mineral);
 		float submerged = smoothstep(0.015, 0.85, aquatic_bed.x);
 		float lit = exp(-aquatic_bed.x * (0.079 + silt * 0.18));
 		vec2 bed_uv = terrain_coord.xz * 1.34;
 		vec3 sand = vec3(0.74, 0.67, 0.50);
+		float bed_detail = 1.0 - smoothstep(17.0, 46.0, -VERTEX.z);
+		vec4 patterns = vec4(0.5);
 		if (use_material_library && -VERTEX.z < 46.0) {
 			sand = surface_color(bed_uv, aquatic_bed.y > 0.48 ? SLATE : (aquatic_bed.y > 0.11 ? EARTH_SOIL : DESERT_SAND));
+			patterns = texture(bed_patterns, bed_uv * 0.25);
 		}
 		vec3 pigment_bed = mix(sand, vec3(0.29, 0.43, 0.48), stony * 0.42);
 		pigment_bed = mix(pigment_bed, ALBEDO * (0.79 + wash * 0.20), 0.60 + silt * 0.18);
+		float relief = dot(patterns.rgb - 0.5, vec3((1.0 - silt - stony - organic) * 0.19, silt * 0.32, stony * 0.38));
+		pigment_bed = pigment_bed * (1.0 + relief * bed_detail);
+		pigment_bed = mix(pigment_bed, vec3(0.20, 0.39, 0.26), patterns.a * (organic * 0.42 + gravel * lit * 0.18) * bed_detail);
 		float streak = sin(dot(bed_uv, vec2(2.9, 3.6)) + TIME * 0.52 + 1.7 * sin(bed_uv.y * 2.3 - TIME * 0.39));
 		float caustic = smoothstep(0.86, 1.0, streak) * lit * (1.0 - silt) * (1.0 - smoothstep(15.0, 43.0, -VERTEX.z));
 		ALBEDO = mix(ALBEDO, pigment_bed * (0.47 + 0.53 * lit) + vec3(0.10, 0.17, 0.13) * caustic, submerged * 0.79);

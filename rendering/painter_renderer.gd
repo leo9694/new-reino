@@ -46,6 +46,7 @@ func poll_materials() -> void:
 func _bind_library() -> void:
 	var simple: bool = _profile == Options.Profile.ULTRA
 	ground.set_shader_parameter(&"biome_colors", bank.biome_colors)
+	ground.set_shader_parameter(&"bed_patterns", bank.bed_patterns)
 	for material: ShaderMaterial in [ground, solid, foliage, luminous]:
 		material.set_shader_parameter(&"material_colors", bank.small_colors if simple else bank.colors)
 		material.set_shader_parameter(&"material_surfaces", bank.small_surfaces if simple else bank.surfaces)

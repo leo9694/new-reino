@@ -33,6 +33,26 @@ static func bake_water_pattern() -> Image:
 	return image
 
 
+static func bake_bed_patterns() -> Image:
+	const SIZE: int = 64
+	var image := Image.create_empty(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var wash: FastNoiseLite = NoiseFactory.create(8237, "aquatic_sediment", 1.0, 3)
+	var rng: RandomNumberGenerator = Seed.generator(8237, "aquatic_gravel", Vector2i.ZERO, Seed.AQUATIC_HABITAT_VERSION)
+	var gravel := Cells.new(Vector2i(11, 8), rng)
+	for y: int in range(SIZE):
+		for x: int in range(SIZE):
+			var uv := Vector2(float(x), float(y)) / SIZE
+			var broad: float = _periodic(wash, uv, Vector2(6.0, 5.0))
+			var fine: float = _periodic(wash, uv, Vector2(22.0, 19.0))
+			var ripple: float = 0.5 + sin(TAU * (uv.x * 3.0 + uv.y * 9.0) + broad * 6.0) * 0.5
+			var organic: float = smoothstep(-0.14, 0.22, broad + fine * 0.47)
+			var cell: Vector4 = gravel.sample(uv + Vector2.ONE * broad * 0.018, 0.18)
+			image.set_pixel(x, y, Color(ripple, 0.5 + broad * 0.39 + fine * 0.20,
+					cell.x * (0.48 + 0.52 * cell.y), organic))
+	image.generate_mipmaps()
+	return image
+
+
 static func bake_set(size: int = 256) -> Array[Tile]:
 	var result: Array[Tile] = []
 	for id: int in range(NAMES.size()):
