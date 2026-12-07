@@ -26,6 +26,7 @@ var paint_uv := PackedVector2Array()
 var uv := PackedVector2Array()
 var biome_surface := PackedFloat32Array()
 var aquatic_bed := PackedFloat32Array()
+var _has_aquatic_bed: bool
 var water_style := PackedVector4Array()
 var water_glow := Vector4.ZERO
 var biome_recipes := Vector3i(-1, -1, -1)
@@ -122,6 +123,7 @@ func advance(deadline: int) -> bool:
 			var depth: float = maxf(sea_depth, water_mesh.bed_depth[_cursor] if water_mesh != null else 0.0)
 			var current: float = water_mesh.bed_current[_cursor] if water_mesh != null else 0.0
 			if depth > 0.0:
+				_has_aquatic_bed = true
 				var habitat: Aquatic.Sample = Aquatic.sample(env.biome, depth, env.slope, current < 0.01,
 						sea_depth > 0.0, smoothstep(0.0, 26.0, sea_depth), current, env.temperature, env.humidity)
 				var sediment: Color = Aquatic.BOTTOM_TINTS[habitat.profile]
@@ -180,9 +182,10 @@ func _distribute(deadline: int) -> bool:
 			_band += 1
 	if _band < 3:
 		return false
-	if aquatic_bed.is_empty():
+	if not _has_aquatic_bed:
+		aquatic_bed.clear()
 		return true
-	const STRIDE: int = 8
+	const STRIDE: int = 4
 	const WIDTH: int = SIZE / STRIDE
 	while _candidate < WIDTH * WIDTH and Time.get_ticks_usec() < deadline:
 		@warning_ignore("integer_division")

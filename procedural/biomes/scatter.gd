@@ -181,7 +181,7 @@ func aquatic_candidate(cell: Vector2i, corner: Vector2, origin: Vector2, field: 
 	var rank: float = rng.randf()
 	if rank > 0.79:
 		return
-	var local: Vector2 = corner + Vector2(rng.randf_range(0.8, 7.2), rng.randf_range(0.8, 7.2))
+	var local: Vector2 = corner + Vector2(rng.randf_range(0.5, 3.5), rng.randf_range(0.5, 3.5))
 	var geometry: Vector2 = surface.call(local)
 	var salt: bool = geometry.x < Field.Geography.SEA_LEVEL
 	var depth: float = Field.Geography.SEA_LEVEL - geometry.x if salt else 0.0
@@ -196,11 +196,11 @@ func aquatic_candidate(cell: Vector2i, corner: Vector2, origin: Vector2, field: 
 	var current: float = smoothstep(0.01, 1.2, river.discharge) if river != null and river.margin > 0.0 else 0.0
 	var habitat: Aquatic.Sample = Aquatic.sample(biome, depth, climate.slope, current < 0.04, salt,
 			smoothstep(0.0, 20.0, depth), current, climate.temperature, climate.humidity)
-	if biome == 11 and depth > 0.9 and rank < 0.035:
+	if biome == 11 and depth > 0.9 and rank < 0.009:
 		var crystal: int = biome * Crystals.RECIPES_PER_BIOME + rng.randi_range(0, Crystals.RECIPES_PER_BIOME - 1)
 		_place(groups, Kind.CRYSTAL, crystal, local, geometry.x, minf(depth * 0.23, 0.76), rng)
 		return
-	if rank > habitat.density * 0.72:
+	if rank > habitat.density * 0.59:
 		return
 	var forms: Array = Aquatic.COMMUNITIES[habitat.profile]
 	var form: int = forms[rng.randi_range(0, forms.size() - 1)]

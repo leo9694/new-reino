@@ -328,9 +328,9 @@ func _update_camera_water() -> void:
 		_water_environment.background_color = Color("#2a6377")
 		_water_environment.fog_enabled = true
 		_water_environment.fog_mode = Environment.FOG_MODE_DEPTH
-		_water_environment.fog_depth_begin = 0.32
+		_water_environment.fog_depth_begin = 1.25
 		_water_environment.fog_depth_end = 24.0
-		_water_environment.fog_density = 0.82
+		_water_environment.fog_density = 0.67
 		_water_environment.fog_depth_curve = 0.74
 		_water_environment.fog_light_color = Color("#3f7e90")
 		_water_environment.ambient_light_color = Color("#75b8bf")

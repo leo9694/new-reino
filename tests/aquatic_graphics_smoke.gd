@@ -1,0 +1,131 @@
+extends SceneTree
+
+const Demo = preload("res://scenes/world_demo.gd")
+const World = preload("res://scenes/world_demo.tscn")
+
+var demo: Demo
+var failures: int
+var output: String
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	demo = World.instantiate()
+	demo.settings.world_seed = -1252060816
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--capture-dir="):
+			output = argument.trim_prefix("--capture-dir=")
+	if not output.is_empty():
+		DirAccess.make_dir_recursive_absolute(output)
+	root.add_child(demo)
+	demo.world_time.paused = true
+	demo.laboratory.hide()
+	var atlas: Demo.Climate.Atlas = demo.stream.field.climate.atlas
+	if atlas == null:
+		quit(1)
+		return
+	demo.locate_geography(atlas.destinations[11])
+	var deadline: int = Time.get_ticks_msec() + 75000
+	var lake := Vector2.INF
+	while Time.get_ticks_msec() < deadline:
+		await create_timer(0.33).timeout
+		lake = demo.stream.nearest_aquatic_site(demo.global_flat())
+		if lake.is_finite():
+			break
+	if lake.is_finite():
+		demo.locate_dive(lake)
+		await _wait_water()
+		_focus_submerged_flora()
+		await _capture("luminescente-dia")
+		demo.world_time.advance(posmod(23 * 60 - demo.world_time.minute, 1440))
+		demo._update_atmosphere()
+		await _capture("luminescente-noite")
+		demo.world_time.advance(posmod(12 * 60 - demo.world_time.minute, 1440))
+		demo._update_atmosphere()
+	else:
+		_check(false, "coluna real localizada na Floresta Luminescente")
+	var limit: Vector2 = demo.stream.field.geography.half_extent
+	demo.locate_dive(limit * Vector2(0.96, 0.76))
+	await _wait_water()
+	var marine: Demo.Manager.Aquatic.Sample = demo.stream.aquatic_at(demo.global_flat())
+	_check(marine != null and marine.water == Demo.Manager.Aquatic.Water.OCEAN and marine.salinity > 0.90,
+			"perfil oceânico ligado à coluna marinha")
+	await _capture("oceano")
+	var boundary: Vector2 = atlas.nearest_boundary(atlas.destinations[0])
+	_check(boundary.is_finite(), "ecótono terrestre acessível")
+	if boundary.is_finite():
+		var a: int = atlas.region_at(boundary)
+		var gradient := Vector2(atlas.influences_at(boundary + Vector2.RIGHT * 160.0)[a] - atlas.influences_at(boundary - Vector2.RIGHT * 160.0)[a],
+				atlas.influences_at(boundary + Vector2.DOWN * 160.0)[a] - atlas.influences_at(boundary - Vector2.DOWN * 160.0)[a])
+		var axis: Vector2 = gradient.normalized() if gradient.length_squared() > 0.000001 else Vector2.RIGHT
+		for step: int in range(-1, 2):
+			demo.locate_geography(boundary + axis * step * 180.0)
+			demo.explorer.rotation.y = atan2(-axis.x, -axis.y)
+			demo.explorer.camera.rotation.x = -0.18
+			await _wait_ground()
+			await _capture("ecotone-%d" % (step + 2))
+		_check(not demo._submerged, "retorno da câmera ao ambiente terrestre")
+	print("Verificação gráfica submersa: %d falhas." % failures)
+	quit(int(failures > 0))
+
+
+func _wait_water() -> void:
+	var deadline: int = Time.get_ticks_msec() + 75000
+	while not demo._submerged and Time.get_ticks_msec() < deadline:
+		await process_frame
+	_check(demo._submerged and demo.explorer.camera.environment == demo._water_environment, "mergulho exibido pelo controlador")
+	await _wait_ground()
+
+
+func _focus_submerged_flora() -> void:
+	var eye: Vector3 = demo.explorer.camera.global_position
+	var target := Vector3.INF
+	var closest: float = 32.0 * 32.0
+	var count: int = 0
+	for chunk: Demo.Manager.Chunk in demo.stream.chunks.values():
+		if not chunk.visible:
+			continue
+		for key: int in chunk.nature.batches:
+			if Demo.Manager.Scatter.kind_of(key) != Demo.Manager.Scatter.Kind.AQUATIC:
+				continue
+			var node: MultiMeshInstance3D = chunk.nature.batches[key]
+			for i: int in range(node.multimesh.visible_instance_count):
+				var center: Vector3 = node.to_global(node.multimesh.get_instance_transform(i).origin) + Vector3.UP * 0.28
+				if demo.stream.camera_water_depth(center) <= 0.0:
+					continue
+				count += 1
+				var distance: float = eye.distance_squared_to(center)
+				if distance < closest:
+					closest = distance
+					target = center
+	print("Flora submersa publicada: %d exemplares no entorno." % count)
+	_check(count > 0, "flora aquática no ambiente submerso publicado")
+	if target.is_finite():
+		var direction: Vector3 = (target - eye).normalized()
+		demo.explorer.rotation.y = atan2(-direction.x, -direction.z)
+		demo.explorer.camera.rotation.x = clampf(asin(direction.y), -0.64, 0.54)
+
+
+func _wait_ground() -> void:
+	var deadline: int = Time.get_ticks_msec() + 55000
+	await process_frame
+	while (demo.waiting or demo.stream.chunks.size() < 20 or demo.stream.pending_count() > 7) and Time.get_ticks_msec() < deadline:
+		await process_frame
+	_check(demo.stream.ready_to_walk(demo.explorer.position), "terreno publicado em %s" % str(demo.global_flat()))
+
+
+func _capture(name: String) -> void:
+	if output.is_empty():
+		return
+	await create_timer(0.35).timeout
+	await RenderingServer.frame_post_draw
+	_check(root.get_texture().get_image().save_png(output.path_join(name + ".png")) == OK, "captura real de " + name)
+
+
+func _check(condition: bool, message: String) -> void:
+	if not condition:
+		failures += 1
+		printerr(message)
