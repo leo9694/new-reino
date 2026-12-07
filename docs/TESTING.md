@@ -15,6 +15,7 @@ Execute os comandos da raiz do projeto, no PowerShell. Os testes usam o executá
 | `./Medir.ps1 -Perfil Leve -Hidrologia` | Medição gráfica das regiões de rio, margem, lago e cachoeira encontradas pelo roteiro |
 | `./Medir.ps1 -Perfil Leve -Ceu -Solo` | Travessia e avanço de 14 dias, com custo separado de solo e tecidos |
 | `./Medir.ps1 -Perfil Leve -Regional -Solo` | Travessia contínua na receita regional, RAM residente e avanço de 14 dias |
+| `./Medir.ps1 -Perfil Leve -Regional -Seed -1252060816 -PreparacaoSegundos 110 -ExploracaoMinutos 10` | Percurso de 10 minutos a 4 m/s por trechos, relógio acelerado, colisão, memória, caches e filas. A janela deve permanecer aberta. |
 
 Os executores geram JSON e Markdown em `.godot/stability/reports`. Use `-Relatorio <diretório>` para guardar os resultados em outro local. Um erro da Godot, falha de uma asserção ou timeout retorna código diferente de zero e é registrado quando o processo de teste chegou a iniciar. O JSON guarda build, ambiente, versões, argumentos e saída de cada roteiro.
 

@@ -82,16 +82,24 @@ A varredura dos 12 destinos da primeira seed produziu todas as capturas do cená
 
 Roteiro regional da seed `-1252060816`. A base foi medida sobre `e22784a` com a correção das palmeiras aplicada na árvore de trabalho, registrada depois como `da33e54`. A primeira medição 15B ocorreu antes da redução do alcance da flora rasteira em `b5f5e80`. Windows 11 Pro, Godot 4.7.2 Compatibility, Intel Core i5-1235U, Intel UHD, 16 GiB, perfil Leve, raio 3, 1280 × 720 e sombras ativas. As linhas de travessia usam o mesmo percurso de 128 m, entre duas preparações da janela de chunks. A execução da revisão incluiu os cenários extras `-Solo -Fundacao`, que ocorreram depois da travessia comparável.
 
-| Medida | Base | Primeira medição 15B |
-| --- | ---: | ---: |
-| Travessia, FPS médio | 77,70 | 71,64 |
-| Travessia, 1% low | 24,96 FPS | 22,04 FPS |
-| Travessia, p95 / p99 | 22,23 / 33,59 ms | 21,80 / 33,47 ms |
-| Travessia, fila máxima | 8 | 10 |
-| Geração média dos 210 chunks | 185,68 ms | 218,54 ms |
-| RAM residente de pico do processo | 626,6 MiB | 677,5 MiB |
+| Medida | Base | Primeira medição 15B | Revisão de streaming |
+| --- | ---: | ---: | ---: |
+| Travessia, FPS médio | 77,70 | 71,64 | 101,22 |
+| Travessia, 1% low | 24,96 FPS | 22,04 FPS | 36,17 FPS |
+| Travessia, p95 / p99 | 22,23 / 33,59 ms | 21,80 / 33,47 ms | 15,14 / 22,44 ms |
+| Travessia, fila máxima | 8 | 10 | 7 |
+| Geração média dos 210 chunks | 185,68 ms | 218,54 ms | 205,75 ms |
+| RAM residente de pico do processo | 626,6 MiB | 677,5 MiB | 606,6 MiB |
 
 A primeira execução de `-Solo -Fundacao` expirou após 420 s, depois de medir a travessia, o salto e a fronteira. A RAM de pico da revisão inclui esses cenários adicionais. A travessia de 384 m no litoral desceu a 55,67 FPS de média e 16,54 FPS no 1% low, com até 24 chunks na fila, cache hídrico de 12, cache de flora de 80 e nenhuma amostra sem colisão no entorno imediato. No salto de 120 dias, o p99 ambiental foi de 10,01 ms, o pico de 12,79 ms e o centro ficou 70 dias atrás após 12 s. O orçamento ambiental de 2 ms e o alvo de 60 FPS estáveis seguem reprovados nessa execução. Uma tentativa posterior atingiu o prazo de 60 s com 44 de 49 chunks publicados na primeira área. O roteiro aceita uma janela de preparação maior para concluir as medições e mantém explícitas as filas e os tempos medidos.
+
+A revisão completou `./Medir.ps1 -Perfil Leve -Regional -Seed -1252060816 -PreparacaoSegundos 110`. As posições fixas tiveram médias entre 111,70 e 114,21 FPS. A travessia teve zero amostras sem colisão. O p99 da fila ambiental foi de 2,71 ms e o pico de 8,75 ms. A média de quadros melhorou, com 1% low ainda abaixo de 60 FPS e geração de chunks mais cara que a base.
+
+O roteiro inicial de exploração prolongada atravessava milhares de metros por minuto entre os destinos. Em dois minutos produziu fila de 49 chunks e quase todas as amostras de colisão ficaram indisponíveis. A janela foi minimizada antes de concluir o terceiro trecho. A repetição usa trechos contínuos a 4 m/s no entorno da Floresta Baixa, com o relógio em velocidade 8×, para medir exploração em ritmo representativo.
+
+A repetição concluiu 600 s, cerca de 2,4 km, na build `18ab181`. Registrou **82,92 FPS de média total**. Por trecho, a média variou entre 70,57 e 92,15 FPS, o 1% low entre 26,45 e 33,30 FPS, o p95 entre 16,93 e 20,77 ms e o p99 entre 22,03 e 27,37 ms. A RAM residente chegou a 625,9 MiB. A fila de streaming chegou a nove chunks e a retenção a 64. Os caches ficaram dentro dos limites, com quatro regiões hídricas e 81 células ecológicas. As 3.006 amostras de colisão passaram. A memória estática variou de 127,83 a 135,84 MiB e terminou em 132,31 MiB. Esse intervalo cobre 10 minutos na Floresta Baixa. A extrapolação para sessões de 30–60 minutos ou percursos multibioma segue aberta.
+
+A agenda ambiental encerrou cada trecho com zero tarefas pendentes na fila, enquanto o atraso ecológico chegou a três dias. O maior p99 ambiental por trecho foi 5,23 ms e o maior pico foi 10,56 ms. A fila da agenda e o atraso dos dias ecológicos são métricas distintas. O orçamento de 2 ms continua acima do alvo nos piores quadros.
 
 ## Critérios da etapa 16
 
