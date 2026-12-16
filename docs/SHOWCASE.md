@@ -4,7 +4,7 @@
 
 ## Reprodução
 
-A base jogável é `8a9c0cc`. A [ferramenta de captura](../tools/showcase.gd) estende o [ensaio regional](../tests/regional_graphics_smoke.gd) e abre a cena principal em Godot 4.7.2 Standard, Compatibility. Os registros foram feitos em Windows 11 na Intel UHD, com o perfil Alto e a saída de 1920 × 1080. A seed é `-1252060816`. O relógio começa ao meio-dia. Os resultados de desempenho no README vêm de outros ensaios identificados na tabela.
+A base jogável é `8a9c0cc`. A [ferramenta de captura](../tools/showcase.gd) estende o [ensaio regional](../tests/regional_graphics_smoke.gd) e abre a cena principal em Godot 4.7.2 Standard, Compatibility. Os registros foram feitos em Windows 11 na Intel UHD, com o perfil Alto em 1920 × 1080 e, para os destaques, 3840 × 2160. A seed é `-1252060816`. O relógio começa ao meio-dia. Os resultados de desempenho no README vêm de outros ensaios identificados na tabela.
 
 Na raiz do projeto, com a Godot instalada pelo script de preparação, execute em PowerShell:
 
@@ -24,10 +24,16 @@ $base = @('--path', '.', '--resolution', '1920x1080', '--script', 'res://tools/s
 
 ## Seleção
 
-32 quadros distintos em [showcase](screenshots/showcase/), 12 miniaturas de 480 × 270 e dois recortes da imagem diurna do bosque de cristais. A capa conserva toda a largura e usa as linhas 78 a 797. O Social Preview é um recorte central em proporção 2:1. Só há corte, redimensionamento e compressão. A pasta de evidências herda o [marcador de exclusão](screenshots/.gdignore) do Godot.
+A seleção reúne 34 quadros distintos, incluindo a cena da capa. A grade usa 12 miniaturas de 480 × 270. Oito destaques foram renderizados novamente ou acrescentados em 3840 × 2160. A capa de 3840 × 1440 usa as linhas 360 a 1799 de `hd-1070-0.png` (17h50). O Social Preview usa um recorte central da mesma foto, reduzido para 1280 × 640. Só há corte, redimensionamento e compressão.
+
+Os comandos acima reproduzem a sessão base em Full HD. Para a seleção 4K, uma sessão temporária usou `root.content_scale_size = Vector2i(3840, 2160)` no modo viewport. Depois da estabilização, a câmera esperou mais 2,2 s e oito quadros desenhados por foto. A leitura direta da textura confirmou as dimensões antes da gravação. Esse tempo extra permite que o quadro se estabilize, sem acumulação de amostras. Para a capa e o destaque das 23h, a câmera usou campo de visão de 54° na região de (2160, −5840) m. O par das 12h e 23h manteve a mesma transformação e campo de visão de 64°.
+
+A pasta de evidências herda o [marcador de exclusão](screenshots/.gdignore) do Godot.
 
 | Arquivo local de origem | Imagem publicada |
 | --- | --- |
+| `hd-1070-0.png` | [Capa](screenshots/showcase/banner/crystal-grove.webp) |
+| `hd-1380-2.png` | [Vista noturna](screenshots/showcase/featured/crystal-ridge-night.webp) |
 | `01-0-2.png` | [lowland-forest](screenshots/showcase/biomes/lowland-forest.webp) |
 | `02-0-3.png` | [great-desert](screenshots/showcase/biomes/great-desert.webp) |
 | `03-0-1.png` | [equatorial-forest](screenshots/showcase/biomes/equatorial-forest.webp) |
@@ -39,14 +45,14 @@ $base = @('--path', '.', '--resolution', '1920x1080', '--script', 'res://tools/s
 | `09-0-1.png` | [alpine-ranges](screenshots/showcase/biomes/alpine-ranges.webp) |
 | `10-0-2.png` | [golden-savanna](screenshots/showcase/biomes/golden-savanna.webp) |
 | `11-0-8.png` | [ancestral-swamp](screenshots/showcase/biomes/ancestral-swamp.webp) |
-| `12-0-3.png` | [luminescent-forest](screenshots/showcase/biomes/luminescent-forest.webp) |
-| `11-0-0.png` | [ancestral-swamp-lake](screenshots/showcase/featured/ancestral-swamp-lake.webp) |
-| `roots-11-1.png` | [ancestral-swamp-roots](screenshots/showcase/featured/ancestral-swamp-roots.webp) |
-| `roots-05-5.png` | [titan-forest-ground](screenshots/showcase/featured/titan-forest-ground.webp) |
-| `skyline-5.png` | [titan-forest-canopy](screenshots/showcase/featured/titan-forest-canopy.webp) |
-| `gem-0-02.png` | [luminescent-forest-day](screenshots/showcase/featured/luminescent-forest-day.webp) |
-| `gem-1-02.png` | [luminescent-forest-night](screenshots/showcase/featured/luminescent-forest-night.webp) |
-| `mushrooms.png` | [glowing-mushrooms](screenshots/showcase/featured/glowing-mushrooms.webp) |
+| `hd-1380-1.png` | [luminescent-forest](screenshots/showcase/biomes/luminescent-forest.webp) |
+| `hd-lake.png` | [ancestral-swamp-lake](screenshots/showcase/featured/ancestral-swamp-lake.webp) |
+| `hd-root-11.png` | [ancestral-swamp-roots](screenshots/showcase/featured/ancestral-swamp-roots.webp) |
+| `hd-root-5.png` | [titan-forest-ground](screenshots/showcase/featured/titan-forest-ground.webp) |
+| `hd-canopy.png` | [titan-forest-canopy](screenshots/showcase/featured/titan-forest-canopy.webp) |
+| `hd-day.png` | [luminescent-forest-day](screenshots/showcase/featured/luminescent-forest-day.webp) |
+| `hd-night.png` | [luminescent-forest-night](screenshots/showcase/featured/luminescent-forest-night.webp) |
+| `hd-mushroom.png` | [glowing-mushrooms](screenshots/showcase/featured/glowing-mushrooms.webp) |
 | `underwater.png` | [underwater-habitat](screenshots/showcase/environment/underwater-habitat.webp) |
 | `cascade-4.png` | [crystal-falls](screenshots/showcase/environment/crystal-falls.webp) |
 | `river-4.png` | [river-crossing](screenshots/showcase/environment/river-crossing.webp) |

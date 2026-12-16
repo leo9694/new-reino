@@ -1,7 +1,7 @@
 <h1 align="center">Procedural World Engine</h1>
 <p align="center">Um mundo de fantasia em 3D onde o relevo conduz a água e a água influencia a vida vegetal.</p>
 
-![Cristais entre árvores azuis e colinas na Floresta Luminescente](docs/screenshots/showcase/banner/crystal-grove.webp)
+![Cristais e cogumelos ao entardecer na Floresta Luminescente](docs/screenshots/showcase/banner/crystal-grove.webp)
 
 <p align="center"><code>Godot 4.7.2</code> <code>GDScript</code> <code>Procedural Generation</code> <code>3D</code> <code>Em desenvolvimento</code></p>
 
@@ -11,7 +11,21 @@ Uma seed define a geografia de **12 biomas** em um mapa de **64 × 64 km** por p
 
 ## Destaques visuais
 
-Capturas da cena jogável na seed `-1252060816`, com o perfil Alto em 1920 × 1080 e o renderizador Compatibility. Clique nas imagens para abrir em tamanho maior.
+### Floresta Luminescente · 23h
+
+[![Cristais violetas na encosta e silhuetas das árvores sobre o vale à noite](docs/screenshots/showcase/featured/crystal-ridge-night.webp)](docs/screenshots/showcase/featured/crystal-ridge-night.webp)
+
+Na encosta, a luz dos cristais desenha uma trilha entre as árvores. Mais perto do chão, a grama brilha em tons de azul e verde.
+
+**Abra os destaques em 4K** clicando nas imagens. Todas as cenas foram renderizadas no jogo, com o perfil Alto, Compatibility e a seed `-1252060816`.
+
+| 12h · Cristais à luz do dia | 23h · Emissão noturna |
+| :---: | :---: |
+| [![12h · Cristais à luz do dia](docs/screenshots/showcase/featured/luminescent-forest-day.webp)](docs/screenshots/showcase/featured/luminescent-forest-day.webp) | [![23h · Emissão noturna](docs/screenshots/showcase/featured/luminescent-forest-night.webp)](docs/screenshots/showcase/featured/luminescent-forest-night.webp) |
+
+A posição, a orientação e o campo de visão permanecem iguais entre as duas fotos. À noite, os cristais continuam legíveis e os pontos de luz da grama revelam a inclinação da encosta.
+
+[![Cogumelos violeta e folhas luminosas vistos de perto durante a noite](docs/screenshots/showcase/featured/glowing-mushrooms.webp)](docs/screenshots/showcase/featured/glowing-mushrooms.webp)
 
 ### Pântano Ancestral
 
@@ -29,25 +43,15 @@ Na vista ampla, a névoa separa as ilhas de vegetação. A 1,65 m do solo, apare
 
 As flores junto ao tronco dão a escala da primeira cena. Na segunda, a câmera sobe cerca de 72 m para mostrar como as copas se sobrepõem no vale.
 
-### Floresta Luminescente
-
-| 12h · Cristais à luz do dia | 23h · Emissão noturna |
-| :---: | :---: |
-| [![12h · Cristais à luz do dia](docs/screenshots/showcase/featured/luminescent-forest-day.webp)](docs/screenshots/showcase/featured/luminescent-forest-day.webp) | [![23h · Emissão noturna](docs/screenshots/showcase/featured/luminescent-forest-night.webp)](docs/screenshots/showcase/featured/luminescent-forest-night.webp) |
-
-A posição, a orientação e o campo de visão permanecem iguais entre as duas fotos. À noite, os cristais continuam legíveis e os pontos de luz da grama revelam a inclinação da encosta.
-
-[![Cogumelos violeta e folhas luminosas vistos de perto durante a noite](docs/screenshots/showcase/featured/glowing-mushrooms.webp)](docs/screenshots/showcase/featured/glowing-mushrooms.webp)
-
 ## Galeria dos 12 biomas
 
-Na ordem do [atlas regional](procedural/biomes/regional_biome_atlas.gd). Cada miniatura abre uma captura em Full HD.
+Cada miniatura abre uma captura em Full HD. A Floresta Luminescente aparece à noite, seguida pelos demais biomas na ordem do [atlas regional](procedural/biomes/regional_biome_atlas.gd).
 
-| [![Floresta Baixa](docs/screenshots/showcase/biomes/lowland-forest-thumb.webp)](docs/screenshots/showcase/biomes/lowland-forest.webp)<br>**Floresta Baixa** | [![Grande Deserto](docs/screenshots/showcase/biomes/great-desert-thumb.webp)](docs/screenshots/showcase/biomes/great-desert.webp)<br>**Grande Deserto** | [![Floresta Equatorial](docs/screenshots/showcase/biomes/equatorial-forest-thumb.webp)](docs/screenshots/showcase/biomes/equatorial-forest.webp)<br>**Floresta Equatorial** |
+| [![Floresta Luminescente · 23h](docs/screenshots/showcase/biomes/luminescent-forest-thumb.webp)](docs/screenshots/showcase/biomes/luminescent-forest.webp)<br>**Floresta Luminescente · 23h** | [![Floresta Baixa](docs/screenshots/showcase/biomes/lowland-forest-thumb.webp)](docs/screenshots/showcase/biomes/lowland-forest.webp)<br>**Floresta Baixa** | [![Grande Deserto](docs/screenshots/showcase/biomes/great-desert-thumb.webp)](docs/screenshots/showcase/biomes/great-desert.webp)<br>**Grande Deserto** |
 | :---: | :---: | :---: |
-| [![Floresta Tropical](docs/screenshots/showcase/biomes/tropical-forest-thumb.webp)](docs/screenshots/showcase/biomes/tropical-forest.webp)<br>**Floresta Tropical** | [![Floresta dos Titãs](docs/screenshots/showcase/biomes/titan-forest-thumb.webp)](docs/screenshots/showcase/biomes/titan-forest.webp)<br>**Floresta dos Titãs** | [![Floresta Temperada](docs/screenshots/showcase/biomes/temperate-forest-thumb.webp)](docs/screenshots/showcase/biomes/temperate-forest.webp)<br>**Floresta Temperada** |
-| [![Floresta Boreal](docs/screenshots/showcase/biomes/boreal-forest-thumb.webp)](docs/screenshots/showcase/biomes/boreal-forest.webp)<br>**Floresta Boreal** | [![Tundra Glacial](docs/screenshots/showcase/biomes/glacial-tundra-thumb.webp)](docs/screenshots/showcase/biomes/glacial-tundra.webp)<br>**Tundra Glacial** | [![Cordilheiras Alpinas](docs/screenshots/showcase/biomes/alpine-ranges-thumb.webp)](docs/screenshots/showcase/biomes/alpine-ranges.webp)<br>**Cordilheiras Alpinas** |
-| [![Savana Dourada](docs/screenshots/showcase/biomes/golden-savanna-thumb.webp)](docs/screenshots/showcase/biomes/golden-savanna.webp)<br>**Savana Dourada** | [![Pântano Ancestral](docs/screenshots/showcase/biomes/ancestral-swamp-thumb.webp)](docs/screenshots/showcase/biomes/ancestral-swamp.webp)<br>**Pântano Ancestral** | [![Floresta Luminescente](docs/screenshots/showcase/biomes/luminescent-forest-thumb.webp)](docs/screenshots/showcase/biomes/luminescent-forest.webp)<br>**Floresta Luminescente** |
+| [![Floresta Equatorial](docs/screenshots/showcase/biomes/equatorial-forest-thumb.webp)](docs/screenshots/showcase/biomes/equatorial-forest.webp)<br>**Floresta Equatorial** | [![Floresta Tropical](docs/screenshots/showcase/biomes/tropical-forest-thumb.webp)](docs/screenshots/showcase/biomes/tropical-forest.webp)<br>**Floresta Tropical** | [![Floresta dos Titãs](docs/screenshots/showcase/biomes/titan-forest-thumb.webp)](docs/screenshots/showcase/biomes/titan-forest.webp)<br>**Floresta dos Titãs** |
+| [![Floresta Temperada](docs/screenshots/showcase/biomes/temperate-forest-thumb.webp)](docs/screenshots/showcase/biomes/temperate-forest.webp)<br>**Floresta Temperada** | [![Floresta Boreal](docs/screenshots/showcase/biomes/boreal-forest-thumb.webp)](docs/screenshots/showcase/biomes/boreal-forest.webp)<br>**Floresta Boreal** | [![Tundra Glacial](docs/screenshots/showcase/biomes/glacial-tundra-thumb.webp)](docs/screenshots/showcase/biomes/glacial-tundra.webp)<br>**Tundra Glacial** |
+| [![Cordilheiras Alpinas](docs/screenshots/showcase/biomes/alpine-ranges-thumb.webp)](docs/screenshots/showcase/biomes/alpine-ranges.webp)<br>**Cordilheiras Alpinas** | [![Savana Dourada](docs/screenshots/showcase/biomes/golden-savanna-thumb.webp)](docs/screenshots/showcase/biomes/golden-savanna.webp)<br>**Savana Dourada** | [![Pântano Ancestral](docs/screenshots/showcase/biomes/ancestral-swamp-thumb.webp)](docs/screenshots/showcase/biomes/ancestral-swamp.webp)<br>**Pântano Ancestral** |
 
 ## Sistemas do mundo
 
@@ -142,7 +146,7 @@ O [agendador](core/time/simulation_scheduler.gd) distribui trabalho entre quadro
 | `294bcc2` · completo | 66,54 | 20,72 | 20,32 / 40,93 ms | 626,1 MiB | 268,56 ms |
 | `f121400` · travessia isolada | 95,32 | 30,51 | 15,48 / 27,02 ms | 602,1 MiB | 203,64 ms |
 
-As duas primeiras rodadas incluem três vistas fixas e 210 chunks. A última tem aquecimento diferente e 63 chunks. Os tempos de geração abrangem vários quadros. As fotos em **Alto / 1080p** não fazem parte destas medições.
+As duas primeiras rodadas incluem três vistas fixas e 210 chunks. A última tem aquecimento diferente e 63 chunks. Os tempos de geração abrangem vários quadros. As fotos em **Alto / 1080p e 4K** não fazem parte destas medições.
 
 **Metas** · 30 FPS estáveis, 60 desejáveis e menos de 1 GB no perfil mais leve. Os valores de 1% low mostram quedas abaixo da meta nas rodadas completas. Na travessia isolada, a agenda ambiental atingiu 2,96 ms no p99, acima do orçamento de 2 ms. [Condições, resultados e limites](docs/PHASE_15C.md)
 
