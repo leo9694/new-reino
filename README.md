@@ -5,7 +5,7 @@
 
 <p align="center"><code>Godot 4.7.2</code> <code>GDScript</code> <code>Procedural Generation</code> <code>3D</code> <code>Em desenvolvimento</code></p>
 
-Uma seed define a geografia de **12 biomas** em um mapa de **64 × 64 km** por padrão. O motor constrói a paisagem ao redor de quem explora e mantém o tempo do mundo separado da renderização. O laboratório permite percorrer a mesma região do alto das copas até o fundo de um lago.
+O **Procedural World Engine** é um motor de geração e simulação de mundos 3D desenvolvido em Godot e GDScript. A partir de uma seed, ele combina altitude, temperatura e umidade para distribuir **12 biomas** e suas zonas de transição em um mundo de **64 × 64 km** por padrão. Conforme o jogador explora, o motor constrói o terreno em blocos e gera rochas, cristais, plantas e texturas por código. O relevo traça o caminho dos rios e determina onde a água se acumula. A cada ciclo de dia e noite, o relógio do mundo coordena o clima regional, as estações e a simulação da água, do solo e da flora. A chuva, a evaporação e os nutrientes disponíveis influenciam quais plantas germinam, crescem e se reproduzem. Cada uma das **1.000 espécies** tem um genoma procedural que orienta sua forma e sua adaptação ao ambiente.
 
 [Explorar os biomas](#galeria-dos-12-biomas) · [Ver a arquitetura](#arquitetura) · [Executar o projeto](#como-executar) · [Consultar os testes](#testes)
 
