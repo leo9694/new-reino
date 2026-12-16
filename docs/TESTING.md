@@ -43,3 +43,16 @@ Use `Testar.ps1 -PerfilSuite <perfil>`. Os atalhos anteriores continuam disponí
 | FULL | Todos os scripts headless e a cena Compatibility |
 
 O roteiro `Medir.ps1 -Perfil Leve -EscalaGenetica` isola riqueza local e densidade no renderizador. Use `-ExploracaoMinutos 10`, `30` ou `60` para registrar métricas a cada minuto.
+
+### Menu do laboratório
+
+Em 1280 × 720, execute na raiz com Godot 4.7.2 Compatibility e a Intel UHD de referência.
+
+```powershell
+. ./tools/Godot.ps1
+& $GodotConsole --path . --resolution 1280x720 --script res://tests/menu_smoke.gd -- --native-resolution
+```
+
+O teste abre as 20 seções, verifica largura, busca sem acento, modo compacto e Esc/F3/F1. As capturas vão para `.godot/menu-*.png`. A busca filtra nomes de seção e categoria. Enter abre o primeiro resultado. Recolher menu preserva a página e o botão ☰ restaura a lateral.
+
+[Antes](screenshots/menu/menu-before.png) · [Depois](screenshots/menu/menu-after.png) · [Biomas](screenshots/menu/menu-Biomas.png) · [Compacto](screenshots/menu/menu-compact.png)

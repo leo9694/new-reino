@@ -74,10 +74,9 @@ var _player: Vector2
 var _settings: Settings
 var _tabs: TabContainer
 var _materials_tab: int
-var _hydrology_tab: int
+var menu := preload("res://debug/lab_menu.gd").new()
 var _hydrology: HydroLaboratory
 var _flora_lab: FloraLaboratory
-var _flora_tab: int
 var time_lab: WorldTimeLaboratory
 var performance_lab: PerformanceLab
 var geography_lab: GeographyLab
@@ -96,35 +95,12 @@ var _length_km: OptionButton
 func _ready() -> void:
 	super()
 	_options = stream.options
-	_panel.custom_minimum_size.x = 432.0
-	_panel.position.y = 92.0
+	_panel.custom_minimum_size = Vector2.ZERO
 	var base: VBoxContainer = _body
 	_shortcut_help = "F1 Laboratório   F2 Câmera livre   F3 Materiais   M Mapa   Esc Libera mouse"
 	var tabs := TabContainer.new()
 	_tabs = tabs
-	tabs.custom_minimum_size = Vector2(396, 457)
 	_panel.remove_child(base)
-	var layout := VBoxContainer.new()
-	_panel.add_child(layout)
-	var materials_button := Button.new()
-	materials_button.text = "Materiais (F3)"
-	materials_button.pressed.connect(open_materials)
-	var shortcuts := HFlowContainer.new()
-	layout.add_child(shortcuts)
-	shortcuts.add_child(materials_button)
-	var water_button := Button.new()
-	water_button.text = "Hidrologia"
-	water_button.pressed.connect(func() -> void: _tabs.current_tab = _hydrology_tab)
-	shortcuts.add_child(water_button)
-	var flora_button := Button.new()
-	flora_button.text = "Flora"
-	flora_button.pressed.connect(func() -> void: _tabs.current_tab = _flora_tab)
-	shortcuts.add_child(flora_button)
-	var time_button := Button.new()
-	time_button.text = "Tempo"
-	time_button.pressed.connect(func() -> void: _tabs.current_tab = _tabs.get_tab_count() - 1)
-	shortcuts.add_child(time_button)
-	layout.add_child(tabs)
 	_build_world(_tab(tabs, "Mundo"), base)
 	_build_graphics(_tab(tabs, "Gráficos"))
 	_build_data(_tab(tabs, "Dados"))
@@ -140,67 +116,41 @@ func _ready() -> void:
 	_hydrology = HydroLaboratory.new()
 	_hydrology.hydrology = stream.hydrology
 	_hydrology.travel_requested.connect(water_travel_requested.emit)
-	_hydrology_tab = tabs.get_tab_count()
 	_tab(tabs, "Hidrologia").add_child(_hydrology)
-	_flora_tab = tabs.get_tab_count()
 	_flora_lab = FloraLaboratory.new()
 	_flora_lab.stream = stream
 	_flora_lab.botanical = botanical
 	_flora_lab.travel_requested.connect(flora_travel_requested.emit)
 	_tab(tabs, "Flora").add_child(_flora_lab)
-	var geography_tab: int = tabs.get_tab_count()
-	var geography_button := Button.new()
-	geography_button.text = "Geografia"
-	geography_button.pressed.connect(func() -> void: tabs.current_tab = geography_tab)
-	shortcuts.add_child(geography_button)
 	_tab(tabs, "Geografia").add_child(geography_lab)
 	performance_lab.graphics_requested.connect(func() -> void: tabs.current_tab = 1)
-	var performance_tab: int = tabs.get_tab_count()
-	var performance_button := Button.new()
-	performance_button.text = "Desempenho"
-	performance_button.pressed.connect(func() -> void: tabs.current_tab = performance_tab)
-	shortcuts.add_child(performance_button)
 	_tab(tabs, "Desempenho").add_child(performance_lab)
-	var climate_tab: int = tabs.get_tab_count()
-	var climate_button := Button.new()
-	climate_button.text = "Clima"
-	climate_button.pressed.connect(func() -> void: tabs.current_tab = climate_tab)
-	shortcuts.add_child(climate_button)
 	climate_lab = ClimateLab.new()
 	_tab(tabs, "Clima").add_child(climate_lab)
-	soil_lab = _resource_lab(tabs, shortcuts, "Solo", false)
-	resources_lab = _resource_lab(tabs, shortcuts, "Recursos", true)
+	soil_lab = _resource_lab(tabs, "Solo", false)
+	resources_lab = _resource_lab(tabs, "Recursos", true)
 	ecology_lab = EcologyLab.new()
 	_tab(tabs, "Ecologia").add_child(ecology_lab)
-	var regional_tab: int = tabs.get_tab_count()
-	var regional_button := Button.new()
-	regional_button.text = "Biomas"
-	regional_button.pressed.connect(func() -> void: tabs.current_tab = regional_tab)
-	shortcuts.add_child(regional_button)
 	_tab(tabs, "Biomas").add_child(regional_lab)
 	_aquatic_panel = _tab(tabs, "Água e ecótonos")
-	var ecology_tab: int = tabs.get_tab_count() - 1
-	var aquatic_button := Button.new()
-	aquatic_button.text = "Água e ecótonos"
-	aquatic_button.pressed.connect(func() -> void: tabs.current_tab = ecology_tab)
-	shortcuts.add_child(aquatic_button)
 	_build_aquatic(_aquatic_panel)
 	time_lab = WorldTimeLaboratory.new()
 	_tab(tabs, "Tempo").add_child(time_lab)
+	menu.build(_panel, tabs, toggle_panel)
+	_panel.visibility_changed.connect(func() -> void: _hud.visible = not _panel.visible)
 	_body = base
 	tabs.tab_changed.connect(func(index: int) -> void:
 		if index == 3:
 			_refresh_map())
 	_sync_graphics()
-	get_viewport().size_changed.connect(_resize_tabs)
-	_resize_tabs()
+	get_viewport().size_changed.connect(menu._resize)
 
 
 func _build_aquatic(panel: VBoxContainer) -> void:
 	_aquatic_report = Label.new()
 	_aquatic_report.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(_aquatic_report)
-	_button("Mergulhar na água mais próxima", _near_dive, panel)
+	_button("Mergulhar na água mais próxima", _near_dive, panel).theme_type_variation = &"Primary"
 	_button("Mergulhar no oceano", _ocean_dive, panel)
 	_button("Viajar à fronteira mais próxima", _travel_boundary, panel)
 	_aquatic_status = Label.new()
@@ -268,22 +218,12 @@ func _report_aquatic(point: Vector2) -> void:
 	_aquatic_report.text = "\n".join(lines)
 
 
-func _resource_lab(tabs: TabContainer, shortcuts: Control, title: String, biological: bool) -> ResourceLab:
-	var page: int = tabs.get_tab_count()
-	var shortcut := Button.new()
-	shortcut.text = title
-	shortcut.pressed.connect(func() -> void: tabs.current_tab = page)
-	shortcuts.add_child(shortcut)
+func _resource_lab(tabs: TabContainer, title: String, biological: bool) -> ResourceLab:
 	var lab := ResourceLab.new()
 	lab.biological = biological
 	lab.stream = stream
 	_tab(tabs, title).add_child(lab)
 	return lab
-
-
-func _resize_tabs() -> void:
-	_tabs.custom_minimum_size.y = clampf(get_viewport().get_visible_rect().size.y - 182.0, 280.0, 457.0)
-	_panel.reset_size()
 
 
 func open_materials() -> void:
@@ -299,7 +239,7 @@ func _tab(tabs: TabContainer, title: String) -> VBoxContainer:
 	var margins := MarginContainer.new()
 	margins.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for side: String in ["top", "right", "bottom", "left"]:
-		margins.add_theme_constant_override("margin_" + side, 10)
+		margins.add_theme_constant_override("margin_" + side, 15 if side != "top" else 2)
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 9)
 	tabs.add_child(scroll)
@@ -311,18 +251,22 @@ func _tab(tabs: TabContainer, title: String) -> VBoxContainer:
 func _build_world(container: VBoxContainer, base: VBoxContainer) -> void:
 	container.add_child(base)
 	var heading: Label = base.get_child(0)
-	heading.text = "Geografia e clima"
+	heading.hide()
 	var start: int = base.get_child_count()
 	_geography = _field("Escala geográfica", 0.45, 2.5, 0.05)
 	_biomes = _field("Escala dos biomas", 0.55, 3.0, 0.05)
 	_transition = _field("Largura da transição", 0.05, 0.40, 0.01)
 	for i: int in range(3):
 		base.move_child(base.get_child(start + i), 5 + i)
+	var generate: Button = base.get_child(8)
+	generate.theme_type_variation = &"Primary"
 	var dimensions: Array[String] = []
 	for size: int in Settings.WORLD_SIZES_KM:
 		dimensions.append("%d km" % size)
 	_width_km = _select("Largura do mundo", dimensions)
 	_length_km = _select("Comprimento do mundo", dimensions)
+	base.move_child(_width_km.get_parent(), 8)
+	base.move_child(_length_km.get_parent(), 9)
 
 
 func _build_graphics(content: VBoxContainer) -> void:
@@ -341,7 +285,7 @@ func _build_graphics(content: VBoxContainer) -> void:
 	_plants.toggled.connect(func(enabled: bool) -> void:
 		_options.vegetation = enabled
 		graphics_requested.emit())
-	_button("Aplicar ajustes gráficos", _apply_graphics)
+	_button("Aplicar ajustes gráficos", _apply_graphics).theme_type_variation = &"Primary"
 
 
 func _build_painter(content: VBoxContainer) -> void:
@@ -357,7 +301,7 @@ func _build_painter(content: VBoxContainer) -> void:
 		painter_requested.emit())
 	for picker: ColorPickerButton in [_paint_warm, _paint_cool]:
 		picker.color_changed.connect(func(_color: Color) -> void: _apply_painter())
-	_button("Aplicar pintura", _apply_painter)
+	_button("Aplicar pintura", _apply_painter).theme_type_variation = &"Primary"
 	_button("Restaurar pintura", func() -> void:
 		stream.look = PainterLook.new()
 		_sync_painter()
@@ -408,7 +352,7 @@ func _build_shadows(content: VBoxContainer) -> void:
 	for toggle: CheckBox in [_shadows, _contact_shadows, _compare_shadows]:
 		toggle.toggled.connect(func(_enabled: bool) -> void: _apply_shadow_flags())
 	_shadow_quality.item_selected.connect(func(_id: int) -> void: _apply_shadows())
-	_button("Aplicar ajustes de sombra", _apply_shadows)
+	_button("Aplicar ajustes de sombra", _apply_shadows).theme_type_variation = &"Primary"
 
 
 func _apply_shadow_flags() -> void:
@@ -442,7 +386,7 @@ func _build_art(content: VBoxContainer) -> void:
 	_art_depth = _check("Profundidade atmosférica", content)
 	_sync_art(stream.art)
 	_art_depth.toggled.connect(func(enabled: bool) -> void: depth_requested.emit(enabled))
-	_button("Aplicar direção de arte", _apply_art)
+	_button("Aplicar direção de arte", _apply_art).theme_type_variation = &"Primary"
 	_button("Restaurar direção de arte", func() -> void:
 		var defaults := Art.new()
 		_sync_art(defaults)
@@ -478,7 +422,7 @@ func _build_vegetation(content: VBoxContainer) -> void:
 	_lod.toggled.connect(func(enabled: bool) -> void:
 		_options.lod = enabled
 		graphics_requested.emit())
-	_button("Aplicar densidades", _apply_vegetation_densities)
+	_button("Aplicar densidades", _apply_vegetation_densities).theme_type_variation = &"Primary"
 	content.add_child(HSeparator.new())
 	_tree_scale = _field("Variação de escala das árvores", 0, 1, 0.01)
 	_clustering = _field("Intensidade de agrupamento", 0, 1, 0.01)
@@ -517,7 +461,7 @@ func _build_map(content: VBoxContainer) -> void:
 	var legend := Label.new()
 	legend.text = "512 × 512 m  •  Ponto: jogador\nContorno claro: chunk ativo"
 	content.add_child(legend)
-	_button("Centralizar e atualizar", _refresh_map)
+	_button("Centralizar e atualizar", _refresh_map).theme_type_variation = &"Primary"
 
 
 func sync_fields(settings: Settings) -> void:
@@ -651,6 +595,7 @@ func update_world(settings: Settings, absolute: Vector2, altitude: float, versio
 	var climate := stream.field.climate.sample(absolute.x, absolute.y,
 			stream.field.height(absolute.x, absolute.y), 1.0)
 	var biome_name: String = Climate.Atlas.NAMES[climate.biome] if climate.biome >= 0 else Climate.label(climate.desert)
+	menu.status.text = "%s   ·   %s   ·   %d FPS" % [biome_name, Options.PROFILE_NAMES[_options.profile], Engine.get_frames_per_second()]
 	if climate.biome >= 0:
 		_hud.text += "\n" + biome_name
 	_state.text = "Preparando região…" if _generating else "%s  •  %s" % [

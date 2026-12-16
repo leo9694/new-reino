@@ -373,6 +373,10 @@ func _input(event: InputEvent) -> void:
 					_close_travel_map()
 					get_viewport().set_input_as_handled()
 					return
+				if laboratory._panel.visible:
+					laboratory.toggle_panel()
+					get_viewport().set_input_as_handled()
+					return
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			KEY_M:
 				if get_viewport().gui_get_focus_owner() is LineEdit:

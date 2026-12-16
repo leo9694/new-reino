@@ -76,6 +76,7 @@ func _ready() -> void:
 	_species = _select(self, [])
 	_species.item_selected.connect(func(_index: int) -> void: _selection_changed())
 	_travel = _button(self, "Ir até a espécie selecionada", _travel_to_species)
+	_travel.theme_type_variation = &"Primary"
 	_travel.disabled = true
 	_travel_status = Label.new()
 	_travel_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

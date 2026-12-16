@@ -81,13 +81,14 @@ func _field(title: String, low: float, high: float, step: float) -> SpinBox:
 	return input
 
 
-func _button(title: String, callback: Callable, parent: Control = null) -> void:
+func _button(title: String, callback: Callable, parent: Control = null) -> Button:
 	var button := Button.new()
 	button.text = title
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(callback)
 	var container: Control = _body if parent == null else parent
 	container.add_child(button)
+	return button
 
 
 func sync_fields(settings: Settings) -> void:

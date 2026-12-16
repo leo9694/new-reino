@@ -26,6 +26,7 @@ func _ready() -> void:
 	_names.item_selected.connect(func(_index: int) -> void: _refresh())
 	_visit.text = "Viajar para o bioma selecionado"
 	_visit.pressed.connect(_travel)
+	_visit.theme_type_variation = &"Primary"
 	add_child(_visit)
 	var time := HBoxContainer.new()
 	add_child(time)
